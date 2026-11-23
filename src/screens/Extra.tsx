@@ -660,7 +660,7 @@ export function ImportScreen() {
           {handoffFrom === 'ocr'
             ? <span>Các câu dưới đây vừa <b>đọc từ PDF/ảnh</b> bằng Gemini. Nhập đủ các bước như mọi lần: rà trùng, kiểm ID, xem lại rồi mới ghi vào ngân hàng; câu còn <b>Cần xác minh</b> sẽ mang nhãn Chưa duyệt.</span>
             : <span>Các câu dưới đây lấy từ bàn nháp <b>Soạn TeX</b> (bàn nháp vẫn còn nguyên, nhập xong không bị xoá). Nhập đủ các bước như mọi lần: rà trùng, kiểm ID, xem lại rồi mới ghi vào ngân hàng.</span>}
-          <button type="button" className="btn btn-sm" onClick={() => go({ screen: handoffFrom === 'ocr' ? 'ocr' : 'tex' })}>{handoffFrom === 'ocr' ? 'Về Đọc đề PDF/ảnh' : 'Về Soạn TeX'}</button>
+          <button type="button" className="btn btn-sm" onClick={() => go({ screen: handoffFrom === 'ocr' ? 'docde' : 'tex' })}>{handoffFrom === 'ocr' ? 'Về Đọc đề' : 'Về Soạn TeX'}</button>
         </div></div>
       )}
             {saveErr && (

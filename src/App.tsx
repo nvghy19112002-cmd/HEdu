@@ -18,7 +18,7 @@ import { ExamScreen } from './screens/Exam';
 import { ExamLibraryScreen } from './screens/ExamLibrary';
 import { KhoHinhScreen } from './screens/KhoHinh';
 import { ImportScreen } from './screens/Extra';
-import { OcrScreen } from './screens/OcrPdf';
+import { DocDeScreen } from './screens/DocDe';
 import { TexScratchScreen } from './screens/TexScratch';
 import { SlideHost } from './components/SlideShow';
 import { SlidesScreen } from './screens/Slides';
@@ -169,7 +169,7 @@ function Frame({ screen, nav }: { screen: Screen; nav: Nav }) {
         {screen === 'bank' && <BankScreen />}
         {screen === 'exam' && featureOn('exam') && <ExamScreen pick={nav.examPick} />}
         {screen === 'import' && <ImportScreen />}
-        {screen === 'ocr' && <OcrScreen />}
+        {screen === 'docde' && <DocDeScreen />}
         {screen === 'tex' && <TexScratchScreen />}
         {screen === 'examlib' && <ExamLibraryScreen />}
         {screen === 'curriculum' && <CurriculumScreen />}
