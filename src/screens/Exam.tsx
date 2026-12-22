@@ -16,7 +16,7 @@ import { useEffectiveOf } from '../components/IdReviewControl';
 import { IcAlert, IcCheck, IcDice, IcLock, IcPlus, IcSwap, IcUnlock, IcX } from '../components/Icons';
 import { chapters as chaptersOf, useTaxonomy } from '../lib/curriculum';
 import { allocate, brokenQuestions, candidatesFor, checkVariants, collect, keyStats, verifyAgainstOriginal, countsOf, DS_POINTS_CENTI, eligible, examFiles, fmtScore, hasControlChars, LOST_LABEL, rowMatches, makeVariants, PART_NAME, PARTS, partOf, POLICY_LABEL, reconcile, sourceHashes, specJson, totalCenti, variantFile, verified, type PartKey, type Policy, type Row, type Slot } from '../lib/examgen';
-import { confirmRow, effectiveRows, lastGrade, loadDraft, newRowId, rescopeRow, rowsFromPick, saveDraft, scopeLabel, scopeParts, template2025, type Draft } from '../lib/examdraft';
+import { confirmRow, effectiveRows, lastGrade, loadDraft, newRowId, rescopeRow, rowsFromPick, saveDraft, scopeLabel, scopeParts, template2025, draftSig as sigOf, draftTitle, isBlank, isUnsaved, loadShelf, removeParked, switchDraft, type Draft } from '../lib/examdraft';
 import { avoidSet, avoidedFor, buildIndex, lockedUsed, scanUsage, traceOf, usageSig, usedAtLabel } from '../lib/examusage';
 import { parseExTest } from '../lib/extest';
 import { createFromFiles, toSource } from '../lib/examsources';
@@ -75,7 +75,55 @@ const SlotView = memo(function SlotView({ slot, number, locked, verifiedDa, exce
   );
 });
 
+/** Danh sách đề soạn dở: mở đề khác, tạo đề mới, xoá. Đề đang mở được cất lại trước khi đổi. */
+function DraftMenu({ d, onSwitch }: { d: Draft; onSwitch(target: string | null): void }) {
+  const { toast } = useApp();
+  const [open, setOpen] = useState(false);
+  const [shelf, setShelf] = useState(() => loadShelf());
+  const box = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('pointerdown', away); document.addEventListener('keydown', esc);
+    return () => { document.removeEventListener('pointerdown', away); document.removeEventListener('keydown', esc); };
+  }, [open]);
+  const drop = (id: string, name: string) => {
+    if (!window.confirm(`Xoá đề soạn dở “${name}”? Không lấy lại được. Đề đã lưu trong Thư viện đề không bị ảnh hưởng.`)) return;
+    try { removeParked(id); setShelf(loadShelf()); } catch (e) { toast(`Không xoá được (${e instanceof Error ? e.message : String(e)}).`); }
+  };
+  return (
+    <span className="more-wrap te-drafts" ref={box}>
+      <button type="button" className="btn btn-sm" aria-expanded={open} onClick={() => setOpen(!open)}>Đề soạn dở{shelf.length > 0 ? ` · ${shelf.length + (isBlank(d) ? 0 : 1)}` : ''} ▾</button>
+      {open && (
+        <span className="more-menu xl-pop" role="group" aria-label="Đề soạn dở">
+          <span className="te-dr on"><span><b>{draftTitle(d)}</b><small>Đang mở{isBlank(d) ? ' · chưa soạn gì' : isUnsaved(d) ? '' : ' · đã lưu vào Thư viện đề'}</small></span></span>
+          {shelf.map((x) => (
+            <span key={x.id} className="te-dr">
+              <button type="button" onClick={() => onSwitch(x.id)}><b>{draftTitle(x.draft)}</b><small>Cất lúc {new Date(x.at).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}{isUnsaved(x.draft) ? '' : ' · đã lưu vào Thư viện đề'}</small></button>
+              <button type="button" className="te-dr-x" aria-label={`Xoá đề soạn dở ${draftTitle(x.draft)}`} title="Xoá" onClick={() => drop(x.id, draftTitle(x.draft))}><IcX size={14} /></button>
+            </span>
+          ))}
+          <hr />
+          <button type="button" disabled={isBlank(d)} onClick={() => onSwitch(null)}><b>+ Đề mới</b><small>{isBlank(d) ? 'Đề đang mở chưa soạn gì, cứ soạn luôn' : 'Đề đang mở được cất lại'}</small></button>
+        </span>
+      )}
+    </span>
+  );
+}
+
 export function ExamScreen({ pick }: { pick?: string[] }) {
+  const { go, toast } = useApp();
+  const [gen, setGen] = useState(0);
+  const onSwitch = (cur: Draft, target: string | null) => {
+    try { switchDraft(cur, target); } catch (e) { toast(`Chưa đổi được đề (${e instanceof Error ? e.message : String(e)}). Đề đang soạn vẫn còn nguyên.`); return; }
+    go({ screen: 'exam' }); // bỏ danh sách câu vừa gửi từ Ngân hàng, để không thêm nhầm vào đề vừa mở
+    setGen((n) => n + 1);
+  };
+  return <ExamEditor key={gen} pick={pick} onSwitch={onSwitch} />;
+}
+
+function ExamEditor({ pick, onSwitch }: { pick?: string[]; onSwitch(cur: Draft, target: string | null): void }) {
   const { go, toast, showFile } = useApp();
   const { questions } = useBank();
   const { tax } = useTaxonomy();
@@ -249,7 +297,7 @@ HEdu ghi dấu vết việc này vào đề (hedu-de.json) và KHÔNG sửa Ngâ
   const refSheet = useRef<HTMLElement>(null);
   const refExport = useRef<HTMLDivElement>(null);
   const desktop = isDesktop();
-  const draftSig = useMemo(() => JSON.stringify([d.rows, d.seed, d.policy, d.count, d.firstCode, d.shuffleQuestions, d.shuffleOptions, d.info, d.locked, d.rejected, d.exceptions, d.scoring, d.withKeys, d.usage, d.reuse, d.pins, d.fixedOpts, d.balanceKeys, d.groups]), [d]);
+  const draftSig = useMemo(() => sigOf(d), [d]);
   const canExport = !usageBlocked && unchosen === 0 && total > 0 && missing === 0 && variants.length > 0 && issues.length === 0 && lostLocks.length === 0;
   const jump = (r: { current: HTMLElement | null }) => r.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
@@ -287,6 +335,7 @@ HEdu ghi dấu vết việc này vào đề (hedu-de.json) và KHÔNG sửa Ngâ
       const name = `${d.info.title.trim() || 'Đề'} · ${new Date().toLocaleDateString('vi-VN')}`;
       const s = await createFromFiles(name, await projectFiles(name), 'main.tex', variantFile(variants[0].code), picks.map(toSource), pimg.images);
       setSaved({ id: s.id, name: s.name, sig: draftSig });
+      upd({ savedSig: draftSig });
       toast(`Đã lưu “${s.name}” vào Thư viện đề. Bấm “Xuất PDF từng mã / ZIP” hoặc mở mục Đề thi để biên dịch.`, { label: 'Mở Đề thi', run: () => go({ screen: 'examlib' }) });
     } catch (e) {
       toast(`Không lưu được vào Thư viện đề (${e instanceof Error ? e.message : String(e)}). Đề trên màn hình vẫn còn.`);
@@ -324,6 +373,7 @@ HEdu ghi dấu vết việc này vào đề (hedu-de.json) và KHÔNG sửa Ngâ
           <h1>Tạo đề</h1>
           <span className="te-sub">{d.info.title || 'Đề mới'} · tự lưu nháp</span>
         </div>
+        <DraftMenu d={d} onSwitch={(t) => onSwitch(d, t)} />
         <nav className="te-steps" role="tablist" aria-label="Các bước">
           {([[1, 'Ma trận'], [2, `Chọn câu & xem trước${total > 0 ? ` (${total})` : ''}`], [3, 'Trộn mã & lưu']] as const).map(([n, l], k) => (
             <Fragment key={n}>

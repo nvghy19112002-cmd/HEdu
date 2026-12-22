@@ -1,5 +1,6 @@
 // Bản nháp Tạo đề: đọc dữ liệu hỏng không làm sập, câu chọn tay thành dòng khóa, mẫu đề 2025, tên phạm vi.
-import { lastGrade, newDraft, parseDraft, rowsFromPick, scopeLabel, scopeParts, template2025 } from './examdraft';
+import { applyForm, FORM_THPT } from './examslots';
+import { draftSig, isBlank, isUnsaved, KEY, loadShelf, removeParked, SHELF_KEY, switchDraft, lastGrade, newDraft, parseDraft, rowsFromPick, scopeLabel, scopeParts, template2025 } from './examdraft';
 import { allocate, totalCenti, SCORING_2025, countsOf, collect } from './examgen';
 import { buildDefault } from './taxonomy';
 import type { Question } from './types';
@@ -57,4 +58,26 @@ console.log('Tên phạm vi');
 }
 
 if (fail) process.exit(1);
+{
+  // nhiều đề soạn dở
+  const m = new Map<string, string>(); let full = false;
+  const st = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => { if (full) throw new Error('đầy'); m.set(k, v); } };
+  const mk = (title: string) => { const d = newDraft(1); d.rows = [{ id: title, scope: { kind: 'grade', id: '12' }, type: 'tn', level: 'NB', count: 3 }]; d.info.title = title; return d; };
+  const cur = () => parseDraft(m.get(KEY) ?? null);
+  switchDraft(mk('A'), null, st, 1);
+  ok(cur().rows.length === 0 && loadShelf(st).length === 1 && loadShelf(st)[0].draft.info.title === 'A', 'đề mới: đề đang mở được cất');
+  switchDraft(newDraft(2), null, st, 2);
+  ok(loadShelf(st).length === 1, 'đề trống không cất');
+  switchDraft(mk('B'), loadShelf(st)[0].id, st, 3);
+  ok(cur().info.title === 'A' && loadShelf(st).map((x) => x.draft.info.title).join() === 'B', 'đổi qua lại: đúng một bản mỗi đề');
+  full = true; const before = JSON.stringify([...m]);
+  let threw = false; try { switchDraft(mk('C'), null, st, 4); } catch { threw = true; }
+  ok(threw && JSON.stringify([...m]) === before, 'bộ nhớ đầy: báo lỗi, không đổi gì');
+  full = false; removeParked(loadShelf(st)[0].id, st); ok(loadShelf(st).length === 0, 'xoá đề cất');
+  m.set(SHELF_KEY, '{hỏng'); ok(loadShelf(st).length === 0 && m.get(SHELF_KEY + '.hong') === '{hỏng', 'danh sách hỏng: giữ bản gốc');
+  const s = mk('S'); ok(isUnsaved(s) && !isUnsaved({ ...s, savedSig: draftSig(s) }) && !isUnsaved(newDraft(3)), 'chưa lưu / đã lưu / trống');
+  const dflt = newDraft(4); dflt.rows = applyForm([], FORM_THPT, { kind: 'grade', id: '12' }, () => 'x').rows;
+  ok(isBlank(dflt) && !isBlank({ ...dflt, rows: dflt.rows.slice(1) }) && !isBlank({ ...dflt, locked: { x: ['u'] } }) && !isBlank({ ...dflt, info: { ...dflt.info, title: 'Đề của tôi' } }), '22 ô tự điền là chưa soạn; đổi ô, khoá câu hay đổi tên là đã soạn');
+  ok(!isUnsaved(parseDraft(JSON.stringify({ ...s, savedSig: draftSig(s) }))), 'dấu đã lưu còn sau khi đọc lại');
+}
 console.log('examdraft: đạt hết.');

@@ -4,6 +4,7 @@ import { SCORING_2025, type ExamInfo, type Policy, type Row, type Scoring } from
 import type { Level, QType, Question, Taxonomy } from './types';
 import { defaultScope, type ReuseOk, type UsageScope } from './examusage';
 import { fillInfo, loadDefaultInfo } from './examtheme';
+import { applyForm, FORM_THPT } from './examslots';
 
 export interface Draft {
   v: 1;
@@ -39,6 +40,8 @@ export interface Draft {
   pickSig: string;
   /** ma trận theo từng câu: máy chọn ngẫu nhiên (khóa được) hay giáo viên tự chọn từng câu */
   mode: 'random' | 'manual';
+  /** chữ ký (draftSig) lúc lưu vào Thư viện đề gần nhất; khác chữ ký hiện tại ⇒ còn thay đổi chưa lưu */
+  savedSig?: string;
 }
 
 export const KEY = 'hedu.examdraft.v1';
@@ -98,6 +101,7 @@ export function parseDraft(raw: string | null): Draft {
   if (isObj(j.reuse)) for (const [k, v] of Object.entries(j.reuse)) if (isObj(v) && typeof v.at === 'number') d.reuse[k] = { at: v.at, from: Array.isArray(v.from) ? v.from.filter((x): x is string => typeof x === 'string').slice(0, 500) : [] };
   d.pickSig = typeof j.pickSig === 'string' ? j.pickSig : '';
   d.mode = j.mode === 'manual' ? 'manual' : 'random';
+  if (typeof j.savedSig === 'string') d.savedSig = j.savedSig;
   return d;
 }
 
@@ -110,6 +114,58 @@ export function loadDraft(): Draft {
 }
 export function saveDraft(d: Draft): void {
   try { localStorage.setItem(KEY, JSON.stringify(d)); } catch { /* chỉ là tiện lợi; không lưu được thì thôi */ }
+}
+
+// ---------- nhiều đề soạn dở ----------
+// Đề đang mở vẫn nằm ở KEY (bản HEdu cũ đọc được); các đề cất đi nằm ở SHELF_KEY.
+export const SHELF_KEY = 'hedu.examdrafts.v1';
+export interface Parked { id: string; /** lúc cất */ at: number; draft: Draft }
+type Store = Pick<Storage, 'getItem' | 'setItem'>;
+
+/** Chữ ký nội dung đề (không gồm thứ chỉ thuộc giao diện). */
+export const draftSig = (d: Draft): string => JSON.stringify([d.rows, d.seed, d.policy, d.count, d.firstCode, d.shuffleQuestions, d.shuffleOptions, d.info, d.locked, d.rejected, d.exceptions, d.scoring, d.withKeys, d.usage, d.reuse, d.pins, d.fixedOpts, d.balanceKeys, d.groups]);
+/** Đề chưa ai động vào: trống, hoặc đúng 22 ô mặc định mà màn Tạo đề tự điền khi mở. */
+export function isBlank(d: Draft): boolean {
+  if (!d.rows.length) return true;
+  if (Object.values(d.locked).some((x) => x.length) || d.rejected.length || d.mode !== 'random') return false;
+  if (d.info.title !== DEFAULT_INFO.title || d.info.subject !== DEFAULT_INFO.subject || d.info.note !== DEFAULT_INFO.note || d.info.minutes !== DEFAULT_INFO.minutes) return false;
+  const scope = d.rows[0].scope;
+  if (scope.kind !== 'grade') return false;
+  const key = (rs: readonly Row[]) => JSON.stringify(rs.map((r) => [r.type, r.level, r.count, r.scope.kind, r.scope.id]));
+  return key(d.rows) === key(applyForm([], FORM_THPT, scope, () => '').rows);
+}
+export const isUnsaved = (d: Draft): boolean => !isBlank(d) && d.savedSig !== draftSig(d);
+export const draftCount = (d: Draft): number => d.rows.reduce((a, r) => a + r.count, 0);
+export const draftTitle = (d: Draft): string => `${d.info.title.trim() || 'Đề chưa đặt tên'} · ${draftCount(d)} câu`;
+
+export function loadShelf(st: Store = localStorage): Parked[] {
+  let raw: string | null = null;
+  try {
+    raw = st.getItem(SHELF_KEY);
+    const j: unknown = raw ? JSON.parse(raw) : [];
+    if (!Array.isArray(j)) throw new Error('không phải danh sách');
+    return j.flatMap((x) => (isObj(x) && typeof x.id === 'string' && isObj(x.draft) ? [{ id: x.id, at: typeof x.at === 'number' ? x.at : 0, draft: parseDraft(JSON.stringify(x.draft)) }] : []));
+  } catch {
+    // danh sách hỏng: giữ lại bản gốc trước khi lần ghi sau thay nó
+    try { if (raw) st.setItem(`${SHELF_KEY}.hong`, raw); } catch { /* bộ nhớ đầy: không làm gì hơn được */ }
+    return [];
+  }
+}
+/**
+ * Cất đề đang mở rồi mở đề `target` (null: đề mới). Đề chưa động vào không cất.
+ * Ghi đề đang mở vào danh sách TRƯỚC khi thay chỗ của nó: hỏng giữa chừng thì thừa một bản, không mất đề nào. Bộ nhớ đầy thì báo lỗi và giữ nguyên.
+ */
+export function switchDraft(cur: Draft, target: string | null, st: Store = localStorage, now = Date.now()): void {
+  const shelf = loadShelf(st);
+  const hit = target === null ? null : shelf.find((x) => x.id === target);
+  if (target !== null && !hit) throw new Error('không còn thấy đề này trong danh sách');
+  const parked = !isBlank(cur) ? [{ id: `d${now.toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`, at: now, draft: cur }, ...shelf] : shelf;
+  st.setItem(SHELF_KEY, JSON.stringify(parked));
+  st.setItem(KEY, JSON.stringify(hit ? hit.draft : newDraft()));
+  if (hit) st.setItem(SHELF_KEY, JSON.stringify(parked.filter((x) => x.id !== hit.id)));
+}
+export function removeParked(id: string, st: Store = localStorage): void {
+  st.setItem(SHELF_KEY, JSON.stringify(loadShelf(st).filter((x) => x.id !== id)));
 }
 
 let seq = 0;
