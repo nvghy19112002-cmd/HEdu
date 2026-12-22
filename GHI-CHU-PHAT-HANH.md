@@ -1,3 +1,24 @@
+## Có gì mới trong beta.66 (kênh beta): giao diện mới kiểu macOS, Duyệt nhờ Claude, nhập câu theo 3 ngăn
+Gồm PR #289–#296 (so với beta.65). Không đổi ngân hàng câu hỏi, đề, ID hay mã LaTeX đã có. Đã thử bằng bộ kiểm thử và mở các màn chính trên app Windows với kho thử 8.907 câu; CHƯA thử với kho thật, chưa thử xuất PDF/Word và zoom Windows 125/150% trên bản này. Nên sao lưu trước khi cập nhật (Cài đặt › Tổng quan › Tạo / khôi phục file sao lưu).
+
+**Bố cục mới**
+- Thanh bên còn 3 khu **Ngân hàng · Đưa đề vào · Đề thi** và **Hệ thống**. Chuyển màn trong khu bằng dải nút trên cùng; app nhớ màn cuối của mỗi khu.
+
+**Ngân hàng**
+- **Mục lục mới**: chọn lớp trên cùng, chương có thanh màu theo mức độ, lọc tên không cần dấu, ghim mục.
+- Danh sách **thẻ câu + khung chi tiết** (Xem trước / Mã LaTeX); duyệt ngay bằng nút **Duyệt câu này**, sửa bằng phím E.
+- Nút **Cần xử lí**: gom câu trùng nội dung, chưa có ID, thiếu lời giải trên toàn kho.
+- Nhập từ file, Kiểm tra trùng, Xác minh, Gán ID nhờ Claude… nằm trong menu **Công cụ**.
+- Mới: **Duyệt nhờ Claude** (menu Công cụ): xuất lô câu Chưa kiểm tra, Claude giải lại rồi trả kết quả Đã duyệt / Cần sửa kèm lý do. Câu thầy cô đã quyết định thì giữ nguyên; có Hoàn tác.
+
+**Đưa đề vào**
+- Rà soát theo 3 ngăn **Sẽ thêm · Bỏ qua · Cần bạn xem**. Câu có mã chưa đọc đủ vào Cần bạn xem, không tự thêm. Thiếu ID không còn chặn việc nhập. Lô lớn bớt giật khi kiểm.
+- **Tạm ẩn mục Đọc đề từ PDF/ảnh** để làm lại cho tốt hơn.
+
+**Đề thi, Hệ thống**: Thư viện đề, Tạo đề, Trình chiếu, Biên tập đề, Cài đặt, Thùng rác đổi sang giao diện mới; sửa thanh bên và hộp thoại bị cắt khi phóng to.
+
+**AI**: cập nhật danh sách model Gemini; model Pro mặc định là Gemini 4 Hydrogen.
+
 ## Có gì mới trong beta.65 (kênh beta): Đọc đề từ PDF/ảnh bằng Gemini, mẫu in Sky Panel, biên dịch nhanh hơn
 Gồm PR #274–#288 (so với beta.64). Không đổi ngân hàng câu hỏi, đề, ID hay mã LaTeX đã có. Đã thử bằng bộ kiểm thử và build; phần đọc đề bằng Gemini CHƯA chạy với khoá thật trên máy Windows của bạn — đây là bản để thử.
 
