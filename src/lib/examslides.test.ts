@@ -18,4 +18,5 @@ t('đề soạn tay: khối ex hoàn chỉnh trong các tệp, bỏ trùng', () 
   const a = '\\begin{ex}Một\\end{ex}';
   const files = [{ rel: 'main.tex', text: `\\documentclass{article}\n${a}\n\\begin{ex}Hai\\end{ex}` }, { rel: 'phan2.tex', text: `${a}\n\\begin{ex}Ba thiếu kết` }];
   assert.deepEqual(itemsFromTex(files).map((x) => x.latex), [a, '\\begin{ex}Hai\\end{ex}']);
+  assert.equal(itemsFromTex([{ rel: 'de.tex', text: a + '\n' + a }]).length, 2, 'câu lặp trong cùng một tệp vẫn đếm đủ');
 });

@@ -531,3 +531,40 @@ body { font-feature-settings: "tnum" 0; }
 .fx-cell.c-type .xc-type { max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
 .qm.qm-edit { top: calc(2vh / var(--hedu-cssz, 1)); height: calc(96vh / var(--hedu-cssz, 1)); max-height: calc(96vh / var(--hedu-cssz, 1)); }
 .qm.xm-sm { top: calc(12vh / var(--hedu-cssz, 1)); }
+
+/* ---------- Đề thi giai đoạn 1 (22/12/2026): tab ở ngăn đề, thống kê, đề soạn dở ---------- */
+.dt-lib .fx-insp { flex-basis: 330px; padding: 0; gap: 0; overflow: hidden; color: var(--ink); }
+.dt-lib .fx-insp-h { padding: 12px 14px 0; }
+.dt-lib .fx-insp-name { padding: 6px 14px 10px; }
+.eo-tabs { margin: 0 14px; flex: none; }
+.eo-tabs button { flex: 1 1 auto; padding: 0 6px; justify-content: center; text-align: center; }
+.eo-body { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 12px 14px; display: flex; flex-direction: column; gap: 12px; }
+.eo-foot { flex: none; display: flex; justify-content: flex-end; gap: 6px; padding: 10px 14px; border-top: 1px solid var(--line); }
+.dt-lib .fx-insp > p, .dt-lib .fx-insp > .fx-acts, .dt-lib .fx-insp > .fx-kv { margin: 0 14px 12px; }
+.eo { display: flex; flex-direction: column; gap: 10px; }
+.eo-nums { display: flex; flex-wrap: wrap; gap: 6px 16px; color: var(--ink-2); }
+.eo-nums b { font-size: 17px; color: var(--ink); font-variant-numeric: tabular-nums; }
+.eo-h { display: flex; justify-content: space-between; margin-top: 4px; }
+.eo-bar { display: flex; gap: 2px; height: 9px; border-radius: 5px; overflow: hidden; }
+.eo-any { background: #AEAEB2; }
+.eo-lg { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12.5px; }
+.eo-lg i { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 5px; }
+.eo-tb { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.eo-tb th, .eo-tb td { padding: 6px 4px; border-bottom: 1px solid var(--line); text-align: right; font-weight: 400; }
+.eo-tb thead th { color: var(--ink-3); }
+.eo-tb th:first-child { text-align: left; overflow-wrap: anywhere; }
+.eo-mx { overflow: auto; border: 1px solid var(--line); border-radius: 8px; flex: none; max-height: 100%; }
+.eo-mx table { border-collapse: collapse; font-size: 12px; }
+.eo-mx th, .eo-mx td { padding: 5px 7px; border: 1px solid var(--line); text-align: center; min-width: 30px; }
+.eo-mx th { font-weight: 600; background: var(--paper-2); }
+.eo-mx .xs5 { text-align: left; min-width: 150px; }
+.eo-mx .xs6, .eo-mx .xs7 { font-weight: 600; background: var(--paper-2); }
+.dt-work { display: flex; align-items: center; gap: 10px; padding: 6px 20px; background: var(--pri-soft); border-bottom: 1px solid var(--line); font-size: 13px; flex: none; }
+.te-drafts { position: relative; }
+.te-drafts .more-menu { left: 0; right: auto; min-width: 320px; max-height: 60vh; overflow: auto; }
+.te-dr { display: flex; align-items: center; }
+.te-dr > button:first-child { flex: 1 1 auto; }
+.te-dr.on { padding: 8px 10px; border-radius: 8px; background: var(--pri-soft); }
+.te-dr.on > span { display: flex; flex-direction: column; }
+.te-dr small { font-size: 12px; color: var(--ink-3); }
+.te-drafts .more-menu .te-dr-x { flex: none; padding: 8px; color: var(--ink-3); }

@@ -23,13 +23,13 @@ export function itemsFromSpec(specText: string | null, bank: readonly Question[]
   return out.length ? out : null;
 }
 
-/** Các khối ex hoàn chỉnh trong các tệp .tex (bỏ trùng nguyên văn, giữ thứ tự tệp rồi thứ tự trong tệp). */
+/** Các khối ex hoàn chỉnh trong các tệp .tex (giữ thứ tự tệp rồi thứ tự trong tệp; câu đã có ở tệp trước thì bỏ, câu lặp trong cùng một tệp vẫn giữ để đếm đúng số câu). */
 export function itemsFromTex(files: readonly { rel: string; text: string }[]): DeckItem[] {
   const seen = new Set<string>();
   const out: DeckItem[] = [];
-  for (const f of files) for (const b of scanScratch(f.text).blocks) {
-    if (!b.closed || seen.has(b.text)) continue;
-    seen.add(b.text); out.push({ latex: b.text });
+  for (const f of files) {
+    const own = scanScratch(f.text).blocks.filter((b) => b.closed && !seen.has(b.text));
+    for (const b of own) { seen.add(b.text); out.push({ latex: b.text }); }
   }
   return out;
 }

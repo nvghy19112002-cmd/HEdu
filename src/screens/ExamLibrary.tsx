@@ -36,6 +36,7 @@ import { ExamExportDialog } from '../components/ExamExportDialog';
 import { ExamPackDialog } from '../components/ExamPackDialog';
 import { ExamStatsDialog } from '../components/ExamStatsDialog';
 import { ExamColumns } from '../components/ExamColumns';
+import { ExamOverviewPane } from '../components/ExamOverviewPane';
 import { PdfThumb } from '../components/PdfThumb';
 import { ExamBatchImportDialog } from '../components/ExamBatchImportDialog';
 import { ExamSetupDialog } from '../components/ExamSetupDialog';
@@ -50,6 +51,8 @@ import { hasControlChars } from '../lib/examgen';
 import { parseMatrixSpec } from '../lib/exammatrix';
 import { exportMatrixXlsx } from '../lib/exampack';
 import { getState, useBank } from '../lib/store';
+import { draftTitle, isUnsaved, loadDraft, loadShelf } from '../lib/examdraft';
+import { featureOn } from '../lib/features';
 
 const nf = new Intl.NumberFormat('vi-VN');
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -58,6 +61,9 @@ const PER_PAGE = 60;
 const PER_PAGE_LIST = 200;
 const COLSORT_KEY = 'hedu.examcolsort';
 const SIDEW_KEY = 'hedu.examside';
+const INSP_KEY = 'hedu.examinsp';
+const INSP_TABS = [['stats', 'Thống kê'], ['view', 'Xem đề'], ['matrix', 'Ma trận'], ['info', 'Thông tin']] as const;
+type InspTab = (typeof INSP_TABS)[number][0];
 const SIDEW_DEFAULT = 290; // giao diện mới: cây đủ rộng để tên bài/chương hiện đủ
 const VIEW_KEY = 'hedu.examview';
 type View = 'card' | 'list' | 'cols';
@@ -134,6 +140,12 @@ export function ExamLibraryScreen() {
   const [openRows, setOpenRows] = useState<ReadonlySet<string>>(new Set());
   const [rowFiles, setRowFiles] = useState<ReadonlyMap<string, ExamManifest['files']>>(new Map());
   const [selGoods, setSelGoods] = useState<GoodInfo[]>([]);
+  /** tab đang mở ở ngăn bên phải (nhớ theo máy) */
+  const [insp, setInspRaw] = useState<InspTab>(() => { try { const v = localStorage.getItem(INSP_KEY); return INSP_TABS.find(([k]) => k === v)?.[0] ?? 'stats'; } catch { return 'stats'; } });
+  const setInsp = (k: InspTab) => { setInspRaw(k); try { localStorage.setItem(INSP_KEY, k); } catch { /* chỉ là tiện lợi */ } };
+  const question = useCallback((uid: string) => qmap.get(uid), [qmap]);
+  /** đề đang soạn dở ở màn Tạo đề (chưa lưu vào thư viện) */
+  const [working] = useState(() => { if (!featureOn('exam')) return null; const d = loadDraft(); return isUnsaved(d) ? { title: draftTitle(d), more: loadShelf().length } : null; });
   /** độ rộng thanh bên (kéo mép phải để đổi, nhớ theo máy) */
   const [sideW, setSideW] = useState<number>(() => { try { const n = Number(localStorage.getItem(SIDEW_KEY)); return n >= 180 && n <= 460 ? n : SIDEW_DEFAULT; } catch { return SIDEW_DEFAULT; } });
   const startResize = (ev: React.PointerEvent) => {
@@ -525,6 +537,7 @@ export function ExamLibraryScreen() {
     if (!spec || !spec.perCode.length) { toast('Thống kê sau thi cần đáp án từng mã đề, chỉ có với đề tạo từ ngân hàng (Tạo đề).'); return; }
     setStats({ name: e.name, spec });
   });
+  const present = (e: ExamSummary) => void examSlideItems(e.id, getState().questions).then((items) => { if (items.length) openSlides(e.name, items); else toast('Không tìm thấy câu \\begin{ex}…\\end{ex} nào trong đề này để trình chiếu.'); }, (err) => toast(`Không đọc được đề: ${msg(err)}`));
   const reveal = (id: string) => void examReveal(id).catch((err) => toast(msg(err)));
   const exportOne = (e: ExamSummary, mode: ExamMode) => run(async () => {
     const dest = await exportPdf(e.id, e.name, mode);
@@ -738,6 +751,12 @@ export function ExamLibraryScreen() {
     <>
       {tabBar}
       <div className="fx dt-lib">
+        {working && (
+          <div className="dt-work" role="status">
+            <span>Đang soạn dở: <b>{working.title}</b>{working.more > 0 ? ` và ${working.more} đề khác` : ''}</span>
+            <button type="button" className="btn btn-sm" onClick={() => go({ screen: 'exam' })}>Làm tiếp</button>
+          </div>
+        )}
         <div className="fx-bar dt-bar">
           <div className="fx-crumb" title="Vị trí đang xem">
             <b>{smart ? SMART_LABEL[smart] : trail.length ? trail.join(' › ') : 'Tất cả đề'}</b>
@@ -919,7 +938,12 @@ export function ExamLibraryScreen() {
                 <span className={`xc-st st-${selE.status}`}>{STATUS_LABEL[selE.status]}</span>
               </div>
               <div className="fx-insp-name">{selE.name}</div>
-              <dl className="fx-kv">
+              <div className="seg eo-tabs" role="group" aria-label="Nội dung ngăn">
+                {INSP_TABS.map(([k, l]) => <button key={k} type="button" aria-pressed={insp === k} onClick={() => setInsp(k)}>{l}</button>)}
+              </div>
+              <div className="eo-body">
+              {(insp === 'stats' || insp === 'matrix') && (desktop ? <ExamOverviewPane exam={selE} tab={insp} tax={tax} question={question} /> : <p className="xl-meta">Chỉ có trong bản cài trên Windows.</p>)}
+              {insp === 'info' && <dl className="fx-kv">
                 <div><dt>Vị trí</dt><dd>{examTrail(selE, tax).filter((x) => !HIDE_IN_WHERE.has(x)).join(' › ') || 'Chưa xếp lớp'}{selE.folder ? ` · 📁 ${selE.folder}` : ''}</dd></div>
                 <div><dt>Năm học</dt><dd>{selE.metadata.schoolYear ?? '—'}</dd></div>
                 <div><dt>Tệp chính</dt><dd>{selE.mainFile ? <code>{selE.mainFile}</code> : 'chưa chọn'}</dd></div>
@@ -927,9 +951,9 @@ export function ExamLibraryScreen() {
                 <div><dt>Tạo lúc</dt><dd>{dateText(selE.createdAt)}</dd></div>
                 <div><dt>Sửa lúc</dt><dd>{dateText(selE.updatedAt)}</dd></div>
                 {selE.warningCount > 0 && <div><dt>Cảnh báo</dt><dd>{selE.warningCount}</dd></div>}
-              </dl>
-              {selGoods.length > 0 && (() => { const g = selGoods.find((x) => x.mode === 'de' || x.mode === 'de-in') ?? selGoods[0]; return <PdfThumb id={selE.id} mode={g.mode} stamp={g.at} onOpen={() => quickLook(selE)} />; })()}
-              <div className="fx-pdfs">
+              </dl>}
+              {insp === 'view' && selGoods.length > 0 && (() => { const g = selGoods.find((x) => x.mode === 'de' || x.mode === 'de-in') ?? selGoods[0]; return <PdfThumb id={selE.id} mode={g.mode} stamp={g.at} onOpen={() => quickLook(selE)} />; })()}
+              {insp === 'view' && <div className="fx-pdfs">
                 <b>PDF đã biên dịch</b>
                 {selGoods.length === 0 && <span className="xl-meta">Chưa có. Mở đề, bấm “Biên dịch”; biên dịch thành công thì xuất PDF được ở đây.</span>}
                 {selGoods.map((g) => (
@@ -942,8 +966,8 @@ export function ExamLibraryScreen() {
                   </div>
                 ))}
                 {selGoods.length > 1 && <button type="button" className="btn btn-sm" disabled={busy} onClick={() => void exportEvery(selE)}>Xuất tất cả các bản…</button>}
-              </div>
-              <div className="fx-out" role="group" aria-label="Xuất đề ra">
+              </div>}
+              {insp === 'info' && <div className="fx-out" role="group" aria-label="Xuất đề ra">
                 <b>Xuất ra</b>
                 <div className="fx-out-grid">
                   <button type="button" className="fx-out-t" disabled={!desktop || busy || selGoods.length === 0} title={selGoods.length ? 'PDF đã biên dịch của đề' : 'Chưa có PDF: mở đề rồi biên dịch'} onClick={() => { const g = selGoods.find((x) => x.mode === 'de' || x.mode === 'de-in') ?? selGoods[0]; if (g) void exportOne(selE, g.mode as ExamMode); }}><i className="o-pdf">PDF</i><span>Bản đề</span></button>
@@ -951,15 +975,20 @@ export function ExamLibraryScreen() {
                   <button type="button" className="fx-out-t" disabled={!desktop || busy} title="Ma trận đề ra Excel (đề tạo từ ngân hàng)" onClick={() => void exportMatrix(selE)}><i className="o-xls">XLSX</i><span>Ma trận</span></button>
                   <button type="button" className="fx-out-t" disabled={!desktop || busy} title="Xuất trọn gói: PDF, ma trận, đáp án, danh mục" onClick={() => setPacking([selE])}><i className="o-pack">GÓI</i><span>Trọn gói</span></button>
                 </div>
-              </div>
-              <div className="fx-acts">
-                <button type="button" className="btn btn-sm btn-accent" onClick={() => openDoc(selE)}>Mở đề</button>
+              </div>}
+              {insp === 'info' && <div className="fx-acts">
                 <button type="button" className="btn btn-sm" onClick={() => { infoFrom.current = null; setActiveId(selE.id); }}>Thông tin…</button>
                 <button type="button" className="btn btn-sm" onClick={() => setRenaming({ e: selE, name: selE.name })}>Đổi tên</button>
                 <button type="button" className="btn btn-sm" disabled={busy} onClick={() => void toggleStar(selE)}>{isStar(selE) ? '★ Bỏ gắn sao' : '☆ Gắn sao'}</button>
                 <button type="button" className="btn btn-sm" disabled={!desktop || busy} title="Ma trận đề ra Excel (đề tạo từ ngân hàng)" onClick={() => void exportMatrix(selE)}>Xuất ma trận Excel…</button>
                 <button type="button" className="btn btn-sm" disabled={!desktop || busy} title="Dán bài làm của học sinh để xem điểm, độ khó, độ phân biệt từng câu (đề tạo từ ngân hàng)" onClick={() => void openStats(selE)}>Thống kê sau thi…</button>
                 <button type="button" className="btn btn-sm" onClick={() => reveal(selE.id)}>Hiện trong Explorer</button>
+              </div>}
+              </div>
+              <div className="eo-foot">
+                <button type="button" className="btn btn-sm" disabled={!desktop} onClick={() => present(selE)}>Trình chiếu</button>
+                <button type="button" className="btn btn-sm" disabled={!desktop || busy} title="PDF, Word, Excel, trọn gói" onClick={() => setInsp('info')}>Xuất đề…</button>
+                <button type="button" className="btn btn-sm btn-accent" onClick={() => openDoc(selE)}>Mở đề</button>
               </div>
             </aside>
           )}
@@ -1093,7 +1122,7 @@ export function ExamLibraryScreen() {
           </>) : (<>
           <button type="button" role="menuitem" autoFocus onClick={() => { setCtx(null); openDoc(ctx.e); }}><b>Mở đề</b><small>{tabs.ids.includes(ctx.e.id) ? 'Đang mở: chuyển sang tab của đề' : 'Biên tập, biên dịch trong một tab'}</small></button>
           <button type="button" role="menuitem" onClick={() => { setCtx(null); quickLook(ctx.e); }}><b>Xem nhanh PDF</b><small>Phím Space</small></button>
-          <button type="button" role="menuitem" disabled={!desktop} onClick={() => { const e = ctx.e; setCtx(null); examSlideItems(e.id, getState().questions).then((items) => { if (items.length) openSlides(e.name, items); else toast('Không tìm thấy câu \\begin{ex}…\\end{ex} nào trong đề này để trình chiếu.'); }, (err) => toast(`Không đọc được đề: ${err instanceof Error ? err.message : String(err)}`)); }}><b>Trình chiếu…</b><small>Chiếu từng câu lên màn hình lớp</small></button>
+          <button type="button" role="menuitem" disabled={!desktop} onClick={() => { setCtx(null); present(ctx.e); }}><b>Trình chiếu…</b><small>Chiếu từng câu lên màn hình lớp</small></button>
           {ctx.e.id === sel && selGoods.map((g) => <button key={g.mode} type="button" role="menuitem" disabled={busy} onClick={() => { setCtx(null); void exportOne(ctx.e, g.mode as ExamMode); }}><b>Xuất PDF: {modeLabel(g.mode)}…</b><small>{g.pages ?? '?'} trang</small></button>)}
           {(ctx.e.id !== sel || selGoods.length === 0) && <button type="button" role="menuitem" disabled><b>Xuất PDF…</b><small>Chưa có bản đã biên dịch</small></button>}
           <button type="button" role="menuitem" disabled={busy} onClick={() => { setCtx(null); void toggleStar(ctx.e); }}><b>{isStar(ctx.e) ? 'Bỏ gắn sao' : 'Gắn sao'}</b></button>
