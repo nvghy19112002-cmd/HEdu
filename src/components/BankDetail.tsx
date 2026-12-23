@@ -74,7 +74,7 @@ export function BankDetail({ q, code, where, badge, issues, index, total, onPrev
         </span>}
         <span className="bk2-pager">
           <button type="button" disabled={index <= 0} onClick={onPrev} aria-label="Câu trước (↑)" title="Câu trước (↑)">‹</button>
-          <span>{index + 1} / {total}</span>
+          <span>{(index + 1).toLocaleString('vi-VN')} / {total.toLocaleString('vi-VN')}</span>
           <button type="button" disabled={index >= total - 1} onClick={onNext} aria-label="Câu sau (↓)" title="Câu sau (↓)">›</button>
         </span>
       </div>

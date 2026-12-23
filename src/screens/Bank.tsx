@@ -646,14 +646,14 @@ export function BankScreen() {
           <div className="bk2-pop bk2-tri">
             <button type="button" className={`bk2-tribtn${triF ? ' on' : tri.total === 0 ? ' zero' : ''}`} aria-haspopup="menu" aria-expanded={triMenu} onClick={() => setTriMenu(!triMenu)}
               title="Câu trùng nội dung, chưa có ID, thiếu lời giải — trên toàn kho">
-              <i aria-hidden="true" />{triF && triF !== 'all' ? TRIAGE_LABEL[triF] : 'Cần xử lí'} · <b>{nf.format(triF && triF !== 'all' ? tri.count[triF] : tri.total)}</b> ▾
+              <i aria-hidden="true" />{triF && triF !== 'all' ? TRIAGE_LABEL[triF] : 'Cần xử lí'} · <b>{nf.format(triF && triF !== 'all' ? tri.count[triF] : tri.total)}{tri.pending ? '…' : ''}</b> ▾
             </button>
             {triMenu && (
               <div className="bk2-menu" role="menu">
                 <button type="button" role="menuitemradio" aria-checked={triF === 'all'} autoFocus onClick={() => pickTri('all')}>Tất cả việc cần xử lí<span className="bk2-mn">{nf.format(tri.total)}</span></button>
                 <hr />
                 {TRIAGE_KINDS.map((k) => (
-                  <button key={k} type="button" role="menuitemradio" aria-checked={triF === k} disabled={tri.count[k] === 0} onClick={() => pickTri(k)}>{TRIAGE_LABEL[k]}<span className="bk2-mn">{nf.format(tri.count[k])}</span></button>
+                  <button key={k} type="button" role="menuitemradio" aria-checked={triF === k} disabled={tri.count[k] === 0} onClick={() => pickTri(k)}>{TRIAGE_LABEL[k]}<span className="bk2-mn">{k === 'dup' && tri.pending ? 'đang so…' : nf.format(tri.count[k])}</span></button>
                 ))}
                 {triF && <><hr /><button type="button" role="menuitem" onClick={() => pickTri(null)}>Bỏ lọc Cần xử lí</button></>}
               </div>

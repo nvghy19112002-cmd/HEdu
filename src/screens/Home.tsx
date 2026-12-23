@@ -182,7 +182,8 @@ export function HomeScreen() {
               <b className={`hjob-n ${j.tone}`}>{nf(j.n)}</b>
               <span className="grow"><b>{j.t}</b><small>{j.s}</small></span>
             </button>
-          )) : <p className="hempty">{questions.length ? 'Kho sạch: không có câu cần sửa, trùng, thiếu mã hay thiếu lời giải.' : 'Có câu trong kho thì việc cần làm sẽ hiện ở đây.'}</p>}
+          )) : !tri.pending && <p className="hempty">{questions.length ? 'Kho sạch: không có câu cần sửa, trùng, thiếu mã hay thiếu lời giải.' : 'Có câu trong kho thì việc cần làm sẽ hiện ở đây.'}</p>}
+          {tri.pending && <p className="hempty" role="status">Đang so câu trùng nhau…</p>}
         </section>
 
         <section className="hcard hcard-heat" aria-label="Ngân hàng theo chương và mức độ">
