@@ -12,8 +12,8 @@ import { TYPE_LABEL, TYPES, type Question, type Taxonomy } from '../lib/types';
 import type { XSheet } from '../lib/xlsxbook';
 import { useEffectiveOf } from './IdReviewControl';
 
-const LV: { k: LevelKey; label: string; cls: string }[] = [
-  { k: 'NB', label: 'Nhận biết', cls: 'lv-nb' }, { k: 'TH', label: 'Thông hiểu', cls: 'lv-th' }, { k: 'VD', label: 'Vận dụng', cls: 'lv-vd' }, { k: 'VDC', label: 'Vận dụng cao', cls: 'lv-vdc' }, { k: 'any', label: 'Chưa rõ mức', cls: 'eo-any' },
+const LV: { k: LevelKey; label: string }[] = [
+  { k: 'NB', label: 'Nhận biết' }, { k: 'TH', label: 'Thông hiểu' }, { k: 'VD', label: 'Vận dụng' }, { k: 'VDC', label: 'Vận dụng cao' }, { k: 'any', label: 'Chưa rõ mức' },
 ];
 type Data = { id: string; spec: MatrixSpec | null; blocks: string[] } | { id: string; error: string };
 
@@ -78,9 +78,9 @@ export function ExamOverviewPane({ exam, tab, tax, question }: { exam: ExamSumma
         {o.withSolution !== null && <span><b>{o.withSolution}/{o.n}</b> có lời giải</span>}
       </div>
       <div className="xl-meta">{TYPES.filter((t) => o.types[t]).map((t) => `${TYPE_LABEL[t]} ${o.types[t]}`).join(' · ')}</div>
-      <div className="eo-h"><b>Mức độ</b>{known > 0 && <span>{difficultyLabel(st.difficulty)}{o.levels.any > 0 ? ` (theo ${known} câu rõ mức)` : ''}</span>}</div>
-      <div className="eo-bar" aria-hidden="true">{lvs.map((x) => o.levels[x.k] > 0 && <i key={x.k} className={x.cls} style={{ flexGrow: o.levels[x.k] }} />)}</div>
-      <ul className="eo-lg">{lvs.map((x) => <li key={x.k}><i className={x.cls} aria-hidden="true" />{x.label} <b>{o.levels[x.k]}</b></li>)}</ul>
+      <div className="eo-h"><b>Mức độ từng câu</b>{known > 0 && <span title={o.levels.any > 0 ? `Tính theo ${known} câu rõ mức` : undefined}>{difficultyLabel(st.difficulty)}, {Math.round(((o.levels.VD + o.levels.VDC) / known) * 100)}% vận dụng trở lên</span>}</div>
+      <div className="eo-cells" aria-hidden="true">{TYPES.filter((t) => o.types[t]).map((t) => <span key={t}>{o.cells.filter((c) => c.type === t).map((c, i) => <i key={i} className={`lvm-${c.level}`} />)}</span>)}</div>
+      <ul className="eo-lg">{lvs.map((x) => <li key={x.k} className={`lvm-${x.k}`}><i aria-hidden="true" />{x.label}<b>{o.levels[x.k]}</b></li>)}</ul>
       <table className="eo-tb">
         <thead><tr><th scope="col">Theo bài</th>{lvs.map((x) => <th key={x.k} scope="col" title={x.label}>{x.k === 'any' ? '?' : x.k}</th>)}<th scope="col">Câu</th></tr></thead>
         <tbody>{o.places.map((p) => <tr key={`${p.chapter}|${p.lesson}`}><th scope="row" title={p.chapter}>{p.lesson}</th>{lvs.map((x) => <td key={x.k}>{p.lv[x.k] || ''}</td>)}<td><b>{p.n}</b></td></tr>)}</tbody>

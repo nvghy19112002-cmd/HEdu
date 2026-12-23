@@ -39,3 +39,5 @@ export function draftCells(rows: readonly Row[], picks: Readonly<Record<string, 
 export function firstQuestions(tex: string, n = 3): string[] {
   return (tex.replace(/^\s*%.*$/gm, '').match(/\\begin\{ex\}[\s\S]*?\\end\{ex\}/g) ?? []).slice(0, n);
 }
+/** Bỏ hình vẽ khỏi mã một câu, chỉ giữ chữ và công thức. */
+export const withoutFigures = (latex: string): string => latex.replace(/\\begin\{(tikzpicture|tabvar)\}[\s\S]*?\\end\{\1\}/g, '').replace(/\\includegraphics(\[[^\]]*\])?\{[^}]*\}/g, '');

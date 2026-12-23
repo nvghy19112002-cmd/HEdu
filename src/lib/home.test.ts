@@ -1,4 +1,4 @@
-import { draftCells, firstQuestions, heatRows, topGrade } from './home';
+import { draftCells, firstQuestions, heatRows, topGrade, withoutFigures } from './home';
 import type { Row } from './examgen';
 import type { Taxonomy } from './types';
 let fail = 0;
@@ -21,5 +21,6 @@ ok(c.length === 2 && c[0].length === 2, 'xếp theo phần: trắc nghiệm trư
 ok(c[0][0].filled && c[0][0].level === 'NB' && !c[0][1].filled && !c[1][0].filled, 'ô có câu lấy mức của câu, ô thiếu để trống');
 const ex = (s: string) => `\\begin{ex}${s}\\end{ex}`;
 ok(firstQuestions(`a ${ex('1')}\n%${ex('tắt')}\n${ex('2')}${ex('3')}${ex('4')}`).join() === [ex('1'), ex('2'), ex('3')].join(), 'tờ đề nhỏ lấy ba câu đầu, bỏ câu đã tắt');
+ok(withoutFigures('Cho \\begin{tikzpicture}[x=1]\n\\draw (0,0);\n\\end{tikzpicture}$x^2$ và \\includegraphics[width=2cm]{a.png}.') === 'Cho $x^2$ và .', 'tờ đề nhỏ bỏ hình, giữ chữ và công thức');
 ok(firstQuestions('không có câu').length === 0, 'tệp không có câu thì trả rỗng');
 if (fail) { console.error(`${fail} lỗi`); process.exit(1); }

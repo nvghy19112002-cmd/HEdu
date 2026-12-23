@@ -12,7 +12,9 @@ import { examSlideItems } from '../lib/examslides';
 import { openSlides } from '../lib/slideshow';
 import { ExamBackupPanel, ExamTrashPanel } from '../components/ExamAdminPanels';
 import { ExamInfoForm } from '../components/ExamInfoForm';
+import { ExamMini } from '../components/ExamMini';
 import { ExamTree } from '../components/ExamTree';
+import { IcMore, IcPlus, IcSearch } from '../components/Icons';
 import { PdfViewer } from '../components/PdfViewer';
 import { useTaxonomy } from '../lib/curriculum';
 import { examCompileAll, MODE_NOTE, modeLabel, type ExamMode, type GoodInfo } from '../lib/examcompile';
@@ -55,6 +57,7 @@ import { draftTitle, isUnsaved, loadDraft, loadShelf } from '../lib/examdraft';
 import { featureOn } from '../lib/features';
 
 const nf = new Intl.NumberFormat('vi-VN');
+const dayMonth = (d: string) => new Date(d).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' }).replace('-', '/');
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const STATUSES: ExamStatus[] = ['draft', 'needs_review', 'finalized'];
 const PER_PAGE = 60;
@@ -67,7 +70,8 @@ type InspTab = (typeof INSP_TABS)[number][0];
 const SIDEW_DEFAULT = 290; // giao diện mới: cây đủ rộng để tên bài/chương hiện đủ
 const VIEW_KEY = 'hedu.examview';
 type View = 'card' | 'list' | 'cols';
-const loadView = (): View => { try { const v = localStorage.getItem(VIEW_KEY); return v === 'card' || v === 'cols' ? v : 'list'; } catch { return 'list'; } };
+const loadView = (): View => { try { const v = localStorage.getItem(VIEW_KEY); return v === 'list' || v === 'cols' ? v : 'card'; } catch { return 'card'; } };
+const TREE_KEY = 'hedu.examtree.on';
 const COLVIS_KEY = 'hedu.examcolvis';
 /** màu thẻ theo nhóm loại đề */
 const catTone = (c: ExamCat | null): string => (c === 'gk1' || c === 'gk2' ? 'gk' : c === 'ck1' || c === 'ck2' ? 'ck' : c === 'thi-thu' ? 'tt' : c === 'on-bai' || c === 'on-chuong' || c === 'on-tap' ? 'ot' : c === 'kt-khac' ? 'kt' : 'na');
@@ -174,7 +178,10 @@ export function ExamLibraryScreen() {
   }, []);
   const cols = useMemo(() => shownCols(colVis, narrow), [colVis, narrow]);
   const [page, setPage] = useState(0);
-  const [menu, setMenu] = useState<null | 'add' | 'tools' | 'filter' | 'export' | 'cols'>(null);
+  /** cây thư mục: mặc định gập, lọc nhanh theo lớp ở dải phía trên (nhớ theo máy) */
+  const [treeOn, setTreeOnRaw] = useState(() => { try { return localStorage.getItem(TREE_KEY) === '1'; } catch { return false; } });
+  const setTreeOn = (v: boolean) => { setTreeOnRaw(v); try { localStorage.setItem(TREE_KEY, v ? '1' : '0'); } catch { /* chỉ là tiện lợi */ } };
+  const [menu, setMenu] = useState<null | 'add' | 'tools' | 'filter'>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [detail, setDetail] = useState<ExamManifest | null>(null);
   const [check, setCheck] = useState<ExamVerify | null>(null);
@@ -335,6 +342,7 @@ export function ExamLibraryScreen() {
   useEffect(() => { setPage(0); }, [node, smart, text, status, cat, year, colSort, view]);
   const fullTree = useMemo(() => examTree(tax, counts, base, true, extras), [tax, counts, base, extras]);
   const trail = nodeTrail(fullTree, node);
+  const grades = tree.filter((x) => /^g:\d+$/.test(x.key) && x.count > 0);
   const place = placementOf(node);
   const nFilters = (status ? 1 : 0) + (year ? 1 : 0) + (cat ? 1 : 0);
   const activeSum = items.find((x) => x.id === activeId);
@@ -702,23 +710,13 @@ export function ExamLibraryScreen() {
   };
 
   const card = (e: ExamSummary) => {
-    const c = catOfType(e.metadata.examType);
-    const at = examTrail(e, tax);
     const flags = [!e.mainFile && 'Chưa chọn tệp chính', e.skippedCount > 0 && `${e.skippedCount} mục không chép`, e.warningCount > 0 && `${e.warningCount} cảnh báo`].filter(Boolean) as string[];
     return (
-      <button key={e.id} type="button" data-xid={e.id} className={`xc tone-${catTone(c)}${selection.picked.has(e.id) ? ' sel' : ''}${ctx?.e.id === e.id ? ' ctx-on' : ''}`} {...itemProps(e)}>
-        <span className="xc-top">
-          <span className={`xc-type tone-${catTone(c)}`}>{typeText(e.metadata.examType)}</span>
-          <span className={`xc-st st-${e.status}`}>{STATUS_LABEL[e.status]}</span>
-        </span>
-        <span className="xc-name">{tabs.ids.includes(e.id) && <span className="xc-open" title="Đang mở ở một tab">● </span>}{e.name}</span>
-        <span className="xc-where">{at.length ? at.filter((x) => !HIDE_IN_WHERE.has(x)).join(' › ') : 'Chưa xếp lớp'}{e.folder ? ` · 📁 ${e.folder}` : ''}</span>
-        <span className="xc-foot">
-          {e.metadata.schoolYear && <span title="Năm học">{e.metadata.schoolYear}</span>}
-          <span title={`${e.fileCount} tệp · ${formatBytes(e.totalBytes)}`}>{qn.get(e.id) ? `${qn.get(e.id)} câu` : e.fileCount > 1 ? `${e.fileCount} tệp` : 'Soạn tay'}</span>
-          <span title={dateText(e.updatedAt)}>Sửa {dateText(e.updatedAt).split(' ')[0]}</span>
-        </span>
-        {flags.length > 0 && <span className="xc-flag">⚠ {flags.join(' · ')}</span>}
+      <button key={e.id} type="button" data-xid={e.id} aria-pressed={selection.picked.has(e.id)} className={`elb-ex${selection.picked.has(e.id) ? ' is-on' : ''}${ctx?.e.id === e.id ? ' ctx-on' : ''}`} {...itemProps(e)}>
+        <ExamMini exam={e} />
+        {isStar(e) && <span className="elb-star" role="img" aria-label="Đã gắn sao">★</span>}
+        <span className="elb-nm">{tabs.ids.includes(e.id) && <span className="xc-open" title="Đang mở ở một tab">● </span>}{e.name}</span>
+        <span className="elb-if"><span className={`xc-st st-${e.status}`}>{STATUS_LABEL[e.status]}</span><span title={`Sửa lúc ${dateText(e.updatedAt)}`}>{dayMonth(e.updatedAt)}</span>{flags.length > 0 && <span className="elb-warn" title={flags.join(' · ')} role="img" aria-label={flags.join(', ')}>⚠</span>}</span>
       </button>
     );
   };
@@ -751,54 +749,70 @@ export function ExamLibraryScreen() {
     <>
       {tabBar}
       <div className="fx dt-lib">
+        <header className="page-head dt-head elb-head">
+          <div className="te-title"><h1>Thư viện đề</h1><span className="te-sub">{nf.format(items.length)} đề</span></div>
+          <span className="fx-sp" />
+          <label className="search sm fx-search"><IcSearch />
+            <span className="sr-only">Tìm đề</span>
+            <input type="search" value={text} onChange={(e) => setText(e.target.value)} placeholder="Tìm đề" />
+          </label>
+          <span className="xl-menu">
+            <button type="button" className="btn btn-sm" disabled={!desktop || busy || !undoLabel} onClick={() => void undo()} title={undoLabel ? `Hoàn tác: ${undoLabel} (Ctrl+Z)` : 'Chưa có gì để hoàn tác'} aria-label="Hoàn tác">↶</button>
+            <button type="button" className="btn btn-sm" disabled={!desktop} aria-haspopup="menu" aria-expanded={menu === 'tools'} onClick={() => setMenu(menu === 'tools' ? null : 'tools')}>Công cụ ▾</button>
+            {menu === 'tools' && (
+              <span className="more-menu xl-pop" role="menu">
+                <button type="button" role="menuitem" onClick={() => { setMenu(null); setFdlg({ kind: 'new', path: node?.startsWith('f:') ? node.slice(2) : '', name: '' }); }}><b>Thư mục mới…</b><small>{node?.startsWith('f:') ? `Tạo trong “${node.slice(2)}”` : 'Thư mục riêng để gom đề theo ý bạn'}</small></button>
+                <button type="button" role="menuitem" onClick={() => { setMenu(null); setPanel('trash'); }}><b>Thùng rác đề</b><small>Khôi phục đề đã xoá</small></button>
+                <button type="button" role="menuitem" onClick={() => { setMenu(null); setPanel('backup'); }}><b>Sao lưu / khôi phục thư viện</b><small>Bản sao toàn bộ đề, riêng với ngân hàng câu hỏi</small></button>
+              </span>
+            )}
+          </span>
+          <span className="xl-menu">
+            <button type="button" className="btn" disabled={!desktop || busy} aria-haspopup="menu" aria-expanded={menu === 'add'} onClick={() => setMenu(menu === 'add' ? null : 'add')}>Thêm đề có sẵn ▾</button>
+            {menu === 'add' && (
+              <span className="more-menu xl-pop" role="menu">
+                <button type="button" role="menuitem" onClick={() => { setMenu(null); setNewName(''); }}><b>Tạo đề trống{place ? ' tại mục này' : ''}</b><small>{place ? trail.join(' › ') : 'Soạn LaTeX trực tiếp'}</small></button>
+                <hr />
+                <button type="button" role="menuitem" onClick={() => pick(chooseTexFile)}><b>Nhập file .tex</b><small>Sao chép vào thư viện, tệp gốc giữ nguyên</small></button>
+                <button type="button" role="menuitem" onClick={() => pick(chooseProjectFolder)}><b>Nhập thư mục dự án</b><small>Đề nhiều tệp (hình, gói riêng…)</small></button>
+                <button type="button" role="menuitem" onClick={chooseBatch}><b>Nhập nhiều đề từ thư mục</b><small>Mỗi tệp .tex hoặc thư mục con là một đề</small></button>
+                <button type="button" role="menuitem" onClick={importBundle}><b>Nhập gói đề HEdu</b><small>Gói xuất từ máy khác</small></button>
+              </span>
+            )}
+          </span>
+          {featureOn('exam') && <button type="button" className="btn btn-accent" onClick={() => go({ screen: 'exam' })}><IcPlus />Soạn đề</button>}
+        </header>
+        {!desktop && <div className="note warn xl-note" role="status"><div className="note-body"><b>Chỉ có trên app Windows</b><span>Thư viện đề lưu tệp trên máy nên không dùng được ở bản xem thử trên trình duyệt.</span></div></div>}
+        {load === 'error' && <div className="note bad xl-note" role="alert"><div className="note-body"><b>Chưa đọc được thư viện đề</b><span>{err} Tệp của bạn trong thư viện không bị xoá.</span></div></div>}
+
+        <div className="fx-main elb-main">
+          <div className="elb-box">
         {working && (
           <div className="dt-work" role="status">
             <span>Đang soạn dở: <b>{working.title}</b>{working.more > 0 ? ` và ${working.more} đề khác` : ''}</span>
             <button type="button" className="btn btn-sm" onClick={() => go({ screen: 'exam' })}>Làm tiếp</button>
           </div>
         )}
-        <div className="fx-bar dt-bar">
-          <div className="fx-crumb" title="Vị trí đang xem">
-            <b>{smart ? SMART_LABEL[smart] : trail.length ? trail.join(' › ') : 'Tất cả đề'}</b>
-            {place && !smart && <button type="button" className="btn btn-sm btn-ghost" disabled={!desktop || busy} onClick={() => setNewName('')} title="Tạo một đề trống ngay trong mục này">+ Đề trống tại đây</button>}
-          </div>
-          <span className="fx-sp" />
-          <span className="xl-seg dt-view" role="group" aria-label="Kiểu xem">
-            <button type="button" className={view === 'list' ? 'on' : ''} aria-pressed={view === 'list'} onClick={() => setView('list')}>Danh sách</button>
-            <button type="button" className={view === 'card' ? 'on' : ''} aria-pressed={view === 'card'} onClick={() => setView('card')}>Biểu tượng</button>
-            <button type="button" className={view === 'cols' ? 'on' : ''} aria-pressed={view === 'cols'} onClick={() => setView('cols')}>Cột</button>
+        <div className="elb-bar">
+          <button type="button" className="btn btn-sm" aria-pressed={treeOn} onClick={() => setTreeOn(!treeOn)} title="Cây lớp, loại đề, chương và thư mục riêng. Kéo đề vào một mục để chuyển.">Thư mục</button>
+          <span className="xl-seg dt-view" role="group" aria-label="Lọc nhanh">
+            <button type="button" className={!node && !smart ? 'on' : ''} aria-pressed={!node && !smart} onClick={() => { setSmart(null); setNode(null); }}>Tất cả</button>
+            {grades.map((g) => { const on = !smart && (node === g.key || !!node?.startsWith(`${g.key}/`)); return <button key={g.key} type="button" className={on ? 'on' : ''} aria-pressed={on} onClick={() => { setSmart(null); setNode(g.key); }}>{g.label}</button>; })}
+            <button type="button" className={smart === 'star' ? 'on' : ''} aria-pressed={smart === 'star'} onClick={() => { setNode(null); setSmart('star'); }}>{SMART_LABEL.star}</button>
           </span>
-          {view === 'list' && (
-            <span className="more-wrap" style={{ position: 'relative' }}>
-              <button type="button" className="btn btn-sm" aria-haspopup="menu" aria-expanded={menu === 'cols'} onClick={() => setMenu(menu === 'cols' ? null : 'cols')} title="Chọn các cột hiện trong bảng">Hiện cột ▾</button>
-              {menu === 'cols' && (
-                <span className="more-menu xl-pop" role="group" aria-label="Cột hiện trong bảng">
-                  {COL_ORDER.map((k) => (
-                    <label key={k} className="sw" style={{ display: 'flex', gap: 8, padding: '3px 8px' }}>
-                      <input type="checkbox" checked={colVis.has(k)} disabled={k === 'name'} onChange={(e) => { const n = new Set(colVis); if (e.target.checked) n.add(k); else n.delete(k); setColVis(n); }} />{COL_LABEL[k]}
-                    </label>
-                  ))}
-                  <button type="button" className="btn btn-sm" onClick={() => setColVis(parseColVis(null))}>Hiện đủ cột</button>
-                </span>
-              )}
-            </span>
-          )}
-          {view !== 'list' && (
-            <label className="qsel" title="Sắp xếp">
-              <select value={colSort.key} onChange={(e) => setColSort({ key: e.target.value as ColSort['key'], dir: colSort.dir })} aria-label="Sắp xếp theo">
-                {COL_ORDER.map((k) => <option key={k} value={k}>{COL_LABEL[k]}</option>)}
-              </select>
-            </label>
-          )}
-          <label className="search sm fx-search">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
-            <span className="sr-only">Tìm đề</span>
-            <input type="search" value={text} onChange={(e) => setText(e.target.value)} placeholder="Tìm đề…" />
-          </label>
+          <span className="fx-sp" />
           <span className="xl-menu">
-            <button type="button" className={`btn btn-sm fs-open${nFilters ? ' on' : ''}`} aria-haspopup="dialog" aria-expanded={menu === 'filter'} onClick={() => setMenu(menu === 'filter' ? null : 'filter')}>Bộ lọc ▾{nFilters > 0 && <em className="fs-badge">{nFilters}</em>}</button>
+            <button type="button" className={`btn btn-sm fs-open${nFilters ? ' on' : ''}`} aria-haspopup="dialog" aria-expanded={menu === 'filter'} onClick={() => setMenu(menu === 'filter' ? null : 'filter')}>Lọc và sắp xếp ▾{nFilters > 0 && <em className="fs-badge">{nFilters}</em>}</button>
             {menu === 'filter' && (
-              <span className="more-menu xl-pop xl-filter" role="dialog" aria-label="Bộ lọc">
+              <span className="more-menu xl-pop xl-filter" role="dialog" aria-label="Lọc và sắp xếp">
+                <label>Sắp xếp theo
+                  <span className="elb-sort">
+                    <select className="xl-in" value={colSort.key} onChange={(e) => setColSort({ key: e.target.value as ColSort['key'], dir: colSort.dir })}>
+                      {COL_ORDER.map((k) => <option key={k} value={k}>{COL_LABEL[k]}</option>)}
+                    </select>
+                    <button type="button" className="btn btn-sm" title={colSort.dir === 1 ? 'Đang xếp tăng dần' : 'Đang xếp giảm dần'} aria-label={colSort.dir === 1 ? 'Đang xếp tăng dần, bấm để đảo' : 'Đang xếp giảm dần, bấm để đảo'} onClick={() => setColSort({ key: colSort.key, dir: colSort.dir === 1 ? -1 : 1 })}>{colSort.dir === 1 ? '↑' : '↓'}</button>
+                  </span>
+                </label>
                 <label>Năm học
                   <select className="xl-in" value={year ?? ''} onChange={(e) => setYear(e.target.value || null)}>
                     <option value="">Mọi năm học</option>{years.map((y) => <option key={y} value={y}>{y}</option>)}
@@ -814,50 +828,31 @@ export function ExamLibraryScreen() {
                     <option value="">Mọi trạng thái</option>{STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
                   </select>
                 </label>
+                {view === 'list' && (
+                  <fieldset className="elb-colvis"><legend>Cột trong bảng</legend>
+                    {COL_ORDER.filter((k) => k !== 'name').map((k) => (
+                      <label key={k}><input type="checkbox" checked={colVis.has(k)} onChange={(e) => { const n = new Set(colVis); if (e.target.checked) n.add(k); else n.delete(k); setColVis(n); }} />{COL_LABEL[k]}</label>
+                    ))}
+                  </fieldset>
+                )}
                 <button type="button" className="btn btn-sm" disabled={!nFilters && !text && !node && !smart} onClick={() => { clearAll(); setMenu(null); }}>Xoá mọi bộ lọc</button>
               </span>
             )}
           </span>
-          <span className="xl-menu">
-            <button type="button" className="btn btn-sm" disabled={!desktop || !selE || busy} aria-haspopup="menu" aria-expanded={menu === 'export'} onClick={() => setMenu(menu === 'export' ? null : 'export')} title={selE ? `Xuất PDF của “${selE.name}”` : 'Chọn một đề để xuất PDF'}>Xuất PDF ▾</button>
-            {menu === 'export' && selE && (
-              <span className="more-menu xl-pop" role="menu">
-                {selGoods.length === 0 && <span className="xl-meta" style={{ padding: '8px 12px', display: 'block', maxWidth: 260 }}>Đề này chưa có PDF đã biên dịch. Mở đề rồi bấm “Biên dịch”; biên dịch thành công là xuất được.</span>}
-                {selGoods.map((g) => <button key={g.mode} type="button" role="menuitem" onClick={() => { setMenu(null); void exportOne(selE, g.mode as ExamMode); }}><b>{modeLabel(g.mode)}…</b><small>{g.pages ?? '?'} trang · {dateText(g.at)}</small></button>)}
-                {selGoods.length > 1 && <><hr /><button type="button" role="menuitem" onClick={() => { setMenu(null); void exportEvery(selE); }}><b>Xuất tất cả các bản…</b><small>Vào một thư mục</small></button></>}
-              </span>
-            )}
-          </span>
-          <span className="xl-menu">
-            <button type="button" className="btn btn-sm" disabled={!desktop || busy || !undoLabel} onClick={() => void undo()} title={undoLabel ? `Hoàn tác: ${undoLabel} (Ctrl+Z)` : 'Chưa có gì để hoàn tác'} aria-label="Hoàn tác">↶</button>
-            <button type="button" className="btn btn-sm" disabled={!desktop} aria-haspopup="menu" aria-expanded={menu === 'tools'} onClick={() => setMenu(menu === 'tools' ? null : 'tools')}>Công cụ ▾</button>
-            {menu === 'tools' && (
-              <span className="more-menu xl-pop" role="menu">
-                <button type="button" role="menuitem" onClick={() => { setMenu(null); setFdlg({ kind: 'new', path: node?.startsWith('f:') ? node.slice(2) : '', name: '' }); }}><b>Thư mục mới…</b><small>{node?.startsWith('f:') ? `Tạo trong “${node.slice(2)}”` : 'Thư mục riêng để gom đề theo ý bạn'}</small></button>
-                <button type="button" role="menuitem" onClick={() => { setMenu(null); setPanel('trash'); }}><b>Thùng rác đề</b><small>Khôi phục đề đã xoá</small></button>
-                <button type="button" role="menuitem" onClick={() => { setMenu(null); setPanel('backup'); }}><b>Sao lưu / khôi phục thư viện</b><small>Bản sao toàn bộ đề, riêng với ngân hàng câu hỏi</small></button>
-              </span>
-            )}
-          </span>
-          <span className="xl-menu">
-            <button type="button" className="btn btn-sm btn-accent" disabled={!desktop || busy} aria-haspopup="menu" aria-expanded={menu === 'add'} onClick={() => setMenu(menu === 'add' ? null : 'add')}>+ Thêm đề ▾</button>
-            {menu === 'add' && (
-              <span className="more-menu xl-pop" role="menu">
-                <button type="button" role="menuitem" onClick={() => { setMenu(null); setNewName(''); }}><b>Tạo đề trống{place ? ' tại mục này' : ''}</b><small>{place ? trail.join(' › ') : 'Soạn LaTeX trực tiếp'}</small></button>
-                <hr />
-                <button type="button" role="menuitem" onClick={() => pick(chooseTexFile)}><b>Nhập file .tex</b><small>Sao chép vào thư viện, tệp gốc giữ nguyên</small></button>
-                <button type="button" role="menuitem" onClick={() => pick(chooseProjectFolder)}><b>Nhập thư mục dự án</b><small>Đề nhiều tệp (hình, gói riêng…)</small></button>
-                <button type="button" role="menuitem" onClick={chooseBatch}><b>Nhập nhiều đề từ thư mục</b><small>Mỗi tệp .tex hoặc thư mục con là một đề</small></button>
-                <button type="button" role="menuitem" onClick={importBundle}><b>Nhập gói đề HEdu</b><small>Gói xuất từ máy khác</small></button>
-              </span>
-            )}
+          <span className="xl-seg dt-view" role="group" aria-label="Kiểu xem">
+            <button type="button" className={view === 'card' ? 'on' : ''} aria-pressed={view === 'card'} onClick={() => setView('card')}>Tờ đề</button>
+            <button type="button" className={view === 'list' ? 'on' : ''} aria-pressed={view === 'list'} onClick={() => setView('list')}>Bảng</button>
+            <button type="button" className={view === 'cols' ? 'on' : ''} aria-pressed={view === 'cols'} onClick={() => setView('cols')}>Cột</button>
           </span>
         </div>
-
-        {!desktop && <div className="note warn xl-note" role="status"><div className="note-body"><b>Chỉ có trên app Windows</b><span>Thư viện đề lưu tệp trên máy nên không dùng được ở bản xem thử trên trình duyệt.</span></div></div>}
-        {load === 'error' && <div className="note bad xl-note" role="alert"><div className="note-body"><b>Chưa đọc được thư viện đề</b><span>{err} Tệp của bạn trong thư viện không bị xoá.</span></div></div>}
-
-        <div className="fx-main">
+        {(trail.length > 1 || (!!smart && smart !== 'star') || (!!place && !smart)) && (
+          <div className="elb-crumb" title="Vị trí đang xem">
+            <b>{smart ? SMART_LABEL[smart] : trail.join(' › ')}</b>
+            {place && !smart && <button type="button" className="btn btn-sm btn-ghost" disabled={!desktop || busy} onClick={() => setNewName('')} title="Tạo một đề trống ngay trong mục này">+ Đề trống tại đây</button>}
+          </div>
+        )}
+        <div className="elb-in">
+          {treeOn && <>
           <aside className="fx-side" aria-label="Cây đề thi" style={{ flexBasis: sideW, width: sideW }}>
             <div className="fs-scroll">
               <ExamTree tree={tree} total={base.length} sel={smart ? `smart:${smart}` : node} showEmpty={showEmpty} onShowEmpty={setShowEmpty} onPick={(k) => { setSmart(null); setNode(k); }}
@@ -867,6 +862,7 @@ export function ExamLibraryScreen() {
             </div>
           </aside>
           <div className="fx-resize" role="separator" aria-orientation="vertical" aria-label="Kéo để đổi độ rộng thanh bên (bấm đúp: về mặc định)" title="Kéo để đổi độ rộng · bấm đúp: về mặc định" onPointerDown={startResize} onDoubleClick={resetSide} />
+          </>}
 
           <section className="fx-list" aria-label="Danh sách đề" tabIndex={0} onKeyDown={onListKey} onClick={(ev) => { if (ev.target === ev.currentTarget) setSel(null); }}>
             {load === 'loading' && <p className="aid-wait" role="status">Đang đọc thư viện đề…</p>}
@@ -896,7 +892,7 @@ export function ExamLibraryScreen() {
                 {shown.flatMap(fxRows)}
               </div>
             )}
-            {shown.length > 0 && view === 'card' && <div className="xc-grid">{shown.map(card)}</div>}
+            {shown.length > 0 && view === 'card' && <div className="elb-grid">{shown.map(card)}</div>}
             {view === 'cols' && load !== 'loading' && <ExamColumns tree={tree} node={node} exams={shown} picked={selection.picked} rowProps={itemProps} onNode={(k) => { setSmart(null); setNode(k); }} tabIds={tabs.ids} renderMeta={(e) => (qn.get(e.id) ? `${qn.get(e.id)} câu` : '')} />}
             {pages > 1 && (
               <nav className="pager" aria-label="Phân trang">
@@ -906,6 +902,12 @@ export function ExamLibraryScreen() {
               </nav>
             )}
           </section>
+        </div>
+        <div className="fx-status dt-status" role="status">
+          <span>{nf.format(list.length)} đề{pickedE.length ? ` · ${pickedE.length} đang chọn` : ''}{status ? ` · lọc: ${STATUS_LABEL[status]}` : ''}{cat ? ` · loại: ${cat === CAT_NONE ? 'chưa phân loại' : CAT_LABEL[cat]}` : ''}</span>
+          <span>{formatBytes(list.reduce((s, e) => s + e.totalBytes, 0))}</span>
+        </div>
+          </div>
 
           {multi && (
             <aside className="fx-insp" aria-label="Các đề đang chọn">
@@ -934,11 +936,12 @@ export function ExamLibraryScreen() {
           {selE && !multi && (
             <aside className="fx-insp" aria-label="Thông tin đề đang chọn">
               <div className="fx-insp-h">
-                <span className={`xc-type tone-${catTone(catOfType(selE.metadata.examType))}`}>{typeText(selE.metadata.examType)}</span>
                 <span className={`xc-st st-${selE.status}`}>{STATUS_LABEL[selE.status]}</span>
+                <span className="elb-type">{typeText(selE.metadata.examType)}</span>
+                <button type="button" className="elb-more" aria-haspopup="menu" aria-label="Thao tác khác với đề này" title="Đổi tên, gắn sao, sao chép, xoá…" onClick={(ev) => { const r = ev.currentTarget.getBoundingClientRect(); setCtx({ e: selE, x: r.right - 240, y: r.bottom + 4 }); }}><IcMore /></button>
               </div>
               <div className="fx-insp-name">{selE.name}</div>
-              <div className="seg eo-tabs" role="group" aria-label="Nội dung ngăn">
+              <div className="eo-tabs" role="group" aria-label="Nội dung ngăn">
                 {INSP_TABS.map(([k, l]) => <button key={k} type="button" aria-pressed={insp === k} onClick={() => setInsp(k)}>{l}</button>)}
               </div>
               <div className="eo-body">
@@ -980,25 +983,20 @@ export function ExamLibraryScreen() {
                 <button type="button" className="btn btn-sm" onClick={() => { infoFrom.current = null; setActiveId(selE.id); }}>Thông tin…</button>
                 <button type="button" className="btn btn-sm" onClick={() => setRenaming({ e: selE, name: selE.name })}>Đổi tên</button>
                 <button type="button" className="btn btn-sm" disabled={busy} onClick={() => void toggleStar(selE)}>{isStar(selE) ? '★ Bỏ gắn sao' : '☆ Gắn sao'}</button>
-                <button type="button" className="btn btn-sm" disabled={!desktop || busy} title="Ma trận đề ra Excel (đề tạo từ ngân hàng)" onClick={() => void exportMatrix(selE)}>Xuất ma trận Excel…</button>
                 <button type="button" className="btn btn-sm" disabled={!desktop || busy} title="Dán bài làm của học sinh để xem điểm, độ khó, độ phân biệt từng câu (đề tạo từ ngân hàng)" onClick={() => void openStats(selE)}>Thống kê sau thi…</button>
                 <button type="button" className="btn btn-sm" onClick={() => reveal(selE.id)}>Hiện trong Explorer</button>
               </div>}
               </div>
               <div className="eo-foot">
-                <button type="button" className="btn btn-sm" disabled={!desktop} onClick={() => present(selE)}>Trình chiếu</button>
-                <button type="button" className="btn btn-sm" disabled={!desktop || busy} title="PDF, Word, Excel, trọn gói" onClick={() => setInsp('info')}>Xuất đề…</button>
-                <button type="button" className="btn btn-sm btn-accent" onClick={() => openDoc(selE)}>Mở đề</button>
+                <button type="button" className="btn" disabled={!desktop} onClick={() => present(selE)}>Trình chiếu</button>
+                <span className="fx-sp" />
+                <button type="button" className="btn" onClick={() => openDoc(selE)}>Mở đề</button>
+                <button type="button" className="btn btn-accent" disabled={!desktop || busy} title={qn.get(selE.id) ? 'PDF từng mã đề, Word, Excel đáp án, phiếu tô' : 'Đề không tạo từ ngân hàng: xuất PDF đã biên dịch hoặc trọn gói'} onClick={() => (qn.get(selE.id) ? setExportFor(selE) : setInsp('info'))}>Xuất đề</button>
               </div>
             </aside>
           )}
         </div>
 
-        <div className="fx-status dt-status" role="status">
-          <span>{nf.format(list.length)} đề{pickedE.length ? ` · ${pickedE.length} đang chọn` : ''}{status ? ` · lọc: ${STATUS_LABEL[status]}` : ''}{cat ? ` · loại: ${cat === CAT_NONE ? 'chưa phân loại' : CAT_LABEL[cat]}` : ''}</span>
-          <span className="fx-status-path">{smart ? SMART_LABEL[smart] : trail.length ? trail.join(' › ') : 'Tất cả đề'}</span>
-          <span>{formatBytes(list.reduce((s, e) => s + e.totalBytes, 0))}</span>
-        </div>
       </div>
 
       {newName !== null && (

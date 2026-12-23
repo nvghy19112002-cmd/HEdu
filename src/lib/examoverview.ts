@@ -16,6 +16,8 @@ export interface ExamOverview {
   source: 'de' | 'ma-tran' | 'tex';
   n: number; codes: number;
   levels: Record<LevelKey, number>; types: Record<QType, number>; places: PlaceStat[];
+  /** từng câu theo thứ tự đề, cho dải ô mức độ */
+  cells: { type: QType; level: LevelKey }[];
   /** null: không đếm được (thiếu nội dung câu) */
   withFigure: number | null; withSolution: number | null;
   /** tổng điểm (đơn vị điểm); null: đề không ghi thang điểm */
@@ -48,7 +50,7 @@ function build(items: readonly Item[], tax: Taxonomy, rest: Pick<ExamOverview, '
   const at = (p: PlaceStat) => ord.get(`${p.chapter}\u0000${p.lesson}`) ?? Infinity;
   const list = [...places.values()].sort((a, b) => (at(a) === at(b) ? 0 : at(a) - at(b)));
   const known = items.every((i) => i.latex !== null);
-  return { ...rest, n, levels, types, places: list, withFigure: known ? fig : null, withSolution: known ? sol : null };
+  return { ...rest, n, cells: items.flatMap((i) => Array.from({ length: i.n }, () => ({ type: i.type, level: i.level }))), levels, types, places: list, withFigure: known ? fig : null, withSolution: known ? sol : null };
 }
 
 /** `unplaced`: câu đang "Chưa có ID" (vị trí lưu kèm chỉ là chỗ giữ, không được tính vào bài nào). */
