@@ -1,0 +1,97 @@
+/* Màn Cài đặt và Thùng rác theo mẫu bản 3. Tiền tố ht2-. Lớp gốc giữ thêm .ht để dùng chung kiểu hộp hỏi, ô nhập, ghi chú. */
+.ht.ht2 { height: calc(100vh / var(--hedu-cssz, 1)); display: flex; flex-direction: column; min-width: 0; }
+.xt-bar:not(.over) ~ .ht.ht2 { height: calc(100vh / var(--hedu-cssz, 1) - 38px); }
+.ht2 .te-title { flex: 1 1 auto; min-width: 0; } .ht2 .te-sub { display: block; max-width: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.page-head.elb-head:is(.ht2 *) { min-height: 62px; box-sizing: border-box; }
+.ht2-gap { flex: 1 1 auto; }
+.ht2-body { flex: 1 1 auto; min-height: 0; display: flex; gap: 8px; padding: 0 20px 12px; }
+.ht2-card { min-width: 0; box-sizing: border-box; border-radius: 14px; background: var(--paper); box-shadow: 0 0 0 1px var(--line-3), 0 1px 2px color-mix(in srgb, var(--ink) 4%, transparent); overflow: hidden; }
+.ht2 :is(.btn, .btn-sm) { height: 34px; padding: 0 14px; border-radius: 9px; font-size: 14px; white-space: nowrap; }
+.ht2 .ht2-ico { width: 34px; padding: 0; display: inline-grid; place-items: center; }
+.ht2 .tr-danger:not(:disabled) { color: var(--danger-ink); }
+.ht2 :is(.sel, .num, .inp, .qsel select) { height: 34px; border-radius: 9px; font-size: 14px; color: var(--ink); }
+.ht2-path { font: 12.5px/18px var(--f-code); overflow-wrap: anywhere; }
+
+/* Cài đặt: danh mục */
+.ht2-nav { flex: 0 0 232px; padding: 12px 10px; overflow: auto; }
+.ht2 .search.sm { height: 34px; border: 1px solid var(--line-2); border-radius: 9px; background: var(--paper); } .ht2 .search.sm input { font-size: 14px; }
+.ht2-nav .set-search { width: 100%; box-sizing: border-box; margin-bottom: 10px; }
+.ht2-list button { min-height: 32px; padding: 6px 8px; justify-content: center; border-radius: 8px; font-size: 14px; line-height: 20px; color: var(--ink-2); }
+.ht2-list button.is-on { background: var(--pri-soft); color: var(--pri-ink); }
+.ht2-list button > span { display: flex; flex-direction: column; } .ht2-list b { font-weight: 500; color: var(--ink); } .ht2-list small { color: var(--ink-2); }
+
+/* Cài đặt: từng hàng */
+.ht2-main { flex: 1 1 0; padding: 28px 32px; overflow: auto; }
+.ht2-in-col { max-width: 760px; display: flex; flex-direction: column; gap: 28px; }
+.ht2-in-col .panel { gap: 10px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.ht2-in-col .panel h2 { font: 600 15px/20px var(--f-ui); letter-spacing: 0; } .ht2-in-col .ht2-h-next { margin-top: 18px; }
+.ht2-in-col .sys-hint { font-size: 13px; line-height: 19px; color: var(--ink-2); }
+.ht2-set { border: 1px solid var(--line); border-radius: 12px; }
+.ht2-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; min-height: 60px; padding: 10px 16px; box-sizing: border-box; }
+.ht2-row + .ht2-row { border-top: 1px solid var(--line); }
+.ht2-row-t { flex: 1 1 260px; min-width: 0; } .ht2-row-t > b { display: block; font: 600 14px/20px var(--f-ui); color: var(--ink); }
+.ht2-row-t > span { display: block; font-size: 13px; line-height: 18px; color: var(--ink-2); overflow-wrap: anywhere; }
+.ht2-row-c { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ht2-ok { display: inline-flex; align-items: center; gap: 6px; color: var(--ok); } .ht2-ok svg { flex: none; }
+.ht2 .ht2-in { width: 260px; max-width: 100%; } .ht2 .ht2-in.is-path { width: 320px; font: 13px/1 var(--f-code); }
+.ht2-row-c .num { width: 76px; }
+.ht2-sw { appearance: none; flex: none; position: relative; width: 36px; height: 20px; margin: 0; border-radius: 10px; background: var(--line-ctl); cursor: pointer; transition: background .15s; }
+.ht2-sw::after { content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: white; transition: transform .15s; }
+.ht2-sw:checked { background: var(--pri); } .ht2-sw:checked::after { transform: translateX(16px); }
+@media (prefers-reduced-motion: reduce) { .ht2-sw, .ht2-sw::after { transition: none; } }
+
+/* Thẻ nền: hình thu nhỏ phải giữ nguyên màu sáng/tối dù app đang ở nền nào, nên ghi màu cố định. */
+.ht2-looks { display: flex; flex-wrap: wrap; gap: 12px; }
+.ht2-looks button { width: 168px; padding: 8px 8px 10px; border: 0; border-radius: 12px; background: none; box-shadow: 0 0 0 1px var(--line-2); color: var(--ink); font: 600 14px/20px var(--f-ui); text-align: left; cursor: pointer; }
+.ht2-looks button:hover { background: var(--hover); } .ht2-looks button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--pri); }
+.ht2-pv { --pv-bg: #fff; --pv-side: #14234A; --pv-ink: #0F1728; position: relative; display: block; height: 84px; margin-bottom: 8px; border-radius: 6px; overflow: hidden; box-shadow: inset 0 0 0 1px var(--line-2); background: linear-gradient(90deg, var(--pv-side) 34px, var(--pv-bg) 34px); }
+.ht2-pv.is-dark { --pv-bg: #171C28; --pv-side: #0A0E17; --pv-ink: #E9EDF6; }
+.ht2-pv.is-system { background: linear-gradient(90deg, var(--pv-side) 34px, var(--pv-bg) 34px 93px, #171C28 93px); }
+.ht2-pv i { position: absolute; left: 44px; height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--pv-ink) 35%, var(--pv-bg)); }
+.ht2-pv i:nth-child(1) { top: 13px; width: 48px; height: 7px; background: var(--pv-ink); } .ht2-pv i:nth-child(2) { top: 29px; width: 80px; } .ht2-pv i:nth-child(3) { top: 40px; width: 64px; }
+.ht2-pv i:nth-child(4) { top: 55px; width: 34px; height: 11px; background: var(--pri); }
+.ht2-pv.is-system i:nth-child(-n+3) { background: color-mix(in srgb, var(--pv-ink) 45%, #fff); }
+
+/* Khối dài sẵn có: AI, mẫu in, kho hình, nhật ký nhập */
+.ht2-in-col .ai-prof { gap: 0; border: 1px solid var(--line); border-radius: 12px; } .ht2-in-col .ai-prof:empty { display: none; }
+.ht2-in-col .ai-prof li { padding: 12px 16px; border: 0; border-radius: 0; background: none; } .ht2-in-col .ai-prof li + li { border-top: 1px solid var(--line); }
+.ht2-in-col .ai-add { margin-top: 10px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; }
+.ht2-in-col .ai-consent { margin-top: 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; }
+.ht2-in-col .ai-row .qsel { min-width: 0; max-width: 100%; font-size: 14px; color: var(--ink); } .ht2-in-col .ai-row select { min-width: 0; max-width: 100%; flex: 0 1 auto; text-overflow: ellipsis; }
+.ht2-in-col .xt-themes { margin: 0; } .ht2-in-col .xt-theme { padding: 12px 16px; border-radius: 12px; font-size: 14px; }
+.ht2-in-col .imp-log .btn { max-width: 100%; height: auto; min-height: 34px; white-space: normal; text-align: left; }
+.ht2-in-col .set-help { font-size: 14px; }
+
+/* Thùng rác */
+.ht2-tr { flex: 1 1 0; display: flex; flex-direction: column; container-type: inline-size; }
+.ht2-bar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 20px; border-bottom: 1px solid var(--line); }
+.ht2-bar .search.sm { flex: 1 1 200px; min-width: 0; } .ht2-bar .search svg { flex: none; color: var(--ink-3); }
+.ht2 .qsel select { padding: 0 26px 0 12px; }
+.ht2-sel { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 9px 20px; border-bottom: 1px solid var(--pri-line); background: var(--pri-soft); }
+.ht2-sel-n { margin-right: 6px; font-size: 14px; } .ht2-sel-n small { margin-left: 8px; font-size: 13px; color: var(--ink-2); }
+.ht2 .ht2-note { flex: none; margin: 12px 20px; }
+.ht2-th, .ht2-rows li { display: grid; grid-template-columns: 16px minmax(0, 1fr) 104px 150px; align-items: center; gap: 14px; padding: 0 20px; }
+.ht2-th { flex: none; height: 38px; border-bottom: 1px solid var(--line); font-size: 13px; font-weight: 500; color: var(--ink-2); }
+.ht2 :is(.ht2-th, .ht2-rows) input { width: 16px; height: 16px; margin: 0; accent-color: var(--pri); }
+.ht2-th { overflow: hidden; } .ht2-th, .ht2-rows { scrollbar-gutter: stable; }
+.ht2-rows { flex: 1 1 auto; min-height: 0; margin: 0; padding: 0; list-style: none; overflow: auto; }
+.ht2-rows li { border-bottom: 1px solid var(--line); content-visibility: auto; contain-intrinsic-size: auto 72px; }
+.ht2-rows li:hover { background: var(--hover); } .ht2-rows li:is(.is-checked, .is-active) { background: var(--pri-soft); } .ht2-rows li.is-active { box-shadow: inset 3px 0 0 var(--pri); }
+.ht2-open { min-width: 0; display: block; padding: 11px 0; border: 0; background: none; color: var(--ink); text-align: left; cursor: pointer; }
+.ht2-open:focus-visible { outline: 2px solid var(--pri); outline-offset: -2px; border-radius: 6px; }
+.ht2-meta { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 4px; font-size: 13px; line-height: 18px; color: var(--ink-2); } .ht2-meta .mono { font-size: 12.5px; }
+.ht2-meta .is-bad { color: var(--danger-ink); } .ht2-meta .is-warn { color: var(--warn); }
+.ht2-date { font-size: 13px; color: var(--ink-2); white-space: nowrap; }
+.ht2-acts { display: flex; justify-content: flex-end; gap: 6px; } .ht2-acts .ht2-ico:not(:hover) { border-color: transparent; background: none; box-shadow: none; }
+.ht2-foot { flex: none; display: flex; align-items: center; gap: 12px; padding: 8px 20px; border-top: 1px solid var(--line); font-size: 13px; color: var(--ink-2); }
+.ht2-none { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 72px 24px; text-align: center; color: var(--ink-2); } .ht2-none b { font: 600 16px/22px var(--f-ui); color: var(--ink); } .ht2-none .btn { margin-top: 6px; }
+@container (max-width: 640px) { .ht2-th, .ht2-rows li { grid-template-columns: 16px minmax(0, 1fr) 150px; } .ht2-date { display: none; } }
+
+/* khung xem câu */
+.ht2-view { flex: 0 0 44%; display: flex; flex-direction: column; } .ht2-view:only-child { flex: 1 1 auto; }
+.ht2 .tr-view { flex: 1 1 auto; min-height: 0; gap: 12px; padding: 14px 20px 0; border: 0; border-radius: 0; background: none; box-shadow: none; overflow: auto; }
+.ht2 .tr-tabs { flex: none; gap: 20px; margin: 0 -20px; padding: 0 20px; } .ht2 .tr-tab { height: 38px; padding: 0; font-size: 14px; font-weight: 400; } .ht2 .tr-tab.is-on { font-weight: 600; border-bottom-color: var(--pri); }
+.ht2 .tr-toggles .sw { min-height: 0; margin: 0; }
+.ht2 .tr-view-acts { position: sticky; bottom: 0; margin: auto -20px 0; padding: 12px 20px; background: var(--paper); }
+
+@media (max-width: 1000px) { .ht2-hide { display: none; } .ht2-nav { flex-basis: 190px; } .ht2-main { padding: 22px 20px; } }

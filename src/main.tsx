@@ -3,6 +3,7 @@ import 'katex/dist/katex.min.css';
 import './styles.css';
 import './macos.css';
 import './muc.css';
+import './muc-he-thong.css';
 import './muc-nhap-de.css';
 import './muc-soan-tex.css';
 import { App } from './App';
