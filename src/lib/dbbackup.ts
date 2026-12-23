@@ -13,6 +13,7 @@ export const REASON_LABEL: Record<string, string> = {
   'khoi-phuc-tu-tep': 'Trước khi khôi phục từ file',
   'truoc-khoi-phuc': 'Trước khi khôi phục điểm/bản chụp',
   'thu-cong': 'Tạo thủ công',
+  'tu-dong': 'Sao lưu tự động',
 };
 /** Thao tác từ chừng này câu trở lên được coi là "hàng loạt" và tự chụp điểm khôi phục. */
 export const BIG_OP = 20;

@@ -382,3 +382,5 @@
 @media (min-width: 1700px) { .elb-grid { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); } }
 @media (max-width: 1180px) { .elb-main .eo-foot { padding: 12px; gap: 6px; } .elb-main .eo-foot .btn { padding: 0 10px; } }
 @media (max-width: 1180px) { .elb-main .eo-tabs { gap: 12px; padding: 0 14px; } .elb-main .eo-tabs button { font-size: 13px; } }
+/* ô "Định nghĩa riêng của câu" dưới khung mã: đừng dính sát mép */
+.q-own { padding: 8px 14px; } .q-own > summary { cursor: pointer; font-size: 13px; color: var(--ink-2); }

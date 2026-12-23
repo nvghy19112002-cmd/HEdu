@@ -359,7 +359,7 @@ export function SystemScreen() {
             </div>
           </section>
         )}
-        {isSqlite() && <SqlitePanel />}
+        {isSqlite() && <SqlitePanel stamp={autoPrefs.last} />}
         <section className="panel" aria-label="Sao lưu trước cập nhật">
           <h2>Sao lưu trước cập nhật</h2>
           <div className="ht2-set">

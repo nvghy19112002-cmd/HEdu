@@ -129,7 +129,9 @@ export function BankScreen() {
   const hasText = text.trim().length > 0;
   const query = useMemo(() => parseBankQuery(text), [text]);
   // gõ số thứ tự (#2086) là tìm đúng câu đó ⇒ luôn tìm trong toàn kho, không phụ thuộc mục đang chọn
-  const wideOn = (wide && hasText) || query.seqs.length > 0;
+  // chưa chọn mục nào mà gõ chữ thì cũng tìm toàn kho (không bắt chọn mục trước)
+  const unscoped = !scopeChosen(f);
+  const wideOn = (hasText && (wide || unscoped)) || query.seqs.length > 0;
   const gradeObj = tax.grades.find((g) => g.id === f.gradeId) ?? null;
   const chapter = gradeObj?.branches.flatMap((b) => b.chapters).find((c) => c.id === f.chapterId) ?? null;
   const lesson = chapter?.lessons.find((l) => l.id === f.lessonId) ?? null;
@@ -614,7 +616,7 @@ export function BankScreen() {
             <IcSearch size={16} />
             <span className="sr-only">Tìm câu hỏi</span>
             <input ref={searchRef} type="search" title="Tìm theo chữ trong đề, mã ID hoặc #số (phím /)" value={text} onChange={(e) => { setText(e.target.value); setPage(0); }} placeholder="Tìm câu, ID, #số" />
-            <select className="scope-sel" value={wide ? 'all' : 'here'} onChange={(e) => setWide(e.target.value === 'all')} aria-label="Phạm vi tìm">
+            <select className="scope-sel" value={wide || unscoped ? 'all' : 'here'} disabled={unscoped} onChange={(e) => setWide(e.target.value === 'all')} aria-label="Phạm vi tìm">
               <option value="here">mục này</option>
               <option value="all">toàn kho</option>
             </select>

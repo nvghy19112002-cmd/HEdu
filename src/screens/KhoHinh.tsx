@@ -413,7 +413,7 @@ export function KhoHinhScreen() {
         {desktop && empty && (
           <div className="kh2-first">
             <div className="empty" role="status"><b>Kho hình chưa có hình nào.</b><span>Nạp kho hình MathHub (tệp .db) một lần là có đủ để tìm và dùng. Tệp gốc chỉ được đọc, không bị sửa.</span></div>
-            <KhoHinhPanel />
+            <KhoHinhPanel onDone={changed} />
           </div>
         )}
 

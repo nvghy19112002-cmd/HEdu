@@ -1,5 +1,6 @@
 // Tạo đề từ Ngân hàng: ma trận → xem trước (đúng như bản in) → lưu vào Thư viện đề để biên dịch PDF.
 // Lõi chọn câu/trộn/đáp án/dựng .tex nằm ở lib/examgen.ts (có kiểm thử); bản nháp ở lib/examdraft.ts.
+import { ask } from '../components/Ask';
 import { mergeImages } from '../lib/qimages';
 import { memo, useEffect, useMemo, useRef, useState, Fragment } from 'react';
 import { useApp } from '../app-context';
@@ -66,8 +67,8 @@ function DraftMenu({ d, onSwitch }: { d: Draft; onSwitch(target: string | null):
     document.addEventListener('pointerdown', away); document.addEventListener('keydown', esc);
     return () => { document.removeEventListener('pointerdown', away); document.removeEventListener('keydown', esc); };
   }, [open]);
-  const drop = (id: string, name: string) => {
-    if (!window.confirm(`Xoá đề soạn dở “${name}”? Không lấy lại được. Đề đã lưu trong Thư viện đề không bị ảnh hưởng.`)) return;
+  const drop = async (id: string, name: string) => {
+    if (!(await ask({ title: `Xoá đề soạn dở “${name}”?`, ok: 'Xoá đề soạn dở', cancel: 'Giữ lại', danger: true, text: 'Không lấy lại được. Đề đã lưu trong Thư viện đề không bị ảnh hưởng.' }))) return;
     try { removeParked(id); setShelf(loadShelf()); } catch (e) { toast(`Không xoá được (${e instanceof Error ? e.message : String(e)}).`); }
   };
   return (
@@ -125,27 +126,31 @@ function ExamEditor({ pick, onSwitch }: { pick?: string[]; onSwitch(cur: Draft, 
   const upd = (p: Partial<Draft>) => setD((x) => ({ ...x, ...p, ...(p.seed != null ? { held: undefined } : p.rows || p.locked || p.rejected ? { held: Object.fromEntries(Object.entries(alloc.picks).flatMap(([r, u]) => (u[0] ? [[r, u[0]]] : []))) } : {}) }));
   useEffect(() => { saveDraft(d); }, [d]);
 
+  const asking = useRef('');
   // Câu chọn tay từ Ngân hàng: thành dòng ma trận có câu khóa, chỉ thêm một lần cho mỗi lần chọn.
   useEffect(() => {
     if (!pick?.length) return;
     const sig = [...pick].sort().join(',');
-    if (sig === d.pickSig) return;
+    if (sig === d.pickSig || sig === asking.current) return;
     const all = questions.filter((q) => pick.includes(q.uid));
     if (!all.length) return;
     const refused = all.filter((q) => q.review === 'needs_fix' || hasControlChars(q));
     const okQs = all.filter((q) => !refused.includes(q));
     const off = okQs.filter((q) => !eligible(q, effOf, d.policy));
-    let qs = okQs;
-    const exc: Record<string, { at: number; why: string }> = {};
-    if (off.length) {
-      const yes = window.confirm(`${off.length} / ${okQs.length} câu bạn chọn chưa đạt mức lấy câu “${POLICY_SHORT[d.policy]}” (chưa duyệt hoặc chưa xác minh).\n\nBấm OK để vẫn đưa vào đề như NGOẠI LỆ (HEdu ghi dấu vết trong đề và cảnh báo trên từng câu).\nBấm Hủy để chỉ đưa các câu đạt mức.`);
-      if (yes) off.forEach((q) => { exc[q.uid] = { at: Date.now(), why: 'chon-tay-tu-ngan-hang' }; });
-      else qs = okQs.filter((q) => !off.includes(q));
-    }
-    if (refused.length) toast(`${refused.length} câu không đưa vào đề được (đang “Cần sửa” hoặc có ký tự điều khiển lạ).`);
-    const add = rowsFromPick(qs);
-    setD((x) => ({ ...x, rows: [...x.rows, ...add.rows], locked: { ...x.locked, ...add.locked }, exceptions: { ...x.exceptions, ...exc }, rejected: x.rejected.filter((u) => !pick.includes(u)), pickSig: sig }));
-    if (qs.length) toast(`Đã đưa ${qs.length} câu từ Ngân hàng vào đề (đã khóa).`);
+    const put = (yes: boolean) => {
+      const qs = yes ? okQs : okQs.filter((q) => !off.includes(q));
+      const exc = Object.fromEntries((yes ? off : []).map((q) => [q.uid, { at: Date.now(), why: 'chon-tay-tu-ngan-hang' }]));
+      if (refused.length) toast(`${refused.length} câu không đưa vào đề được (đang “Cần sửa” hoặc có ký tự điều khiển lạ).`);
+      const add = rowsFromPick(qs);
+      setD((x) => ({ ...x, rows: [...x.rows, ...add.rows], locked: { ...x.locked, ...add.locked }, exceptions: { ...x.exceptions, ...exc }, rejected: x.rejected.filter((u) => !pick.includes(u)), pickSig: sig }));
+      if (qs.length) toast(`Đã đưa ${qs.length} câu từ Ngân hàng vào đề (đã khóa).`);
+    };
+    if (!off.length) { put(true); return; }
+    asking.current = sig; // đang chờ trả lời: hiệu ứng chạy lại thì không hỏi lần nữa
+    void ask({
+      title: `${off.length} trong ${okQs.length} câu chưa đạt mức “${POLICY_SHORT[d.policy]}”`, ok: 'Vẫn đưa vào đề', cancel: 'Chỉ đưa câu đạt',
+      text: 'Các câu này chưa duyệt hoặc chưa xác minh. Nếu vẫn đưa vào, HEdu ghi là ngoại lệ trong đề và cảnh báo trên từng câu.',
+    }).then((yes) => { put(yes); asking.current = ''; });
   }, [pick, questions, d.pickSig, d.policy, effOf, toast]);
 
   const byUid = useMemo(() => new Map(questions.map((q) => [q.uid, q])), [questions]);
@@ -203,12 +208,12 @@ function ExamEditor({ pick, onSwitch }: { pick?: string[]; onSwitch(cur: Draft, 
     return qs.length ? [{ row: r, qs }] : [];
   }), [rows, alloc, pool, avoid, effOf, d.policy, exclude]);
   const lockedUsedList = useMemo(() => lockedUsed(idx, d.reuse, Object.values(alloc.picks).flat().filter((u) => lockedSet.has(u))), [idx, d.reuse, alloc, lockedSet]);
-  const allowReuse = (qs: readonly Question[]) => {
+  const allowReuse = async (qs: readonly Question[]) => {
     const froms = [...new Set(qs.flatMap((q) => (idx.used.get(q.uid) ?? []).map((p) => p.name)))];
     const label = froms.slice(0, 5).join('; ') + (froms.length > 5 ? '…' : '');
-    if (!window.confirm(`Cho phép dùng lại ${qs.length} câu đã dùng ở: ${label}?
+    if (!(await ask({ title: `Cho phép dùng lại ${qs.length} câu?`, ok: 'Cho dùng lại', text: `Các câu này đã dùng ở: ${label}.
 
-HEdu ghi dấu vết việc này vào đề (hedu-de.json) và KHÔNG sửa Ngân hàng. Câu vẫn có thể bị máy chọn ngẫu nhiên cho dòng đang thiếu.`)) return;
+HEdu ghi dấu vết việc này vào đề (hedu-de.json) và KHÔNG sửa Ngân hàng. Câu vẫn có thể bị máy chọn ngẫu nhiên cho dòng đang thiếu.` }))) return;
     const at = Date.now();
     upd({ reuse: { ...d.reuse, ...Object.fromEntries(qs.map((q) => [q.uid, { at, from: (idx.used.get(q.uid) ?? []).map((p) => p.id) }])) } });
   };
@@ -322,7 +327,7 @@ HEdu ghi dấu vết việc này vào đề (hedu-de.json) và KHÔNG sửa Ngâ
       const s = await createFromFiles(name, await projectFiles(name), 'main.tex', variantFile(variants[0].code), picks.map(toSource), pimg.images);
       setSaved({ id: s.id, name: s.name, sig: draftSig });
       upd({ savedSig: draftSig });
-      toast(`Đã lưu “${s.name}” vào Thư viện đề. Bấm “Xuất PDF từng mã / ZIP” hoặc mở mục Đề thi để biên dịch.`, { label: 'Mở Đề thi', run: () => go({ screen: 'examlib' }) });
+      toast(`Đã lưu “${s.name}” vào Thư viện đề. Bấm “Xuất PDF từng mã / ZIP” hoặc mở Thư viện đề để biên dịch.`, { label: 'Mở Thư viện đề', run: () => go({ screen: 'examlib' }) });
     } catch (e) {
       toast(`Không lưu được vào Thư viện đề (${e instanceof Error ? e.message : String(e)}). Đề trên màn hình vẫn còn.`);
     } finally { setBusy(false); }
@@ -414,7 +419,7 @@ HEdu ghi dấu vết việc này vào đề (hedu-de.json) và KHÔNG sửa Ngâ
             </details>
             {!rowsEmpty && (
               <div className="mx-foot">
-                <button type="button" className="btn btn-sm btn-ghost" onClick={() => { if (window.confirm('Xóa toàn bộ ma trận và các câu đã chọn/khóa?')) upd({ rows: [], locked: {}, rejected: [] }); }}>Làm lại từ đầu</button>
+                <button type="button" className="btn btn-sm btn-ghost" onClick={() => { void ask({ title: 'Làm lại từ đầu?', ok: 'Xoá ma trận', cancel: 'Giữ lại', danger: true, text: 'Xoá toàn bộ ma trận và các câu đã chọn, đã khoá.' }).then((y) => { if (y) upd({ rows: [], locked: {}, rejected: [] }); }); }}>Làm lại từ đầu</button>
               </div>
             )}
             <div className="te-next"><button type="button" className="btn btn-dark" disabled={total === 0} onClick={() => goStep(2)}>Tiếp: Chọn câu &amp; xem trước →</button></div>

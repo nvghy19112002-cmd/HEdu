@@ -1,5 +1,6 @@
 // Hộp Xuất đề (thiết kế giai đoạn 3, màn 19) cho một đề đã lưu trong Thư viện đề: PDF từng mã + ZIP, Word, Excel đáp án, Excel nền tảng, QR, phiếu tô.
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ask } from './Ask';
 import { QuestionView } from './QuestionView';
 import { fileRead } from '../lib/examfiles';
 import { variantFile } from '../lib/examgen';
@@ -91,7 +92,7 @@ export function ExamExportDialog({ id, name, onClose, onToast }: { id: string; n
     try {
       const plan = await codesBackfill(id, false);
       if (!plan.willCreate.length) { onToast(plan.message); return; }
-      const ok = window.confirm(`${plan.message}\n\nTệp sẽ tạo:\n${plan.willCreate.join('\n')}\n\nĐÃ đối chiếu được:\n${plan.verified.map((x) => `• ${x}`).join('\n')}\n\nCHƯA chứng minh được:\n${plan.limits.map((x) => `• ${x}`).join('\n')}\n\nHEdu chỉ THÊM tệp mới (tất cả hoặc không), không sửa hay ghi đè tệp nào. Trước khi ghi, HEdu tạo một bản sao của đề này để bạn quay lại được.\n\nTiếp tục?`);
+      const ok = await ask({ title: 'Bổ sung tệp còn thiếu cho đề này?', ok: 'Bổ sung', text: `${plan.message}\n\nTệp sẽ tạo:\n${plan.willCreate.join('\n')}\n\nĐÃ đối chiếu được:\n${plan.verified.map((x) => `• ${x}`).join('\n')}\n\nCHƯA chứng minh được:\n${plan.limits.map((x) => `• ${x}`).join('\n')}\n\nHEdu chỉ THÊM tệp mới (tất cả hoặc không), không sửa hay ghi đè tệp nào. Trước khi ghi, HEdu tạo một bản sao của đề này để bạn quay lại được.` });
       if (!ok) return;
       const copy = await examDuplicate(id, `${name} (trước khi bổ sung tệp chính)`);
       const done = await codesBackfill(id, true);

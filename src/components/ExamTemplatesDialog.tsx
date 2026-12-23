@@ -1,5 +1,6 @@
 // Mẫu ma trận đề: lưu ma trận hiện tại thành mẫu có tên, áp dụng (thay hoặc thêm), đổi tên, nhân bản, xóa có xác nhận.
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { ask } from './Ask';
 import { useTaxonomy } from '../lib/curriculum';
 import type { Draft } from '../lib/examdraft';
 import { newRowId } from '../lib/examdraft';
@@ -43,16 +44,16 @@ export function ExamTemplatesDialog({ draft, onApply, onClose, onToast }: {
     const ok = await run(() => createTemplate(snapshotFrom(draft, tax, name)), `Đã lưu mẫu “${name.trim()}”.`);
     if (ok) setName('');
   };
-  const apply = (t: Template, mode: ApplyMode) => {
+  const apply = async (t: Template, mode: ApplyMode) => {
     const has = draft.rows.length > 0;
     const locks = Object.values(draft.locked).flat().length;
-    if (mode === 'replace' && has && !window.confirm(`Thay ma trận hiện tại (${draft.rows.length} dòng${locks ? `, ${locks} câu đã khóa sẽ được bỏ khóa` : ''}) bằng mẫu “${t.name}”?\n\nThông tin trường/kỳ thi và hạt giống được giữ. Sau khi áp dụng bạn có thể bấm “Hoàn tác áp dụng mẫu”.`)) return;
+    if (mode === 'replace' && has && !(await ask({ title: `Thay ma trận hiện tại bằng mẫu “${t.name}”?`, ok: 'Thay ma trận', text: `Ma trận hiện tại (${draft.rows.length} dòng${locks ? `, ${locks} câu đã khóa sẽ được bỏ khóa` : ''}) sẽ được thay. Thông tin trường, kì thi được giữ. Sau khi áp dụng bạn có thể bấm “Hoàn tác áp dụng mẫu”.` }))) return;
     const r = applyTemplate(t, draft, tax, mode, newRowId);
     onApply(r.draft, draft, `Đã ${mode === 'replace' ? 'thay ma trận bằng' : 'thêm vào ma trận'} mẫu “${t.name}” (${r.added} dòng${r.bad ? `, ${r.bad} dòng không còn hợp lệ với cây hiện tại — được giữ để bạn xem lại` : ''}).`);
     onClose();
   };
   const remove = async (t: Template) => {
-    if (!window.confirm(`Xóa mẫu “${t.name}”? Việc này không thể hoàn tác (bản sao lưu cũ vẫn giữ mẫu nếu có).`)) return;
+    if (!(await ask({ title: `Xoá mẫu “${t.name}”?`, ok: 'Xoá mẫu', cancel: 'Giữ lại', danger: true, text: 'Không lấy lại được (bản sao lưu cũ vẫn giữ mẫu nếu có).' }))) return;
     await run(() => deleteTemplate(t.id), `Đã xóa mẫu “${t.name}”.`);
   };
 

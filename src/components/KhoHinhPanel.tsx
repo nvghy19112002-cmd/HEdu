@@ -7,7 +7,7 @@ const nf = new Intl.NumberFormat('vi-VN');
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 /** Cài đặt → Dữ liệu & sao lưu → Kho hình TikZ: nạp kho hình từ tệp MathHub (.db) vào kho riêng của HEdu, xem số liệu. */
-export function KhoHinhPanel() {
+export function KhoHinhPanel({ onDone }: { /** nạp xong (được hay lỗi giữa chừng) */ onDone?(): void }) {
   const { toast } = useApp();
   const [st, setSt] = useState<KhoTrangThai | null>(null);
   const [busy, setBusy] = useState(false);
@@ -28,7 +28,7 @@ export function KhoHinhPanel() {
       const r = await khoNap(path);
       setOut(r);
       toast(`Đã nạp ${nf.format(r.moi)} hình vào kho hình.`);
-    } catch (e) { setErr(msg(e)); } finally { off(); busyRef.current = false; setBusy(false); setProg(null); reload(); }
+    } catch (e) { setErr(msg(e)); } finally { off(); busyRef.current = false; setBusy(false); setProg(null); reload(); onDone?.(); }
   };
 
   if (!isDesktop()) return null;

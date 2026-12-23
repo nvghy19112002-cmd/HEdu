@@ -2,6 +2,7 @@
 // An toàn dữ liệu: lưu bằng so dấu vân (không ghi đè tệp đã đổi ngoài app), giữ nguyên BOM/CRLF, bản nháp tự lưu NGOÀI dự án,
 // biên dịch chỉ chạy sau khi lưu xong mọi tệp (không lưu được thì không biên dịch). Không báo "đã lưu" khi chưa ghi xong.
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import { ask } from '../components/Ask';
 import { useApp } from '../app-context';
 import { ExamSetupDialog } from '../components/ExamSetupDialog';
 import { ExamWordDialog } from '../components/ExamWordDialog';
@@ -265,9 +266,9 @@ export const ExamWorkspace = forwardRef<ExamWorkspaceHandle, Props>(function Exa
   };
 
   // ---- đóng tab ----
-  const closeTab = (rel: string) => {
+  const closeTab = async (rel: string) => {
     const t = tabsRef.current.find((x) => x.rel === rel);
-    if (t?.dirty && !window.confirm(`“${rel}” có thay đổi chưa lưu. Đóng tab này? (Bản nháp vẫn được giữ lần sau mở lại.)`)) return;
+    if (t?.dirty && !(await ask({ title: 'Đóng tệp chưa lưu?', ok: 'Đóng', cancel: 'Ở lại', text: `“${rel}” có thay đổi chưa lưu. Bản nháp vẫn được giữ cho lần sau mở lại.` }))) return;
     ed.current?.drop(rel); loaded.current.delete(rel);
     setTabs((ts) => ts.filter((x) => x.rel !== rel));
     setActive((a) => (a === rel ? tabsRef.current.filter((x) => x.rel !== rel).at(-1)?.rel ?? null : a));
@@ -573,7 +574,7 @@ export const ExamWorkspace = forwardRef<ExamWorkspaceHandle, Props>(function Exa
               {tabs.map((t) => (
                 <span key={t.rel} className={`ew-tabitem${t.rel === active ? ' on' : ''}`}>
                   <button type="button" role="tab" aria-selected={t.rel === active} className="ew-tabname" onClick={() => setActive(t.rel)}>{t.rel.split('/').pop()}{t.dirty ? ' ●' : ''}{t.external !== 'none' ? ' !' : ''}</button>
-                  <button type="button" className="ew-x" aria-label={`Đóng ${t.rel}`} onClick={() => closeTab(t.rel)}>×</button>
+                  <button type="button" className="ew-x" aria-label={`Đóng ${t.rel}`} onClick={() => void closeTab(t.rel)}>×</button>
                 </span>
               ))}
             </div>

@@ -1,4 +1,6 @@
 // Kiểm thử bộ dữ liệu giả lập dùng để chụp ảnh giao diện.
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { makeBank } from './ui-fixtures.mjs';
 let failed = 0;
 const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) failed++; };
@@ -20,5 +22,8 @@ ok(a.questions.every((q) => q.latex.startsWith('\\begin{ex}') && q.latex.endsWit
 ok(a.questions.every((q) => locs.some((l) => l.lessonId === q.lessonId && l.grade === q.grade)), 'vị trí lấy từ danh sách được cung cấp');
 let threw = false; try { makeBank({ count: 5, locations: [] }); } catch { threw = true; }
 ok(threw, 'thiếu vị trí ⇒ báo lỗi, không sinh dữ liệu mơ hồ');
+// window.confirm/alert/prompt bị chặn trong bản Windows và luôn được coi như "đồng ý": phải dùng ask() ở components/Ask.tsx
+const cam = readdirSync('src', { recursive: true }).filter((f) => /\.tsx?$/.test(f)).filter((f) => /^(?!\s*(\/\/|\*)).*window\.(confirm|alert|prompt)\b/m.test(readFileSync(join('src', f), 'utf8')));
+ok(cam.length === 0, `không dùng hộp hỏi của trình duyệt ${cam.join(', ')}`);
 if (failed) { console.error(`\n${failed} lỗi`); process.exit(1); }
 console.log('\nOK');
