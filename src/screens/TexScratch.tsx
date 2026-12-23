@@ -1,4 +1,4 @@
-// Màn "Xử lí TeX" — Đợt 1a (claude/de-xuat-man-xu-li-tex.md mục 10): bàn nháp soạn các khối \begin{ex}…\end{ex}.
+// Màn "Soạn TeX" — Đợt 1a (claude/de-xuat-man-xu-li-tex.md mục 10): bàn nháp soạn các khối \begin{ex}…\end{ex}.
 // Khung soạn (CodeEditor) + danh sách câu (phân tích CHỈ ĐỌC, texscratch.ts) + xem nhanh từng câu (gần đúng, có thể khác PDF).
 // Một bản nháp duy nhất, lưu bền (scratchdraft.ts → texscratch.rs). Không ghi gì vào ngân hàng hay Thư viện đề; không sửa văn bản.
 // Đợt 1b: "Biên dịch PDF" (nút hoặc Ctrl+Enter) — main.tex + content.tex nguyên văn (scratchbuild.ts) → Rust texscratch.rs; lỗi theo câu/dòng,
@@ -469,11 +469,10 @@ export function TexScratchScreen() {
   const clearAll = () => { setAskClear(false); ed.current?.replaceDoc(KEY, ''); ed.current?.focus(); toast('Đã xoá nội dung bàn nháp. Bấm Ctrl+Z trong khung soạn để lấy lại.'); };
 
   return (
-    <div className="qe-page tsx-page">
-      <header className="page-head tsx-head nh-head">
-        <div className="tsx-crumb">
+    <div className="stx tsx-page">
+      <header className="page-head te-head dt-head stx-head">
+        <div className="te-title stx-title">
           <h1>Soạn TeX</h1>
-          <span className="tsx-sep">/</span>
           <div className="tsx-more" ref={draftRef}>
             <button type="button" className="tsx-draft" aria-haspopup="menu" aria-expanded={draftOpen} onClick={() => setDraftOpen((o) => !o)} title="Đổi, tạo, đổi tên, xoá bàn nháp. Mỗi bàn nháp lưu riêng (vd. một đề, một chương).">{nameOf(ix, ix.active)} <small>▾</small></button>
             {draftOpen && (
@@ -493,7 +492,7 @@ export function TexScratchScreen() {
             : <span className={`tsx-saved ${save === 'loi' || blocked ? 'bad' : save === 'da-luu' ? 'ok' : 'idle'}`} role="status" title={saveErr ?? undefined}>{blocked ? 'Không lưu được' : save === 'da-luu' ? '✓ Đã lưu nháp' : SAVE_LABEL[save]}</span>}
         </div>
         <input ref={fileIn} type="file" accept=".tex,.txt,text/plain" multiple hidden onChange={(e) => void onPickWeb(e.target.files)} />
-        <div className="head-actions tsx-tools" role="toolbar" aria-label="Công cụ bàn nháp">
+        <div className="head-actions stx-acts" role="toolbar" aria-label="Công cụ bàn nháp">
           <div className="seg sm qe-vmode" role="group" aria-label="Chế độ xem">
             {([['code', 'Mã'], ['both', 'Mã + Xem'], ['view', 'Xem']] as const).map(([k, l]) => (
               <button key={k} type="button" aria-pressed={vmode === k} onClick={() => setVmode(k)}>{l}</button>
@@ -520,7 +519,7 @@ export function TexScratchScreen() {
               </div>
             )}
           </div>
-          <button type="button" className="btn btn-sm" disabled={!nDone || !!blocked} onClick={() => void toBank()} title="Mở màn Nhập liệu với các câu của bàn nháp (hoặc chỉ các câu đã chọn): rà trùng, kiểm ID rồi mới ghi vào ngân hàng">Đưa vào Ngân hàng{nDone ? <span className="tsx-nb">{nf.format(nScope || nDone)}</span> : null}</button>
+          <button type="button" className="btn btn-sm" disabled={!nDone || !!blocked} onClick={() => void toBank()} title="Mở màn Nhập liệu với các câu của bàn nháp (hoặc chỉ các câu đã chọn): rà trùng, kiểm ID rồi mới ghi vào ngân hàng">Đưa vào ngân hàng{nDone ? <span className="tsx-nb">{nf.format(nScope || nDone)}</span> : null}</button>
           {busy
             ? <button type="button" className="btn btn-sm" onClick={stop}>Dừng biên dịch</button>
             : <button type="button" className="btn btn-sm btn-accent" disabled={!text.trim()} onClick={() => void compile()} title={nScope ? 'Chỉ biên dịch các câu đã chọn (Ctrl+Enter)' : 'Ctrl+Enter'}>{nScope ? `Biên dịch ${nf.format(nScope)} câu` : 'Biên dịch PDF'}<kbd className="tsx-kb">Ctrl ↵</kbd></button>}
@@ -536,13 +535,13 @@ export function TexScratchScreen() {
         <button type="button" role="tab" aria-selected={pane === 'view'} onClick={() => setPane('view')}>Câu hỏi</button>
       </div>
 
-      <div className="qe-panes tsx-panes" data-pane={pane} data-vmode={vmode}>
-        <section className="qe-code" aria-label="Mã LaTeX">
-          <div className="qe-bar tsx-edbar">
-            <h2 className="tsx-file">{nameOf(ix, ix.active)}</h2>
-            <span className="qe-pos">{ready ? `${nf.format(scan.blocks.length)} khối ex` : 'Đang mở bản nháp…'}</span>
-            <span className="tsx-edact">
-              <button type="button" className="btn btn-sm btn-ghost" disabled={!text} onClick={() => setReplaceOpen(true)} title={nScope ? 'Tìm và thay trong các câu đã chọn' : 'Tìm và thay thế'}>Tìm/Thay</button>
+      <div className="qe-panes stx-panes" data-pane={pane} data-vmode={vmode}>
+        <section className="qe-code stx-card" aria-label="Mã LaTeX">
+          <div className="stx-bar">
+            <h2>Mã nguồn</h2>
+            {!ready && <span className="qe-pos">Đang mở bản nháp…</span>}
+            <span className="stx-edact">
+              <button type="button" className="btn btn-sm btn-ghost" disabled={!text} onClick={() => setReplaceOpen(true)} title={nScope ? 'Tìm và thay trong các câu đã chọn' : 'Tìm và thay thế'}>Tìm, thay</button>
               <button type="button" className="btn btn-sm btn-ghost" disabled={!text} onClick={() => setFixFor('fix')} title="Chuẩn hoá (có xem trước)">Chuẩn hoá</button>
               <button type="button" className="btn btn-sm btn-ghost" disabled={!scan.blocks.length} onClick={() => setFixFor('sort')} title="Sắp các câu theo ID (có xem trước)">Sắp theo ID</button>
             </span>
@@ -555,7 +554,7 @@ export function TexScratchScreen() {
                 <ol>
                   <li>Dán các khối <code>\begin{'{ex}'}…\end{'{ex}'}</code> vào khung này (Ctrl+V), hoặc mở tệp .tex.</li>
                   <li>Xem từng câu ở bên phải; bấm <b>Biên dịch PDF</b> (Ctrl+Enter) để TeX Live dịch thử.</li>
-                  <li>Gán ID, kiểm tra trùng rồi bấm <b>Đưa vào Ngân hàng</b>.</li>
+                  <li>Gán ID, kiểm tra trùng rồi bấm <b>Đưa vào ngân hàng</b>.</li>
                 </ol>
                 <div className="head-actions">
                   <button type="button" className="btn btn-sm" onClick={() => void openFiles()}>Mở tệp .tex…</button>
@@ -564,17 +563,22 @@ export function TexScratchScreen() {
               </div>
             )}
           </div>
+          <footer className="qe-status stx-foot" aria-label="Trạng thái">
+            {(infos.length > 0 || nBad > 0) && <span className={`qs ${nBad ? 'bad' : 'ok'}`}>{nBad ? <IcAlert size={15} /> : <IcCheckCircle size={15} />}{nBad ? `${nf.format(nBad)} câu cần xem lại` : 'Không thấy lỗi cú pháp'}</span>}
+            <button type="button" className={`qs ${busy || !out ? 'idle' : out.status === 'ok' && !stale ? 'ok' : out.status === 'ok' ? 'warn' : 'bad'}`} onClick={() => setTab('pdf')} title="Xem khung PDF">{busy ? 'Đang biên dịch…' : !out ? 'PDF: chưa biên dịch' : out.status === 'ok' ? (stale ? 'PDF cũ (mã đã đổi)' : 'PDF mới') : out.status === 'no-tex' ? 'Chưa có TeX Live' : 'PDF: biên dịch lỗi'}</button>
+            <span className="tsx-sp" />
+            <span className="qs">{nf.format(infos.length)} câu · <span title="ID đúng cú pháp và có trong cây chương trình (chưa phải giáo viên xác minh Dạng)">{nf.format(nId)} có ID</span> · {nf.format(counts.tikz)} có hình</span>
+          </footer>
         </section>
 
-        <section className="qe-view tsx-view" aria-label="Câu hỏi">
-          <div className="qe-bar">
-            <div className="seg sm" role="group" aria-label="Khung bên phải">
-              <button type="button" aria-pressed={tab === 'cau'} onClick={() => setTab('cau')}>Câu hỏi</button>
-              <button type="button" aria-pressed={tab === 'pdf'} onClick={() => setTab('pdf')}>PDF TeX Live{busy ? ' …' : ''}</button>
-              <button type="button" aria-pressed={tab === 'hinh'} onClick={() => setTab('hinh')} title="Liệt kê mọi khối tikzpicture: mã cạnh hình đã dịch, sửa và áp dụng">Hình TikZ{counts.tikz ? <b className="tsx-tb">{nf.format(counts.tikz)}</b> : null}</button>
+        <section className="qe-view tsx-view stx-card" aria-label="Câu hỏi">
+          <div className="stx-tabs">
+            <div role="group" aria-label="Khung bên phải">
+              <button type="button" aria-pressed={tab === 'cau'} onClick={() => setTab('cau')} title="Dựng nhanh trong app, không qua TeX Live nên có thể khác PDF">Câu hỏi</button>
+              <button type="button" aria-pressed={tab === 'pdf'} onClick={() => setTab('pdf')} title="Bản PDF do TeX Live dịch">PDF{busy ? ' …' : ''}</button>
+              <button type="button" aria-pressed={tab === 'hinh'} onClick={() => setTab('hinh')} title="Liệt kê mọi khối tikzpicture: mã cạnh hình đã dịch, sửa và áp dụng">Hình{counts.tikz ? <b className="tsx-tb">{nf.format(counts.tikz)}</b> : null}</button>
               <button type="button" aria-pressed={tab === 'van-de'} onClick={() => setTab('van-de')} title="Mọi lỗi và cảnh báo của bàn nháp gom một chỗ; bấm để tới dòng">Vấn đề{issues.length ? <b className={`tsx-tb${issues.some((x) => x.bad) ? ' bad' : ''}`}>{nf.format(issues.length)}</b> : null}</button>
             </div>
-            {tab === 'cau' && <span className="tsx-tag" title="Dựng nhanh trong app, không qua TeX Live">Xem nhanh (có thể khác PDF)</span>}
             {tab === 'cau' && <label className="sw"><input type="checkbox" checked={showSol} onChange={(e) => setShowSol(e.target.checked)} />Lời giải</label>}
           </div>
           {tab === 'hinh' && (
@@ -589,7 +593,7 @@ export function TexScratchScreen() {
           {tab === 'pdf' && (
             <div className="tsx-pdf">
               {busy && <p className="sys-hint" role="status">Đang biên dịch bằng TeX Live… (Dừng ở nút trên cùng)</p>}
-              {!busy && !out && <p className="sys-hint">Bấm <b>Biên dịch PDF</b> (Ctrl+Enter) để TeX Live dịch cả bàn nháp. Khai báo gói có sẵn; chỉ dịch khi bạn bấm.</p>}
+              {!busy && !out && <p className="sys-hint stx-none">Bấm <b>Biên dịch PDF</b> (Ctrl+Enter) để TeX Live dịch cả bàn nháp. Khai báo gói có sẵn; chỉ dịch khi bạn bấm.</p>}
               {out && !busy && !(out.status === 'ok' && !out.warningCount && errs.length === 0 && hints.length === 0) && (
                 <div className={`note ${out.status === 'ok' ? (out.warningCount ? 'warn' : 'ok') : 'bad'}`} role="status">
                   <div className="note-body">
@@ -614,7 +618,7 @@ export function TexScratchScreen() {
                   {pdfScope && <p className="sys-hint" role="status">PDF này chỉ gồm {nf.format(pdfScope.length)} câu đã chọn (câu {lines(pdfScope)}).</p>}
                   {stale && <p className="q-warn" role="status">PDF dưới đây là của <b>bản trước</b> (mã đã đổi, hoặc lần biên dịch vừa rồi chưa thành công). Bấm Biên dịch PDF để cập nhật.</p>}
                   <div className="tsx-pdfbox">
-                    <PdfViewer key={pdfGen} embedded id="xu-li-tex" title="Bàn nháp Xử lí TeX" stale={stale || (!!out && out.status !== 'ok')} note="PDF nguyên văn: có thể chứa lời giải. Đừng phát cho học sinh khi chưa xem lại." load={() => invoke<ArrayBuffer>('tex_scratch_pdf')} />
+                    <PdfViewer key={pdfGen} embedded id="xu-li-tex" title="Bàn nháp Soạn TeX" stale={stale || (!!out && out.status !== 'ok')} note="PDF nguyên văn: có thể chứa lời giải. Đừng phát cho học sinh khi chưa xem lại." load={() => invoke<ArrayBuffer>('tex_scratch_pdf')} />
                   </div>
                 </>
               )}
@@ -632,7 +636,7 @@ export function TexScratchScreen() {
                   </ul>}
             </div>
           )}
-          {tab === 'cau' && <div className="tsx-split">
+          {tab === 'cau' && <div className={`tsx-split${infos.length ? '' : ' is-empty'}`}>
             <div className="tsx-listwrap">
               <div className="tsx-filters" role="group" aria-label="Lọc danh sách câu">
                 {FILTER_ORDER.filter((f) => f === 'all' || counts[f] > 0 || f === lfilter).map((f) => (
@@ -666,7 +670,7 @@ export function TexScratchScreen() {
               </ol>
             </div>
             <div className="qe-sheet tsx-sheet">
-              {!cur ? <p className="sys-hint">Dán nội dung vào khung Mã LaTeX để xem từng câu.</p>
+              {!cur ? <p className="sys-hint stx-none">Dán câu hỏi vào khung Mã nguồn, từng câu sẽ hiện ở đây đúng như khi in.</p>
                 : !parsed ? <p className="q-warn">Câu {cur.block.n} chưa có <code>\end{'{ex}'}</code> nên chưa xem nhanh được.</p>
                 : <>
                     {cur.firstProblem && <p className="q-warn">{cur.firstProblem}</p>}
@@ -681,14 +685,6 @@ export function TexScratchScreen() {
           </div>}
         </section>
       </div>
-
-      <footer className="qe-status" aria-label="Trạng thái">
-        <span className="qs">{nf.format(infos.length)} câu · <span title="ID đúng cú pháp và có trong cây chương trình (chưa phải giáo viên xác minh Dạng)">{nf.format(nId)} có ID</span> · {nf.format(counts.tikz)} có hình</span>
-        <span className={`qs ${nBad ? 'bad' : 'ok'}`}>{nBad ? <IcAlert size={15} /> : <IcCheckCircle size={15} />}{nBad ? `${nf.format(nBad)} câu cần xem lại` : 'Không thấy lỗi cú pháp'}</span>
-        <button type="button" className={`qs ${busy || !out ? 'idle' : out.status === 'ok' && !stale ? 'ok' : out.status === 'ok' ? 'warn' : 'bad'}`} onClick={() => setTab('pdf')} title="Xem khung PDF">{busy ? 'Đang biên dịch…' : !out ? 'PDF: chưa biên dịch' : out.status === 'ok' ? (stale ? 'PDF cũ (mã đã đổi)' : 'PDF mới') : out.status === 'no-tex' ? 'Chưa có TeX Live' : 'PDF: biên dịch lỗi'}</button>
-        <span className="tsx-sp" />
-        <span className="qs idle">Tự lưu nháp</span>
-      </footer>
 
       {figOpen && <FigureBuilder onClose={() => setFigOpen(false)} onInsert={(c) => { setFigOpen(false); if (ed.current?.insertAtCursor(KEY, chenText({ code: c, extra_preamble: '' }))) toast('Đã chèn hình vào chỗ con trỏ.'); else toast('Không chèn được: bàn nháp đang chỉ đọc.'); }} onSaved={(m) => toast(m)} />}
       {khoSave && <KhoSaveDialog latex={khoSave.latex} stem={khoSave.n !== null ? (scan.blocks[khoSave.n - 1]?.text ?? '') : ''} seq={khoSave.n ?? undefined} onClose={() => setKhoSave(null)} onDone={(m) => { setKhoSave(null); toast(m); }} />}

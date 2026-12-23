@@ -96,3 +96,4 @@
   .nd-side-b { display: inline-flex; }
   .nd-side { display: none; } .nd-side.open { display: block; position: absolute; z-index: 8; top: 0; right: 20px; bottom: 12px; width: 340px; max-width: calc(100% - 40px); box-shadow: 0 0 0 1px var(--line), 0 18px 48px rgba(0, 0, 0, 0.3); }
 }
+.nd .note-body.nd-from { flex-direction: row; align-items: center; gap: 16px; } .nd-from > span { flex: 1 1 auto; min-width: 0; } .nd-from > .btn { flex: none; width: auto; }

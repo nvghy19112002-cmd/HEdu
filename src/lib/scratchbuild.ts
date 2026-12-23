@@ -1,4 +1,4 @@
-// Màn "Xử lí TeX" — Đợt 1b: ghép tệp để biên dịch bàn nháp (claude/de-xuat-man-xu-li-tex.md mục 10.2).
+// Màn "Soạn TeX" — Đợt 1b: ghép tệp để biên dịch bàn nháp (claude/de-xuat-man-xu-li-tex.md mục 10.2).
 //   main.tex     = khai báo đề của HEdu (\input{khaibaochung} → hedu.sty …) + \input{content}
 //   content.tex  = NGUYÊN VĂN nội dung khung soạn ⇒ lỗi "content.tex:N" là đúng dòng N của khung soạn, không phải cộng/trừ.
 // Hàm thuần, có kiểm thử; việc ghi tệp + chạy TeX ở Rust (texscratch.rs), tên tệp cố định.
@@ -51,7 +51,7 @@ export function whereLabel(w: DiagWhere): string {
 /** Đoạn báo lỗi để giáo viên dán gửi Claude: loại lỗi + vị trí + vài dòng mã quanh đó. Không chứa đường dẫn trên máy. */
 export function errorReport(ds: readonly Diag[], scan: ScratchScan, content: string, max = 5): string {
   const lines = content.split('\n');
-  const out: string[] = ['Báo lỗi biên dịch (HEdu · Xử lí TeX)'];
+  const out: string[] = ['Báo lỗi biên dịch (HEdu · Soạn TeX)'];
   for (const d of ds.filter((x) => x.severity === 'error').slice(0, max)) {
     const w = whereOf(d, scan);
     out.push('', `- ${whereLabel(w)}: ${d.message}`);
