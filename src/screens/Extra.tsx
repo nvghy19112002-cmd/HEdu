@@ -38,7 +38,11 @@ import { emptyFilters } from '../lib/bankfilter';
 import { saveSession } from '../lib/banksession';
 import { DEFAULT_SORT } from '../lib/qsort';
 import { ImportReportView } from '../components/ImportReportView';
-import { appendLog, buildReport, type IdPlace, type ImportReport, type ReportRow } from '../lib/importreport';
+import { LevelMark, QSheet } from '../components/QSheet';
+import { QuestionView } from '../components/QuestionView';
+import { Stem } from '../components/ExamSlots';
+import { IcImport } from '../components/Icons';
+import { appendLog, buildReport, loadLog, whenText, type IdPlace, type ImportReport, type ReportRow } from '../lib/importreport';
 import { addMany, flushSave, getState, isLastSaveOk, useBank, type Draft } from '../lib/store';
 import { clearImportHandoff, peekImportHandoff, peekImportHandoffFrom } from '../lib/importhandoff';
 import { TRUST_BLOCK_LABEL, trustBlock, trustTag, type TrustBlock } from '../lib/importtrust';
@@ -121,7 +125,7 @@ export function ImportScreen() {
       setWordBusy(true);
       const r = await importWord(path);
       if (!r.conv.questions.length) { setWordRep(null); setLoadErr('Không tìm thấy câu nào dạng “Câu 1.” trong tệp Word này.'); return; }
-      setSrcs([]); setSrc(r.tex); setWordQs(r.conv.questions); setWordKey(null);
+      setSrcs([]); setSrc(r.tex); setSrcOpen(false); setWordQs(r.conv.questions); setWordKey(null);
       setWordRep({ name: path.split(/[\\/]/).pop() ?? path, summary: r.summary, notes: r.notes });
     } catch (e) { setLoadErr(e instanceof Error ? e.message : String(e)); } finally { setWordBusy(false); }
   };
@@ -453,6 +457,13 @@ export function ImportScreen() {
     const tag = trustTag(info.name, new Date());
     if (window.confirm(`Xác nhận lô này lấy từ NGUỒN ĐÃ KIỂM (đề Sở, sách, bộ đề đã rà)?\n\nHEdu sẽ đánh dấu “Đã duyệt” cho ${trustSum.ok.length} câu đủ điều kiện: câu mới (không trùng), mã không lỗi, xem trước dựng chuẩn, đọc chắc được đáp án, ID hợp lệ và không bất đồng. Các câu còn lại giữ “Chưa kiểm tra”.\n\nMọi câu được duyệt mang nhãn “${tag}”: lọc theo nhãn này trong Ngân hàng để xem lại hoặc đưa cả lô về “Chưa kiểm tra”.`)) setTrust(new Set(trustSum.ok));
   };
+  // ---- Hiển thị: ô mã LaTeX hay danh sách rà soát ----
+  const [srcOpen, setSrcOpen] = useState(false); // đang gõ trong ô mã thì ở lại đó; dán cả đề hay mở tệp thì sang rà soát
+  const pasting = useRef(false);
+  const showSrc = !multi && (!rows.length || srcOpen);
+  const [sideOpen, setSideOpen] = useState(false); // cửa sổ hẹp: cột phải mở bằng nút
+  const [recent, setRecent] = useState<{ at: number; name: string; imported: number }[]>([]);
+  useEffect(() => { let off = false; void loadLog().then((l) => { if (!off) setRecent([...l].sort((a, b) => b.at - a.at).slice(0, 3)); }); return () => { off = true; }; }, [result]);
   const canImport = anaDone && !checking && sum.holdN === 0 && importCount > 0 && vsum.unchecked === 0;
   /** Câu có ID nhưng không dùng được: "%[2D1H1] — Mã thiếu Dạng" (lý do từ bộ đọc chung). */
   const headIdNote = (latex: string): string | null => {
@@ -580,49 +591,83 @@ export function ImportScreen() {
     if (h.with === 'bank') { const q = questions.find((x) => x.uid === h.other); return `Câu ${q ? seqLabel(q.seq) : '(đã xoá)'} trong ngân hàng`; }
     const j = draftIds.get(h.other); return `Câu ${j != null ? j + 1 : '?'} trong ${j != null && multi ? `tệp ${rows[j].file}` : 'file'}${j != null ? ` (dòng ${rows[j].line})` : ''}`;
   };
+  /** Mức độ câu sẽ mang khi nhập (theo mã, hoặc ô Mức độ chung). */
+  const levelOf = (i: number): Level => { const id = fromIdOf(i); const d = idDecOf(i); return id && !(d && (d.choice === 'goi-y' || d.choice === 'chung') && d.level === 'chung') ? id.level : level; };
+  const review = !result && !showSrc;
+  const used = srcs.filter((_, k) => !skip.has(k));
+  const subName = multi ? (used.length === 1 ? used[0].name : `${used.length} tệp`) : wordRep ? wordRep.name : 'Mã đã dán';
+  const isDecTab = statusF === 'import' || statusF === 'hold' || statusF === 'skip';
+  const filtering = statusF !== 'all' || onlyBad || onlyIdBD || texOnlyBad || !!pkgFilter || fileF !== 'all';
+  const stepNow = result ? 4 : !rows.length ? 0 : confirm ? 3 : anaDone ? 2 : 1;
+  const pickFiles = () => { if (isDesktop()) void chooseFiles().then(loadPaths); else file.current?.click(); };
+  const dropZone = (
+    <>
+      <button type="button" className={`nd-drop${dragOver ? ' over' : ''}`} disabled={!!loadProg} onClick={pickFiles}>
+        <IcImport size={20} />
+        <span><b>{isDesktop() ? 'Kéo thả hoặc bấm để chọn tệp' : 'Mở file .tex'}</b><small>{isDesktop() ? 'Một hay nhiều tệp .tex, .docx hoặc cả thư mục' : 'Tệp .tex hoặc .txt'}</small></span>
+      </button>
+      <div className="head-actions nd-pickers">
+        {isDesktop() && <button type="button" className="btn btn-sm" disabled={!!loadProg} onClick={() => { void chooseFolder().then((d) => (d ? loadPaths([d]) : undefined)); }}>Chọn thư mục…</button>}
+        <button type="button" className="btn btn-sm nd-quiet" disabled={wordBusy || !!loadProg || !isDesktop()} title={isDesktop() ? 'Đọc đề Word (.docx, .doc) kể cả công thức MathType, đổi sang ex_test' : 'Chỉ có trong bản cài trên Windows'} onClick={() => { void openWord(); }}>{wordBusy ? 'Đang đọc Word…' : 'Mở file Word'}</button>
+        {multi && <button type="button" className="btn btn-sm btn-danger-soft" disabled={!!loadProg} onClick={clearAll}>Bỏ các tệp, quay lại dán trực tiếp</button>}
+      </div>
+    </>
+  );
 
   return (
-    <>
-      <header className="page-head g3-head nh-head"><h1>Nhập liệu</h1>
-        <ol className="steps" aria-label="Các bước nhập">
-          {['Dán hoặc mở file', 'Chọn vị trí', 'Rà soát', 'Nhập'].map((t, k) => {
-            const cur = !rows.length ? 0 : confirm ? 3 : anaDone ? 2 : 1;
-            return <li key={t} aria-current={k === cur ? 'step' : undefined} className={k < cur ? 'done' : ''}><b>{k + 1}</b>{t}</li>;
-          })}
+    <div className="nd">
+      <header className="page-head te-head dt-head nd-head">
+        <div className="te-title"><h1>Nhập đề</h1>{!result && usedRows.length > 0 && <span className="te-sub nd-sub" title={subName}>{subName}, {usedRows.length.toLocaleString('vi-VN')} câu</span>}</div>
+        <ol className="nd-steps" aria-label="Các bước nhập">
+          {['Chọn tệp', 'Chọn vị trí', 'Rà soát', 'Nhập xong'].map((t, k) => (
+            <li key={t} aria-current={k === stepNow ? 'step' : undefined} className={k < stepNow ? 'done' : undefined}><i>{k < stepNow ? '✓' : k + 1}</i>{t}</li>
+          ))}
         </ol>
-        <div className="head-actions"><button type="button" className="btn btn-sm" onClick={() => { requestPane('backup'); go({ screen: 'system' }); }} title="Cài đặt › Sao lưu › Nhật ký nhập">Lịch sử nhập</button></div>
+        <div className="head-actions nd-go">
+          {!result && <button type="button" className="btn nd-side-b" aria-expanded={sideOpen} onClick={() => setSideOpen((x) => !x)}>{rows.length ? 'Tệp và vị trí' : 'Nhập gần đây'}</button>}
+          {!result && rows.length > 0 && (anaDone && !checking && sum.holdN > 0
+            ? <button type="button" className="btn btn-accent" onClick={() => { setSrcOpen(false); setStatusF('hold'); }}>Còn {sum.holdN} câu cần bạn xem</button>
+            : <button type="button" className="btn btn-accent" disabled={!canImport || !!saveErr} onClick={() => setConfirm(true)}>{checking || !anaDone ? 'Đang kiểm tra…' : vsum.unchecked > 0 ? 'Đang kiểm chứng ID…' : `Nhập ${importCount} câu`}</button>)}
+        </div>
       </header>
+      {result && (
+        <div className="nd-body"><div className="nd-card nd-scroll nd-result">
+      {result && lots && lots.idx < lots.list.length - 1 && (
+        <div className="note" role="status"><div className="note-body">
+          <b>Xong lô {lots.idx + 1} / {lots.list.length}.</b>
+          <span>Lô tiếp theo có {lots.list[lots.idx + 1].length} tệp. HEdu sẽ rà soát lại từ đầu (trùng với các câu vừa nhập, ID, xem trước) trước khi nhập. Muốn dừng ở đây thì bấm Đóng; các lô sau không nhập.</span>
+          <div className="head-actions"><button type="button" className="btn btn-accent" onClick={() => { showLot(lots.list, lots.idx + 1); setResult(null); }}>Tiếp lô {lots.idx + 2} / {lots.list.length} →</button></div>
+        </div></div>
+      )}
+          <ImportReportView report={result.report} full logSaved={result.logSaved} onBank={() => { setResult(null); go({ screen: 'bank' }); }} onShowBatch={result.report.batchTag ? () => { saveSession({ f0: { ...emptyFilters(), tag: result.report.batchTag!, all: true }, text: '', wide: false, sort: DEFAULT_SORT, page: 0 }); setResult(null); go({ screen: 'bank' }); } : undefined} onClose={() => { setResult(null); if (lots) clearAll(); }} />
+        </div></div>
+      )}
+      {!result && <div className="nd-body">
+        <section className={`nd-card nd-main${dragOver ? ' over' : ''}`} aria-label={showSrc ? 'Mã LaTeX' : 'Rà soát câu'} onClick={() => setSideOpen(false)}>
+          {(rows.length > 0 || multi) && (
+            <div className="nd-tabs" role="group" aria-label="Kế hoạch nhập (bấm để lọc)">
+              {([['all', 'Tất cả', rows.length], ['import', 'Sẽ thêm', sum.importN], ['hold', 'Cần bạn xem', sum.holdN], ['skip', 'Bỏ qua', sum.skipN]] as const).map(([k, label, n]) => (
+                <button key={k} type="button" aria-pressed={review && statusF === k} onClick={() => { setSrcOpen(false); setStatusF(k); }}>{label}{(k === 'all' || anaDone) && <span className={`nd-num nd-${k}${n ? '' : ' zero'}`}>{n.toLocaleString('vi-VN')}</span>}</button>
+              ))}
+              {!multi && <button type="button" className="nd-src-tab" aria-pressed={showSrc} onClick={() => setSrcOpen(true)}>Mã LaTeX</button>}
+            </div>
+          )}
+          <div className="nd-scroll">
+            <div className="nd-notes">
       {fromTex && !multi && !result && src === fromTex && (
-        <div className="simple"><div className="note" role="status"><div className="note-body">
+        <div className="note" role="status"><div className="note-body">
           {handoffFrom === 'ocr'
             ? <span>Các câu dưới đây vừa <b>đọc từ PDF/ảnh</b> bằng Gemini. Nhập đủ các bước như mọi lần: rà trùng, kiểm ID, xem lại rồi mới ghi vào ngân hàng; câu còn <b>Cần xác minh</b> sẽ mang nhãn Chưa duyệt.</span>
             : <span>Các câu dưới đây lấy từ bàn nháp <b>Xử lí TeX</b> (bàn nháp vẫn còn nguyên, nhập xong không bị xoá). Nhập đủ các bước như mọi lần: rà trùng, kiểm ID, xem lại rồi mới ghi vào ngân hàng.</span>}
           <button type="button" className="btn btn-sm" onClick={() => go({ screen: handoffFrom === 'ocr' ? 'ocr' : 'tex' })}>{handoffFrom === 'ocr' ? '← Về Đọc đề PDF/ảnh' : '← Về Xử lí TeX'}</button>
-        </div></div></div>
+        </div></div>
       )}
-      {result && lots && lots.idx < lots.list.length - 1 && (
-        <div className="simple"><div className="note" role="status"><div className="note-body">
-          <b>Xong lô {lots.idx + 1} / {lots.list.length}.</b>
-          <span>Lô tiếp theo có {lots.list[lots.idx + 1].length} tệp. HEdu sẽ rà soát lại từ đầu (trùng với các câu vừa nhập, ID, xem trước) trước khi nhập. Muốn dừng ở đây thì bấm Đóng; các lô sau không nhập.</span>
-          <div className="head-actions"><button type="button" className="btn btn-accent" onClick={() => { showLot(lots.list, lots.idx + 1); setResult(null); }}>Tiếp lô {lots.idx + 2} / {lots.list.length} →</button></div>
-        </div></div></div>
-      )}
-      {result && <div className="simple"><ImportReportView report={result.report} full logSaved={result.logSaved} onBank={() => { setResult(null); go({ screen: 'bank' }); }} onShowBatch={result.report.batchTag ? () => { saveSession({ f0: { ...emptyFilters(), tag: result.report.batchTag!, all: true }, text: '', wide: false, sort: DEFAULT_SORT, page: 0 }); setResult(null); go({ screen: 'bank' }); } : undefined} onClose={() => { setResult(null); if (lots) clearAll(); }} /></div>}
-      {!result && <div className="simple nh-body">
-        <div className={`panel imp-drop${rows.length ? ' is-compact' : ''}${dragOver ? ' over' : ''}`}>
-          <h2>{isDesktop() ? 'Kéo thả tệp .tex, .docx hoặc cả thư mục vào đây — hoặc dán mã LaTeX' : 'Dán mã LaTeX hoặc mở file .tex'}</h2>
-          <span style={{ fontSize: 13, color: 'var(--ink-2)', lineHeight: 1.6 }}>
-            Mỗi câu nằm trong <span className="mono">\begin{'{ex}'} … \end{'{ex}'}</span>. Câu có sẵn ID dạng <span className="mono">%[2D1H1-1]</span> sẽ tự vào đúng bài và mức độ; câu không có ID dùng vị trí chọn bên dưới. HEdu sẽ so từng câu với ngân hàng và với các câu khác trong file, rồi để bạn quyết định câu nào nhập, câu nào bỏ qua.
-          </span>
-          {!multi && <textarea value={src} onChange={(e) => setSrc(e.target.value)} placeholder={'\\begin{ex}%[2D1N1-1]\n  Đề bài ...\n  \\choice\n  {\\True A}{B}{C}{D}\n\\end{ex}'} aria-label="Mã LaTeX cần nhập" spellCheck={false} />}
-          <div className="head-actions">
-            {isDesktop() && <button type="button" className="btn btn-sm btn-accent" disabled={!!loadProg} onClick={() => { void chooseFiles().then(loadPaths); }}>Chọn nhiều tệp…</button>}
-            {isDesktop() && <button type="button" className="btn btn-sm btn-accent" disabled={!!loadProg} onClick={() => { void chooseFolder().then((d) => (d ? loadPaths([d]) : undefined)); }}>Chọn thư mục…</button>}
-            {multi && <button type="button" className="btn btn-sm btn-danger-soft" disabled={!!loadProg} onClick={clearAll}>Bỏ các tệp, quay lại dán trực tiếp</button>}
-            <button type="button" className="btn btn-sm" disabled={!!loadProg} onClick={() => { if (isDesktop()) void chooseFiles().then(loadPaths); else file.current?.click(); }}>Mở file .tex</button>
-            <button type="button" className="btn btn-sm" disabled={wordBusy || !!loadProg || !isDesktop()} title={isDesktop() ? 'Đọc đề Word (.docx, .doc) kể cả công thức MathType, đổi sang ex_test' : 'Chỉ có trong bản cài trên Windows'} onClick={() => { void openWord(); }}>{wordBusy ? 'Đang đọc Word…' : 'Mở file Word'}</button>
-            <input ref={file} type="file" accept=".tex,.txt" hidden onChange={async (e) => { const f = e.target.files?.[0]; if (f) setSrc(await readFile(f)); e.target.value = ''; }} />
-          </div>
+            {saveErr && (
+              <div className="dup-err" role="alert">
+                <b>Chưa ghi được dữ liệu.</b> {saveErr}
+                <div className="head-actions"><button type="button" className="btn btn-sm btn-accent" onClick={retrySave}>Thử ghi lại</button></div>
+              </div>
+            )}
           {wordRep && (
             <div className="note" role="status" style={{ marginTop: 8 }}>
               <div className="note-body">
@@ -709,42 +754,78 @@ export function ImportScreen() {
               <div className="head-actions"><button type="button" className="btn btn-sm" onClick={() => { setLots(null); setSkip(new Set(encAsk)); }}>Bỏ chia lô</button></div>
             </div></div>
           )}
-        </div>
-
-        {rows.length > 0 && (
-          <div className="panel" aria-label="Thông tin lô nhập">
-            <h2>Thông tin lô nhập</h2>
-            <span className="sys-hint">Nhãn sau được gắn cho <b>mọi câu được nhập</b> trong lô này để về sau biết câu đến từ đâu (lọc theo nhãn ở Ngân hàng). Không đổi nội dung câu.</span>
-            <div className="grid2">
-              <label className="lbl">Tên lô<input className="bd-in" value={info.name} maxLength={60} onChange={(e) => setInfo({ ...info, name: e.target.value })} aria-label="Tên lô nhập" /></label>
-              <label className="lbl">Nhãn thêm cho cả lô (cách nhau bằng dấu phẩy)<input className="bd-in" value={info.extra} onChange={(e) => setInfo({ ...info, extra: e.target.value })} placeholder="vd: Sách KNTT 12, Đề 2024" aria-label="Nhãn thêm cho cả lô" /></label>
             </div>
-            <div className="head-actions">
-              <label className="sw"><input type="checkbox" checked={info.tagFile} onChange={(e) => setInfo({ ...info, tagFile: e.target.checked })} />Gắn tên tệp (Nguồn: …)</label>
-              <label className="sw"><input type="checkbox" checked={info.tagBatch} onChange={(e) => setInfo({ ...info, tagBatch: e.target.checked })} />Gắn tên lô (Lô: …)</label>
-              {srcs.some((x) => x.rel) && <label className="sw"><input type="checkbox" checked={info.tagFolder} onChange={(e) => setInfo({ ...info, tagFolder: e.target.checked })} />Gắn thư mục con (Thư mục: …)</label>}
-            </div>
-            <span className="sys-hint">Ví dụ câu đầu tiên sẽ có nhãn: {tagsFor(rows[0], info).map((t) => <span key={t} className="tag" style={{ marginRight: 4 }}>{t}</span>)}{tagsFor(rows[0], info).length === 0 && '(không có nhãn)'}</span>
-          </div>
-        )}
-
-        {rows.length > 0 && (
-          <div className="panel">
-            <h2>Câu không có ID</h2>
-            <p className="sys-hint">Vào mục <b>Chưa có ID</b> ở Ngân hàng, không vào Chương/Bài/Dạng nào và không bị ghi ID. Chọn Lớp nếu biết (để gợi ý và Gán ID nhờ Claude chỉ tìm Dạng trong lớp đó).</p>
-            <div className="grid2 grid4">
-              <label className="lbl">Lớp<select className="sel" value={noIdGrade ?? ''} onChange={(e) => setNoIdGrade(e.target.value ? Number(e.target.value) : null)}><option value="">Chưa rõ lớp</option>{grades().map((g) => <option key={g} value={g}>Lớp {g}</option>)}</select></label>
-              <label className="lbl">Mức độ<select className="sel" value={level} onChange={(e) => setLevel(e.target.value as Level)}>{LEVELS.map((l) => <option key={l} value={l}>{LEVEL_LABEL[l]}</option>)}</select></label>
-            </div>
-            {noIdRows.length > 0 && (
-              <div className="aid-draft">
+            <input ref={file} type="file" accept=".tex,.txt" hidden onChange={async (e) => { const f = e.target.files?.[0]; if (f) { setSrc(await readFile(f)); setSrcOpen(false); } e.target.value = ''; }} />
+            {showSrc && (
+              <div className="nd-src">
+                {!rows.length && <>{dropZone}<h2 className="nd-h">Hoặc dán mã LaTeX</h2></>}
+                <textarea value={src} onPaste={(e) => { const t = e.currentTarget; pasting.current = !src.trim() || t.selectionEnd - t.selectionStart >= src.length; }} onChange={(e) => { setSrcOpen(!pasting.current); pasting.current = false; setSrc(e.target.value); }} placeholder={'\\begin{ex}%[2D1N1-1]\n  Đề bài ...\n  \\choice\n  {\\True A}{B}{C}{D}\n\\end{ex}'} aria-label="Mã LaTeX cần nhập" spellCheck={false} />
+                <div className="nd-src-foot">
+                  <span className="sys-hint">Mỗi câu nằm trong <span className="mono">\begin{'{ex}'} … \end{'{ex}'}</span>. Câu có sẵn mã như <span className="mono">%[2D1H1-1]</span> tự vào đúng bài và mức độ. HEdu so từng câu với ngân hàng và với các câu khác trong tệp, rồi để bạn quyết định câu nào nhập.</span>
+                  {rows.length > 0 && <button type="button" className="btn btn-accent" onClick={() => setSrcOpen(false)}>Rà soát {rows.length} câu</button>}
+                </div>
+              </div>
+            )}
+            {review && rows.length > 0 && <>
+            <div className="nd-tools" role="group" aria-label="Kết quả kiểm tra">
+              <div className="chk-sum">
+                {anaProg && <span className="chk-pill" role="status">Rà soát trùng: {anaProg.phase} {Math.floor((100 * anaProg.done) / Math.max(1, anaProg.total))}%…</span>}
+                {!anaDone && !anaProg && rows.length > 0 && <span className="chk-pill warn" role="status">Chưa rà soát trùng xong — chưa thể nhập</span>}
+              {checking && <span className="chk-pill">Đang kiểm tra {done}/{rows.length}…</span>}
+              {!checking && <span className={`chk-pill${nErr ? ' bad' : ' ok'}`}>{nErr ? `${nErr} câu lỗi xem trước` : 'Không câu nào lỗi xem trước'}</span>}
+              {!checking && nErr > 0 && (() => { const soft = issues.filter((x, k) => x && worstLevel(x) === 'loi' && texOf(k)?.ok === true).length; return soft > 0 ? <span className="chk-pill ok" title="Biên dịch thử bằng TeX Live đã dịch được các câu này; chỉ bản xem trước nhanh chưa dựng được.">{soft} câu trong số đó TeX Live vẫn dịch được</span> : null; })()}
+              {nWarn > 0 && <span className="chk-pill warn">{nWarn} câu cần xem lại</span>}
+              {nFig > 0 && <span className="chk-pill">{nFig} câu có hình TikZ</span>}
+                {sum.keptSuspect > 0 && anaDone && <span className="chk-pill">{sum.keptSuspect} câu nghi trùng được bạn chọn thêm</span>}
+              </div>
+              <div className="nd-filters">
+              {multi && fileStats.length > 1 && (
+                <label className="dc-kindsel">Chỉ hiện tệp
+                  <select value={String(fileF)} onChange={(e) => setFileF(e.target.value === 'all' ? 'all' : Number(e.target.value))} aria-label="Chỉ hiện câu của một tệp">
+                    <option value="all">Tất cả các tệp</option>
+                    {fileStats.filter((f) => !skip.has(f.srcIdx)).map((f) => <option key={f.srcIdx} value={f.srcIdx}>{f.name} ({f.blocks})</option>)}
+                  </select>
+                </label>
+              )}
+              {anaDone && (
+                <label className="dc-kindsel">Kết quả so trùng
+                  <select value={isDecTab ? 'all' : statusF} onChange={(e) => setStatusF(e.target.value as typeof statusF)}>
+                    {([['all', 'Tất cả', rows.length], ['new', 'Mới', statusCount.new ?? 0], ['sure', 'Trùng chắc', statusCount.sure ?? 0], ['conflict', 'Mâu thuẫn đáp án', statusCount.conflict ?? 0], ['near', 'Có thể trùng', statusCount.near ?? 0], ['template', 'Cùng mẫu khác dữ kiện', statusCount.template ?? 0], ['unread', 'Cần sửa mã', statusCount.unread ?? 0]] as [typeof statusF, string, number][]).map(([k, label, n]) => (
+                      <option key={k} value={k}>{label} ({n})</option>
+                    ))}
+                  </select>
+                </label>
+              )}
+                {(nErr > 0 || nWarn > 0) && <label className="sw"><input type="checkbox" checked={onlyBad} onChange={(e) => setOnlyBad(e.target.checked)} />Chỉ xem câu có vấn đề</label>}
+                {vsum.batDong > 0 && <button type="button" className="btn btn-sm" aria-pressed={onlyIdBD} onClick={() => setOnlyIdBD((x) => !x)}>{onlyIdBD ? 'Hiện tất cả câu' : `Xem ${vsum.batDong} câu ID bất đồng`}</button>}
+              {anaDone && sureRows.length > 0 && (
                 <div className="head-actions">
-                  <button type="button" className="btn btn-sm" disabled={noIdGrade == null} title={noIdGrade == null ? 'Chọn Lớp ở trên để gợi ý Dạng' : undefined} onClick={runIdSuggest}>{idPicks ? 'Gợi ý lại' : `Gán ID tự động cho ${noIdRows.length} câu không có ID`}</button>
+                  {!bulkAsk
+                    ? <button type="button" className="btn btn-sm" onClick={() => { setStatusF('sure'); setBulkAsk(true); }}>Xem {sureRows.length} câu trùng chắc đang để nhập…</button>
+                    : <span className="dup-bulk">Bỏ qua {sureRows.length} câu trùng chắc (đang hiện ở danh sách dưới)?
+                        <button type="button" className="btn btn-sm btn-accent" onClick={() => { setUserDec((u) => ({ ...u, ...Object.fromEntries(sureRows.map((i) => [`d${i}`, 'skip' as Decision])) })); setBulkAsk(false); }}>Xác nhận bỏ qua {sureRows.length} câu</button>
+                        <button type="button" className="btn btn-sm" onClick={() => setBulkAsk(false)}>Huỷ</button></span>}
+                </div>
+              )}
+              </div>
+            {pkgFilter && <span className="sys-hint">Đang chỉ hiện {pkgFilter.rows.length} câu liên quan tới một gói. Bấm “Hiện lại mọi câu” ở thẻ gói để bỏ lọc.</span>}
+            {!checking && nErr > 0 && (
+              <span className="sys-hint">Câu lỗi vẫn nhập được, nhưng phần xem trước sẽ vỡ cho tới khi bạn sửa. Bấm vào câu để xem lỗi ở đâu.</span>
+            )}
+            {vsum.total > 0 && (
+              <p className="sys-hint" role="status">
+                ID trong tệp (đối chiếu với ngân hàng, không tin tuyệt đối): {vsum.khop} khớp · {vsum.chua} chưa kiểm chứng{vsum.unchecked > 0 ? ` · ${vsum.unchecked} đang kiểm` : ''} · {vsum.batDong} bất đồng{vsum.queued > 0 ? ` (${vsum.queued} vào hàng đợi xác minh: giữ ID gốc, đánh dấu cần xem lại)` : ''}.
+              </p>
+            )}
+            </div>
+            {idPicks && (
+              <div className="nd-picks">
+                <h2 className="nd-h">Gợi ý Dạng cho câu không có mã</h2>
+                <div className="head-actions">
                   {idPicks && <button type="button" className="btn btn-sm" onClick={() => setIdPicks(null)}>Bỏ gợi ý, để vào Chưa có ID</button>}
                   {idPicks && pendingPicks > 0 && <button type="button" className="btn btn-sm" onClick={acceptAllPicks} title="Dùng Dạng đề xuất (★) cho mọi câu đang có đề xuất mà thầy/cô chưa chọn. Câu AI không đủ căn cứ vẫn để trống.">Nhận mọi đề xuất ({pendingPicks} câu)</button>}
                 </div>
                 {idPicks && <AiAskBar count={draftAiJobs().length} buildJobs={draftAiJobs} onResults={onDraftAi} />}
-                <span className="sys-hint">Tuỳ chọn. Gợi ý Chương/Bài/Dạng trong <b>{noIdGrade == null ? 'lớp đã chọn (chọn Lớp trước)' : `Lớp ${noIdGrade}`}</b> theo các câu đã có trong ngân hàng — không gửi dữ liệu ra ngoài. Câu có %[ID] hợp lệ giữ nguyên ID; mức độ theo ô Mức độ. HEdu chỉ tự điền gợi ý ngân hàng tin cậy cao; đề xuất của AI thầy/cô tự nhận (từng câu hoặc “Nhận mọi đề xuất”). Câu chưa chọn vào mục Chưa có ID. Khi nhập, ID theo vị trí được ghi vào LaTeX lưu trong ngân hàng.</span>
                 {idPicks && (
                   <div className="aid-scroll aid-scroll-sm">
                     <table className="aid-table">
@@ -775,107 +856,18 @@ export function ImportScreen() {
                 )}
               </div>
             )}
-            <PackagePanel src={multi ? rows.length ? allSources.filter((_, k) => !skip.has(k)).map((x) => x.text).join('\n') : '' : text250} blocks={blocks} activeFilter={pkgFilter?.key ?? null} onFilter={(r, key) => setPkgFilter(r ? { rows: r, key } : null)} />
-            <h2 style={{ marginTop: 6 }}>Kiểm tra {rows.length} câu trước khi nhập</h2>
-            {pkgFilter && <span className="sys-hint">Đang chỉ hiện {pkgFilter.rows.length} câu liên quan tới một gói. Bấm “Hiện lại mọi câu” ở thẻ gói để bỏ lọc.</span>}
-            <div className="chk-sum">
-              {checking && <span className="chk-pill">Đang kiểm tra {done}/{rows.length}…</span>}
-              {!checking && <span className={`chk-pill${nErr ? ' bad' : ' ok'}`}>{nErr ? `${nErr} câu lỗi xem trước` : 'Không câu nào lỗi xem trước'}</span>}
-              {!checking && nErr > 0 && (() => { const soft = issues.filter((x, k) => x && worstLevel(x) === 'loi' && texOf(k)?.ok === true).length; return soft > 0 ? <span className="chk-pill ok" title="Biên dịch thử bằng TeX Live đã dịch được các câu này; chỉ bản xem trước nhanh chưa dựng được.">{soft} câu trong số đó TeX Live vẫn dịch được</span> : null; })()}
-              {nWarn > 0 && <span className="chk-pill warn">{nWarn} câu cần xem lại</span>}
-              {nFig > 0 && <span className="chk-pill">{nFig} câu có hình TikZ</span>}
-              {(nErr > 0 || nWarn > 0) && (
-                <label className="sw" style={{ marginLeft: 'auto' }}>
-                  <input type="checkbox" checked={onlyBad} onChange={(e) => setOnlyBad(e.target.checked)} />Chỉ xem câu có vấn đề
-                </label>
-              )}
-            </div>
-            {!checking && nErr > 0 && (
-              <span className="sys-hint">Câu lỗi vẫn nhập được, nhưng phần xem trước sẽ vỡ cho tới khi bạn sửa. Bấm vào câu để xem lỗi ở đâu.</span>
-            )}
-            <div className="dup-sum" role="group" aria-label="Rà soát trùng trước khi nhập">
-              <div className="chk-sum">
-                {anaProg && <span className="chk-pill" role="status">Rà soát trùng: {anaProg.phase} {Math.floor((100 * anaProg.done) / Math.max(1, anaProg.total))}%…</span>}
-                {!anaDone && !anaProg && rows.length > 0 && <span className="chk-pill warn" role="status">Chưa rà soát trùng xong — chưa thể nhập</span>}
-                {anaDone && <span className="chk-pill ok">Đã rà soát trùng xong</span>}
-              </div>
-              {anaDone && (
-                <div className="nh-bins" role="group" aria-label="Kế hoạch nhập (bấm để lọc)">
-                  {([['import', 'Sẽ thêm', sum.importN], ['skip', 'Bỏ qua', sum.skipN], ['hold', 'Cần bạn xem', sum.holdN]] as const).map(([k, label, n]) => (
-                    <button key={k} type="button" className={`nh-bin nh-${k}`} aria-pressed={statusF === k} onClick={() => setStatusF(statusF === k ? 'all' : k)}>
-                      <b>{n.toLocaleString('vi-VN')}</b><span>{label}</span>
-                    </button>
-                  ))}
-                  {sum.keptSuspect > 0 && <span className="nh-bins-note">{sum.keptSuspect} câu nghi trùng được bạn chọn thêm</span>}
-                </div>
-              )}
-              {multi && fileStats.length > 1 && (
-                <label className="dc-kindsel">Chỉ hiện tệp
-                  <select value={String(fileF)} onChange={(e) => setFileF(e.target.value === 'all' ? 'all' : Number(e.target.value))} aria-label="Chỉ hiện câu của một tệp">
-                    <option value="all">Tất cả các tệp</option>
-                    {fileStats.filter((f) => !skip.has(f.srcIdx)).map((f) => <option key={f.srcIdx} value={f.srcIdx}>{f.name} ({f.blocks})</option>)}
-                  </select>
-                </label>
-              )}
-              {anaDone && (
-                <label className="dc-kindsel">Lọc theo kết quả rà soát
-                  <select value={statusF} onChange={(e) => setStatusF(e.target.value as typeof statusF)}>
-                    {([['all', 'Tất cả', rows.length], ['new', 'Mới', statusCount.new ?? 0], ['sure', 'Trùng chắc', statusCount.sure ?? 0], ['conflict', 'Mâu thuẫn đáp án', statusCount.conflict ?? 0], ['near', 'Có thể trùng', statusCount.near ?? 0], ['template', 'Cùng mẫu khác dữ kiện', statusCount.template ?? 0], ['unread', 'Cần sửa mã', statusCount.unread ?? 0], ['import', 'Sẽ thêm', sum.importN], ['skip', 'Bỏ qua', sum.skipN], ['hold', 'Cần bạn xem', sum.holdN]] as [typeof statusF, string, number][]).map(([k, label, n]) => (
-                      <option key={k} value={k}>{label} ({n})</option>
-                    ))}
-                  </select>
-                </label>
-              )}
-              {anaDone && importCount > 0 && (
-                <div className={`trust${trust ? ' on' : ''}`}>
-                  <label><input type="checkbox" checked={!!trust} disabled={!trustReady} onChange={(e) => askTrust(e.target.checked)} /> <b>Lô từ nguồn đã kiểm</b>: {trustReady ? <>đánh dấu “Đã duyệt” cho <b>{trust ? trust.size : trustSum.ok.length}</b> / {importCount} câu đủ điều kiện</> : <>đợi kiểm tra xong để đếm câu đủ điều kiện…</>}</label>
-                  {trustSum.by.size > 0 && <span className="te-note">Không duyệt: {[...trustSum.by].map(([b, n]) => `${n} câu ${TRUST_BLOCK_LABEL[b]}`).join(' · ')}.</span>}
-                </div>
-              )}
-              {anaDone && sureRows.length > 0 && (
-                <div className="head-actions">
-                  {!bulkAsk
-                    ? <button type="button" className="btn btn-sm" onClick={() => { setStatusF('sure'); setBulkAsk(true); }}>Xem {sureRows.length} câu trùng chắc đang để nhập…</button>
-                    : <span className="dup-bulk">Bỏ qua {sureRows.length} câu trùng chắc (đang hiện ở danh sách dưới)?
-                        <button type="button" className="btn btn-sm btn-accent" onClick={() => { setUserDec((u) => ({ ...u, ...Object.fromEntries(sureRows.map((i) => [`d${i}`, 'skip' as Decision])) })); setBulkAsk(false); }}>Xác nhận bỏ qua {sureRows.length} câu</button>
-                        <button type="button" className="btn btn-sm" onClick={() => setBulkAsk(false)}>Huỷ</button></span>}
-                </div>
-              )}
-            </div>
-            {isTikzReady() && (
-              <div className="tex-batch">
-                <div className="tex-batch-h">
-                  <b>Biên dịch thử bằng TeX Live</b>
-                  <span>Xem trước ở trên là HEdu tự dựng. Chỉ khi TeX Live biên dịch được thì câu mới chắc chắn in ra đúng.</span>
-                </div>
-                <div className="head-actions">
-                  {!texRun
-                    ? <button type="button" className="btn btn-sm" disabled={!rows.length || checking} onClick={startTex}>{texDone ? 'Biên dịch lại' : `Biên dịch thử ${rows.length} câu`}</button>
-                    : <button type="button" className="btn btn-sm" onClick={stopTex}>Dừng</button>}
-                  <label className="sw"><input type="checkbox" checked={texSol} disabled={texRun} onChange={(e) => setTexSol(e.target.checked)} />Gồm đáp án và lời giải</label>
-                  {texFail.length > 0 && <label className="sw"><input type="checkbox" checked={texOnlyBad} onChange={(e) => setTexOnlyBad(e.target.checked)} />Chỉ câu biên dịch lỗi</label>}
-                </div>
-                {texDone > 0 && (
-                  <div className="chk-sum">
-                    <span className="chk-pill">{texRun ? 'Đang biên dịch' : 'Đã biên dịch'} {texDone}/{rows.length}</span>
-                    <span className="chk-pill ok">{texDone - texFail.length} câu đạt</span>
-                    {CATEGORY_ORDER.filter((c) => texByCat[c]).map((c) => (
-                      <span key={c} className="chk-pill bad">{texByCat[c]} câu: {texFail.find((x) => x.fail.category === c)!.fail.label}</span>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
             <ol className="chk-list">
               {shownRows.slice(0, limit).map(({ r, i }) => (
-                <li key={i} className={`chk-row l-${(worstOf(i) === 'loi' && texOf(i)?.ok === true ? 'canh' : worstOf(i)) ?? 'sach'} dec-${decOf(i)}`}>
-                  <div className="chk-line">
-                  <button type="button" className="chk-head" aria-expanded={openRow === i} onClick={() => setOpenRow(openRow === i ? null : i)}>
-                    <span className="chk-n" title={`Bắt đầu ở dòng ${r.line} của ${multi ? `tệp ${r.file}` : 'file'}`}>{i + 1}</span>{multi && <span className="chk-tag tin" title={r.rel ? `${r.rel}/${r.file}` : r.file}>{r.file}</span>}
-                    <b>{TYPE_LABEL[r.p.type]}</b>
-                    <span className="mono">{fromIdOf(i) ? questionCode(fromIdOf(i)!.loc, fromIdOf(i)!.level) : headIdNote(latexOf(i)) ?? (idPicks && draftLocOf(i).suggested ? `${questionCode(draftLocOf(i).loc, level)} (gợi ý)` : 'không ID')}</span>
+                <li key={i} className={`chk-row nd-row dec-${decOf(i)}`}>
+                  <div className="nd-line">
+                  <button type="button" className="nd-pick" aria-expanded={openRow === i} onClick={() => setOpenRow(openRow === i ? null : i)}>
+                    <Stem latex={latexOf(i)} />
+                    <span className="nd-meta">
+                    <span className="chk-n" title={`Bắt đầu ở dòng ${r.line} của ${multi ? `tệp ${r.file}` : 'file'}`}>Câu {i + 1}</span>{multi && <span className="chk-tag tin" title={r.rel ? `${r.rel}/${r.file}` : r.file}>{r.file}</span>}
+                    <LevelMark level={levelOf(i)} />
+                    <span>{TYPE_LABEL[r.p.type]}</span>
+                    <span className={fromIdOf(i) ? 'mono' : 'nd-warn'}>{fromIdOf(i) ? questionCode(fromIdOf(i)!.loc, fromIdOf(i)!.level) : headIdNote(latexOf(i)) ?? (idPicks && draftLocOf(i).suggested ? `${questionCode(draftLocOf(i).loc, level)} (gợi ý)` : 'Chưa có mã ID')}</span>
                     {verifOf(i) && <span className={`chk-tag ${verifOf(i)!.verdict === 'khop' ? 'tin' : verifOf(i)!.verdict === 'bat-dong' ? 'loi' : 'canh'}`} title="Đối chiếu ID trong tệp với câu giống trong ngân hàng">{VERDICT_LABEL[verifOf(i)!.verdict]}</span>}
-                    <span className="chk-stem">{r.p.stem.replace(/\\begin\{tikzpicture\}[\s\S]*?\\end\{tikzpicture\}/g, '[hình]').replace(/\s+/g, ' ').slice(0, 70)}</span>
                     {anaDone && statusOf(i).key !== 'new' && <span className={`chk-tag dup d-${statusOf(i).key}`}>{statusOf(i).label}{(ana!.rows[i]?.hits.length ?? 0) > 0 ? ` · ${ana!.rows[i]!.hits.length}` : ''}</span>}
                     {edits[i] != null && <span className="chk-tag tin">đã sửa tại chỗ</span>}
                     {texOf(i) && <span className={`chk-tag ${texOf(i)!.ok ? 'tin' : 'loi'}`}>{texOf(i)!.ok ? 'TeX đạt' : `TeX: ${(texOf(i) as { fail: Failure }).fail.label}`}</span>}
@@ -885,9 +877,17 @@ export function ImportScreen() {
                       const lv = soft ? 'canh' : worstOf(i)!;
                       return <span className={`chk-tag ${lv}`} title={soft ? 'TeX Live biên dịch được câu này; chỉ bản xem trước nhanh của HEdu chưa dựng được. Nhập vẫn an toàn.' : undefined}>{lv === 'tin' ? 'có hình' : soft ? 'Xem trước chưa dựng được' : LEVEL_TEXT[lv]}</span>;
                     })()}
+                    {!isDecTab && anaDone && <span className={`nd-dec nd-${decOf(i)}`}>{decOf(i) === 'import' ? 'Sẽ thêm' : decOf(i) === 'skip' ? 'Bỏ qua' : 'Cần bạn xem'}</span>}
+                    </span>
                   </button>
+                  <div className="nd-act">
+                    {!anaDone && <span className="sys-hint">Chờ rà soát…</span>}
+                    {anaDone && decOf(i) !== 'skip' && <button type="button" className="btn btn-sm nd-quiet" aria-label={`Bỏ qua câu ${i + 1}`} onClick={() => setDec(i, 'skip')}>Bỏ qua</button>}
+                    {anaDone && decOf(i) !== 'import' && <button type="button" className="btn btn-sm" aria-label={`Vẫn thêm câu ${i + 1}`} onClick={() => setDec(i, 'import')}>Vẫn thêm</button>}
+                  </div>
+                  </div>
                   {verifOf(i)?.verdict === 'bat-dong' && fromIdOf(i) && (
-                    <>
+                    <div className="nd-verif">
                       <label className="dec-sel">
                         <span className="sr-only">Cách xử lý ID bất đồng của câu {i + 1}</span>
                         <select value={idDecOf(i)?.choice ?? 'cho'} onChange={(e) => setChoice(i, e.target.value as IdChoice)} aria-label={`Cách xử lý ID bất đồng của câu ${i + 1}`}>
@@ -906,17 +906,9 @@ export function ImportScreen() {
                           </select>
                         </label>
                       )}
-                    </>
+                    </div>
                   )}
-                  <label className="dec-sel">
-                    <span className="sr-only">Quyết định cho câu {i + 1}</span>
-                    <select value={decOf(i)} disabled={!anaDone} onChange={(e) => setDec(i, e.target.value as Decision)} aria-label={`Quyết định cho câu ${i + 1}`}>
-                      <option value="import">Sẽ thêm</option>
-                      <option value="skip">Bỏ qua</option>
-                      <option value="hold" disabled>{anaDone ? 'Cần bạn xem' : 'Chờ rà soát…'}</option>
-                    </select>
-                  </label>
-                  </div>
+                  {openRow === i && <div className="nd-full"><QSheet level={levelOf(i)} type={r.p.type}><QuestionView p={edits[i] != null ? parseExTest(latexOf(i)) : r.p} raw={latexOf(i)} /></QSheet></div>}
                   {openRow === i && (
                     <div className="chk-fix">
                       <button type="button" className="btn btn-sm" aria-pressed={editRow === i} onClick={() => setEditRow(editRow === i ? null : i)}>{editRow === i ? 'Xong sửa' : edits[i] != null ? 'Sửa tiếp câu này' : 'Sửa câu này'}</button>
@@ -1011,6 +1003,7 @@ export function ImportScreen() {
                 </li>
               ))}
             </ol>
+            {shownRows.length === 0 && <p className="nd-none">Không có câu nào trong nhóm này. {filtering && <button type="button" className="btn btn-sm" onClick={() => { setStatusF('all'); setOnlyBad(false); setOnlyIdBD(false); setTexOnlyBad(false); setPkgFilter(null); setFileF('all'); }}>Hiện mọi câu</button>}</p>}
             {shownRows.length > limit && (
               <div className="head-actions">
                 <span className="sys-hint">Đang hiện {limit} trong {shownRows.length} câu.</span>
@@ -1018,24 +1011,83 @@ export function ImportScreen() {
                 <button type="button" className="btn btn-sm" onClick={() => setLimit(shownRows.length)}>Hiện hết</button>
               </div>
             )}
-            {saveErr && (
-              <div className="dup-err" role="alert">
-                <b>Chưa ghi được dữ liệu.</b> {saveErr}
-                <div className="head-actions"><button type="button" className="btn btn-sm btn-accent" onClick={retrySave}>Thử ghi lại</button></div>
+            </>}
+          </div>
+        </section>
+        <aside className={`nd-card nd-side${sideOpen ? ' open' : ''}`} aria-label="Tệp, vị trí và nhãn của lô nhập">
+          {!(showSrc && !rows.length) && <section><h2 className="nd-h">Chọn tệp khác</h2>{dropZone}</section>}
+          {rows.length > 0 && <>
+            <section>
+              <h2 className="nd-h">Câu chưa có mã</h2>
+            <div className="grid2">
+              <label className="lbl">Lớp<select className="sel" value={noIdGrade ?? ''} onChange={(e) => setNoIdGrade(e.target.value ? Number(e.target.value) : null)}><option value="">Chưa rõ lớp</option>{grades().map((g) => <option key={g} value={g}>Lớp {g}</option>)}</select></label>
+              <label className="lbl">Mức độ<select className="sel" value={level} onChange={(e) => setLevel(e.target.value as Level)}>{LEVELS.map((l) => <option key={l} value={l}>{LEVEL_LABEL[l]}</option>)}</select></label>
+            </div>
+            <p className="sys-hint">Vào mục <b>Chưa có ID</b> ở Ngân hàng, không vào Chương/Bài/Dạng nào và không bị ghi ID. Chọn Lớp nếu biết (để gợi ý và Gán ID nhờ Claude chỉ tìm Dạng trong lớp đó).</p>
+              {noIdRows.length > 0 && <>
+                  <button type="button" className="btn btn-sm" disabled={noIdGrade == null} title={noIdGrade == null ? 'Chọn Lớp ở trên để gợi ý Dạng' : undefined} onClick={runIdSuggest}>{idPicks ? 'Gợi ý lại' : `Gán ID tự động cho ${noIdRows.length} câu không có ID`}</button>
+                <details className="nd-more"><summary>Gợi ý hoạt động thế nào</summary>
+                <span className="sys-hint">Tuỳ chọn. Gợi ý Chương/Bài/Dạng trong <b>{noIdGrade == null ? 'lớp đã chọn (chọn Lớp trước)' : `Lớp ${noIdGrade}`}</b> theo các câu đã có trong ngân hàng — không gửi dữ liệu ra ngoài. Câu có %[ID] hợp lệ giữ nguyên ID; mức độ theo ô Mức độ. HEdu chỉ tự điền gợi ý ngân hàng tin cậy cao; đề xuất của AI thầy/cô tự nhận (từng câu hoặc “Nhận mọi đề xuất”). Câu chưa chọn vào mục Chưa có ID. Khi nhập, ID theo vị trí được ghi vào LaTeX lưu trong ngân hàng.</span>
+                </details>
+              </>}
+            </section>
+            {anaDone && importCount > 0 && <section>
+              <h2 className="nd-h">Nguồn đã kiểm</h2>
+              {anaDone && importCount > 0 && (
+                <div className={`trust${trust ? ' on' : ''}`}>
+                  <label><input type="checkbox" checked={!!trust} disabled={!trustReady} onChange={(e) => askTrust(e.target.checked)} /> <b>Lô từ nguồn đã kiểm</b>: {trustReady ? <>đánh dấu “Đã duyệt” cho <b>{trust ? trust.size : trustSum.ok.length}</b> / {importCount} câu đủ điều kiện</> : <>đợi kiểm tra xong để đếm câu đủ điều kiện…</>}</label>
+                  {trustSum.by.size > 0 && <span className="te-note">Không duyệt: {[...trustSum.by].map(([b, n]) => `${n} câu ${TRUST_BLOCK_LABEL[b]}`).join(' · ')}.</span>}
+                </div>
+              )}
+            </section>}
+            <section>
+              <h2 className="nd-h">Nhãn của lô</h2>
+            <div className="nd-fields">
+              <label className="lbl">Tên lô<input className="bd-in" value={info.name} maxLength={60} onChange={(e) => setInfo({ ...info, name: e.target.value })} aria-label="Tên lô nhập" /></label>
+              <label className="lbl">Nhãn thêm cho cả lô (cách nhau bằng dấu phẩy)<input className="bd-in" value={info.extra} onChange={(e) => setInfo({ ...info, extra: e.target.value })} placeholder="vd: Sách KNTT 12, Đề 2024" aria-label="Nhãn thêm cho cả lô" /></label>
+            </div>
+            <div className="head-actions">
+              <label className="sw"><input type="checkbox" checked={info.tagFile} onChange={(e) => setInfo({ ...info, tagFile: e.target.checked })} />Gắn tên tệp (Nguồn: …)</label>
+              <label className="sw"><input type="checkbox" checked={info.tagBatch} onChange={(e) => setInfo({ ...info, tagBatch: e.target.checked })} />Gắn tên lô (Lô: …)</label>
+              {srcs.some((x) => x.rel) && <label className="sw"><input type="checkbox" checked={info.tagFolder} onChange={(e) => setInfo({ ...info, tagFolder: e.target.checked })} />Gắn thư mục con (Thư mục: …)</label>}
+            </div>
+            <span className="sys-hint">Ví dụ câu đầu tiên sẽ có nhãn: {tagsFor(rows[0], info).map((t) => <span key={t} className="tag" style={{ marginRight: 4 }}>{t}</span>)}{tagsFor(rows[0], info).length === 0 && '(không có nhãn)'}</span>
+              <details className="nd-more"><summary>Nhãn dùng để làm gì</summary>
+            <span className="sys-hint">Nhãn sau được gắn cho <b>mọi câu được nhập</b> trong lô này để về sau biết câu đến từ đâu (lọc theo nhãn ở Ngân hàng). Không đổi nội dung câu.</span>
+              </details>
+            </section>
+            {isTikzReady() && (
+              <div className="tex-batch">
+                <div className="tex-batch-h">
+                  <b>Biên dịch thử bằng TeX Live</b>
+                  <span>Xem trước ở trên là HEdu tự dựng. Chỉ khi TeX Live biên dịch được thì câu mới chắc chắn in ra đúng.</span>
+                </div>
+                <div className="head-actions">
+                  {!texRun
+                    ? <button type="button" className="btn btn-sm" disabled={!rows.length || checking} onClick={startTex}>{texDone ? 'Biên dịch lại' : `Biên dịch thử ${rows.length} câu`}</button>
+                    : <button type="button" className="btn btn-sm" onClick={stopTex}>Dừng</button>}
+                  <label className="sw"><input type="checkbox" checked={texSol} disabled={texRun} onChange={(e) => setTexSol(e.target.checked)} />Gồm đáp án và lời giải</label>
+                  {texFail.length > 0 && <label className="sw"><input type="checkbox" checked={texOnlyBad} onChange={(e) => setTexOnlyBad(e.target.checked)} />Chỉ câu biên dịch lỗi</label>}
+                </div>
+                {texDone > 0 && (
+                  <div className="chk-sum">
+                    <span className="chk-pill">{texRun ? 'Đang biên dịch' : 'Đã biên dịch'} {texDone}/{rows.length}</span>
+                    <span className="chk-pill ok">{texDone - texFail.length} câu đạt</span>
+                    {CATEGORY_ORDER.filter((c) => texByCat[c]).map((c) => (
+                      <span key={c} className="chk-pill bad">{texByCat[c]} câu: {texFail.find((x) => x.fail.category === c)!.fail.label}</span>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
-            {vsum.total > 0 && (
-              <p className="sys-hint" role="status">
-                ID trong tệp (đối chiếu với ngân hàng, không tin tuyệt đối): {vsum.khop} khớp · {vsum.chua} chưa kiểm chứng{vsum.unchecked > 0 ? ` · ${vsum.unchecked} đang kiểm` : ''} · {vsum.batDong} bất đồng{vsum.queued > 0 ? ` (${vsum.queued} vào hàng đợi xác minh: giữ ID gốc, đánh dấu cần xem lại)` : ''}.
-              </p>
-            )}
-            <div className="head-actions imp-bar">
-              <button type="button" className="btn btn-accent" disabled={!canImport || !!saveErr} onClick={() => setConfirm(true)}>
-                {checking || !anaDone ? 'Đang kiểm tra…' : sum.holdN > 0 ? `Còn ${sum.holdN} câu cần bạn xem` : vsum.unchecked > 0 ? 'Đang kiểm chứng ID…' : `Nhập ${importCount} câu vào ngân hàng`}
-              </button>
-              {anaDone && sum.holdN > 0 && <button type="button" className="btn btn-sm" onClick={() => setStatusF('hold')}>Xem các câu cần bạn xem</button>}
-              {vsum.batDong > 0 && <button type="button" className="btn btn-sm" onClick={() => setOnlyIdBD((x) => !x)}>{onlyIdBD ? 'Hiện tất cả câu' : `Xem ${vsum.batDong} câu ID bất đồng`}</button>}
-            </div>
+            <PackagePanel src={multi ? rows.length ? allSources.filter((_, k) => !skip.has(k)).map((x) => x.text).join('\n') : '' : text250} blocks={blocks} activeFilter={pkgFilter?.key ?? null} onFilter={(r, key) => setPkgFilter(r ? { rows: r, key } : null)} />
+          </>}
+          <section>
+            <div className="nd-h-row"><h2 className="nd-h">Nhập gần đây</h2><button type="button" className="btn btn-sm nd-quiet" onClick={() => { requestPane('backup'); go({ screen: 'system' }); }} title="Cài đặt › Sao lưu › Nhật ký nhập">Lịch sử nhập</button></div>
+            {recent.length ? <ul className="nd-recent">{recent.map((x) => <li key={x.at}><b>{x.name || 'Không đặt tên'}</b><small>{x.imported} câu, {whenText(x.at)}</small></li>)}</ul> : <p className="sys-hint">Chưa có lần nhập nào.</p>}
+          </section>
+        </aside>
+      </div>}
             {confirm && (
               <div className="qe-confirm qe-modal" role="alertdialog" aria-modal="true" aria-label="Xác nhận nhập">
                 <b>Sẽ thêm {sum.importN} câu, bỏ qua {sum.skipN} câu.</b>
@@ -1059,9 +1111,6 @@ export function ImportScreen() {
               </div>
             )}
             {openBank && questions.find((q) => q.uid === openBank) && <QuestionDrawer q={questions.find((q) => q.uid === openBank)!} onClose={() => setOpenBank(null)} onDirty={() => undefined} />}
-          </div>
-        )}
-      </div>}
-    </>
+    </div>
   );
 }

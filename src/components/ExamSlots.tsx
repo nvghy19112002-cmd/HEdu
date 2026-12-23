@@ -75,7 +75,7 @@ export function SlotRow({ slot, number, active, locked, verifiedDa, exception, p
   );
 }
 
-const Stem = memo(function Stem({ latex }: { latex: string }) {
+export const Stem = memo(function Stem({ latex }: { latex: string }) {
   const html = useMemo(() => stemHtml(latex) || '—', [latex]);
   return <span className="mk-stem" dangerouslySetInnerHTML={{ __html: html }} />;
 });
