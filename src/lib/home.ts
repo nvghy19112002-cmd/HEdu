@@ -1,7 +1,7 @@
 // Số liệu cho Trang chính (thuần, có kiểm thử).
 import type { NodeStat } from './banktree';
 import type { Row } from './examgen';
-import type { Level, QType, Taxonomy } from './types';
+import { LEVELS, type Level, type QType, type Taxonomy } from './types';
 
 /** Dưới mức này thì ô ở bảng ngân hàng được tô vàng để biết chỗ cần soạn thêm. */
 export const THIN = 30;
@@ -14,6 +14,15 @@ export function heatRows(tax: Taxonomy, gradeId: string, stats: ReadonlyMap<stri
     const lv = stats.get(`c:${c.id}`)?.lv ?? [0, 0, 0, 0];
     return { chapterId: c.id, branchId: b.id, name: c.name, lv: [...lv] as HeatRow['lv'], total: lv.reduce((a, n) => a + n, 0) };
   }));
+}
+
+/** Mức độ còn dưới `min` câu, viết gọn cho cột "Cần bổ sung"; đủ cả bốn mức thì trả rỗng. */
+export function lackText(lv: readonly number[], min: number): string {
+  if (!lv.some((n) => n > 0)) return 'Chưa có câu';
+  if (lv.every((n) => n > 0 && n < min)) return `Cả ${LEVELS.length} mức dưới ${min}`;
+  const none = LEVELS.filter((_, i) => !lv[i]);
+  const s = [...LEVELS.flatMap((l, i) => (lv[i] && lv[i] < min ? [`${l} còn ${lv[i]}`] : [])), ...(none.length ? [`chưa có ${none.join(', ')}`] : [])].join(', ');
+  return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
 /** Lớp nhiều câu nhất (mở sẵn); kho trống thì lớp cuối trong cây. */
