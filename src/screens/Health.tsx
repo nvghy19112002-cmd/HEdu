@@ -69,7 +69,7 @@ export function HealthScreen() {
     <>
       <header className="page-head g3-head">
         <div className="g3-crumb">
-          <h1>Sức khoẻ ngân hàng</h1>
+          <h1>Cần xử lí</h1>
           <span className="sys-hint">Quét mọi câu và đếm những chỗ nên xem lại. Bảng quét chỉ đọc; phần “Duyệt hàng loạt” bên dưới là nơi duy nhất ghi (sau khi bạn xác nhận). Nghi trùng kiểm ở màn Kiểm tra trùng trong Ngân hàng.</span>
         </div>
         <div className="head-actions">

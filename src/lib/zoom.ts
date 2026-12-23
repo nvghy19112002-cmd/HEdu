@@ -33,13 +33,14 @@ function saveZoom(z: number): void {
 
 // ——— Tự co giãn theo cửa sổ ———
 // Giữ NGUYÊN bố cục như khi mở toàn màn: cả giao diện thu/phóng theo đúng tỉ lệ bề rộng cửa sổ, để cửa sổ nhỏ trông y như
-// toàn màn nhưng nhỏ hơn (Mục lục, bảng, khung xem trước vẫn đủ). Mốc: bố cục rộng 1720 px (≈ màn Full HD 1920 ở mức 112%).
-// Giới hạn 65–130%: cửa sổ quá hẹp (dưới ~1120 px) thì không thu thêm nữa mà để giao diện tự dàn lại cho đọc được.
-export const FIT_REF = 1720, FIT_MIN = 0.65, FIT_MAX = 1.3;
+// toàn màn nhưng nhỏ hơn (Mục lục, bảng, khung xem trước vẫn đủ). Từ 1440 đến 1720 px giữ 100%; hẹp hơn 1440 thì thu, rộng hơn 1720 thì phóng
+// (Full HD 1920 = 112%). Mốc thu là 1440 (trước 23/12/2026 là 1720) để màn laptop tỉ lệ 150% không bị chữ quá nhỏ.
+// Giới hạn 65–130%: cửa sổ quá hẹp (dưới ~940 px) thì không thu thêm nữa mà để giao diện tự dàn lại cho đọc được.
+export const FIT_REF = 1440, FIT_WIDE = 1720, FIT_MIN = 0.65, FIT_MAX = 1.3;
 /** hệ số tự co giãn theo bề rộng cửa sổ thật (px CSS khi zoom 100%) */
 export function fitFactor(baseWidth: number): number {
   if (!Number.isFinite(baseWidth) || baseWidth <= 0) return 1;
-  const f = baseWidth / FIT_REF;
+  const f = baseWidth < FIT_REF ? baseWidth / FIT_REF : Math.max(1, baseWidth / FIT_WIDE);
   return Math.round(Math.min(FIT_MAX, Math.max(FIT_MIN, f)) * 100) / 100;
 }
 /** mức zoom thực áp vào cửa sổ = mức người dùng × hệ số co giãn (nếu bật) */

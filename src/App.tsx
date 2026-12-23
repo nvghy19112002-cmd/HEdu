@@ -1,15 +1,17 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { AppCtx, type FileOut, type Nav, type NavGuard, type Screen, useApp } from './app-context';
 import { BootGate } from './components/BootGate';
 import { CommandPalette } from './components/CommandPalette';
 import { ZoomIndicator } from './components/ZoomControl';
 import { startZoom } from './lib/zoom';
+import { darkNow, setLook, subscribeLook } from './lib/theme';
 import { FileDialog } from './components/FileDialog';
-import { IcBackup, IcBank, IcEdit, IcImport, IcLibrary } from './components/Icons';
+import { IcBank, IcEdit, IcHome, IcImport, IcLibrary, IcMoon, IcPlay, IcSearch, IcShapes, IcSliders, IcSun, IcTex, IcTodo, IcTrash, IcTree } from './components/Icons';
 import { isCtxKey, toggleCtx } from './lib/ctxcol';
 import { featureOn, type FeatureKey } from './lib/features';
 import type { BootResult } from './lib/store';
 import { BankScreen } from './screens/Bank';
+import { HomeScreen } from './screens/Home';
 import { EditorScreen } from './screens/Editor';
 import { ExamScreen } from './screens/Exam';
 import { ExamLibraryScreen } from './screens/ExamLibrary';
@@ -34,23 +36,18 @@ import { examList } from './lib/examlib';
 import { getState, useBank } from './lib/store';
 import { isDesktop } from './lib/platform';
 
-// Điều hướng theo VIỆC của giáo viên (chủ dự án duyệt 26/11/2026): 3 khu + Hệ thống thay cho 12 mục ngang hàng.
-// Mỗi khu gồm vài màn sẵn có; dải phân đoạn trên cùng chuyển giữa các màn trong khu. "Soạn thảo" (editor) thuộc khu Ngân hàng.
-type KhuScreen = { s: Screen; label: string; feature?: FeatureKey };
-type Khu = { id: string; label: string; Icon: typeof IcEdit; screens: KhuScreen[]; also?: Screen[] };
-const KHU: Khu[] = [
-  { id: 'nganhang', label: 'Ngân hàng', Icon: IcBank, also: ['editor'], screens: [
-    { s: 'bank', label: 'Câu hỏi' }, { s: 'khohinh', label: 'Hình TikZ' }, { s: 'health', label: 'Sức khoẻ' }, { s: 'curriculum', label: 'Chương trình' }] },
-  { id: 'dua', label: 'Đưa đề vào', Icon: IcImport, screens: [
-    { s: 'import', label: 'Nhập tệp Word/TeX' }, { s: 'tex', label: 'Soạn TeX' }] },
-  { id: 'dethi', label: 'Đề thi', Icon: IcLibrary, screens: [
-    { s: 'examlib', label: 'Thư viện đề' }, { s: 'exam', label: 'Tạo đề', feature: 'exam' }, { s: 'slides', label: 'Trình chiếu' }] },
+// Thanh bên có chữ (mẫu bản 3, chủ dự án duyệt 23/12/2026): mọi màn nằm sẵn một lần bấm, chia theo việc của giáo viên.
+type NavItem = { s: Screen; label: string; Icon: typeof IcEdit; also?: Screen; feature?: FeatureKey };
+const NAV: { label: string; items: NavItem[] }[] = [
+  { label: '', items: [{ s: 'home', label: 'Trang chính', Icon: IcHome }] },
+  { label: 'Ngân hàng', items: [
+    { s: 'bank', label: 'Câu hỏi', Icon: IcBank, also: 'editor' }, { s: 'khohinh', label: 'Hình TikZ', Icon: IcShapes },
+    { s: 'health', label: 'Cần xử lí', Icon: IcTodo }, { s: 'curriculum', label: 'Chương trình', Icon: IcTree }] },
+  { label: 'Đưa đề vào', items: [{ s: 'import', label: 'Nhập đề', Icon: IcImport }, { s: 'tex', label: 'Soạn TeX', Icon: IcTex }] },
+  { label: 'Đề thi', items: [
+    { s: 'examlib', label: 'Thư viện đề', Icon: IcLibrary }, { s: 'exam', label: 'Soạn đề', Icon: IcEdit, feature: 'exam' }, { s: 'slides', label: 'Trình chiếu', Icon: IcPlay }] },
+  { label: 'Hệ thống', items: [{ s: 'system', label: 'Cài đặt', Icon: IcSliders }, { s: 'trash', label: 'Thùng rác', Icon: IcTrash }] },
 ];
-const KHU_SYS: Khu = { id: 'hethong', label: 'Hệ thống', Icon: IcBackup, screens: [{ s: 'system', label: 'Cài đặt' }, { s: 'trash', label: 'Thùng rác' }] };
-const ALL_KHU = [...KHU, KHU_SYS];
-const khuOf = (s: Screen) => ALL_KHU.find((k) => k.screens.some((x) => x.s === s) || k.also?.includes(s)) ?? KHU[0];
-const LAST_KEY = 'hedu.khu.last.v1';
-const loadLast = (): Record<string, Screen> => { try { return JSON.parse(localStorage.getItem(LAST_KEY) ?? '{}') ?? {}; } catch { return {}; } };
 
 export function App({ boot }: { boot: BootResult }) {
   if (!boot.ok) return <BootGate boot={boot} />;
@@ -58,7 +55,7 @@ export function App({ boot }: { boot: BootResult }) {
 }
 
 function Shell({ recovered }: { recovered: boolean }) {
-  const [nav, setNav] = useState<Nav>({ screen: 'bank' });
+  const [nav, setNav] = useState<Nav>({ screen: 'home' });
   const [msg, setMsg] = useState<{ text: string; action?: { label: string; run(): void } } | null>(null);
   const [palette, setPalette] = useState(false);
   const [file, setFile] = useState<FileOut | null>(null);
@@ -137,42 +134,34 @@ function Shell({ recovered }: { recovered: boolean }) {
 }
 
 function Frame({ screen, nav }: { screen: Screen; nav: Nav }) {
-  const { go } = useApp();
+  const { go, openPalette } = useApp();
   const { available } = useUpdates();
-  useDecisions(); // theo dõi để số câu trong Thùng rác (badge) luôn đúng; tệp phụ được đọc ở Shell lúc mở app
+  useDecisions(); // theo dõi để số câu trong Thùng rác luôn đúng; tệp phụ được đọc ở Shell lúc mở app
   const trashN = trashCount();
   const { questions } = useBank();
-  const khu = khuOf(screen);
-  const shown = khu.screens.filter((x) => !x.feature || featureOn(x.feature));
-  // nhớ màn cuối cùng của mỗi khu: bấm lại khu thì về đúng chỗ đang làm dở
-  useEffect(() => { const m = loadLast(); if (m[khu.id] !== screen && khu.screens.some((x) => x.s === screen)) { m[khu.id] = screen; try { localStorage.setItem(LAST_KEY, JSON.stringify(m)); } catch { /* tiện lợi */ } } }, [khu, screen]);
-  const openKhu = (k: Khu) => {
-    const last = loadLast()[k.id];
-    const ok = (s?: Screen) => !!s && k.screens.some((x) => x.s === s && (!x.feature || featureOn(x.feature)));
-    go({ screen: ok(last) ? last! : k.screens[0].s });
-  };
+  const dark = useSyncExternalStore(subscribeLook, darkNow, darkNow);
+  const count = (s: Screen) => (s === 'bank' ? questions.length : s === 'trash' ? trashN : 0);
   return (
     <div className="app">
       <nav className="rail" aria-label="Điều hướng chính">
-        <div className="logo" aria-label="HEdu">√</div>
-        {KHU.map((k) => <RailBtn key={k.id} k={k} on={khu.id === k.id} go={openKhu} />)}
-        <div className="rail-spacer" />
-        <RailBtn k={KHU_SYS} on={khu.id === KHU_SYS.id} go={openKhu} dot={!!available} badge={trashN} />
-        <div className="rail-store" title="Số câu trong kho đang mở"><i />Kho<b>{questions.length.toLocaleString('vi-VN')}</b>câu</div>
+        <div className="nv-brand"><i aria-hidden="true">√</i><b>HEdu</b></div>
+        <button type="button" className="nv-find" onClick={openPalette} title="Tìm mọi thứ (Ctrl K)"><IcSearch /><span>Tìm mọi thứ</span><kbd>Ctrl K</kbd></button>
+        {NAV.map((g) => (
+          <div key={g.label} className="nv-g" role="group" aria-label={g.label || undefined}>
+            {g.label && <span className="nv-l" aria-hidden="true">{g.label}</span>}
+            {g.items.filter((x) => !x.feature || featureOn(x.feature)).map((x) => (
+              <button key={x.s} type="button" className="nv" title={x.label} aria-current={screen === x.s || screen === x.also ? 'page' : undefined} onClick={() => go({ screen: x.s })}>
+                <x.Icon size={18} /><span>{x.label}</span>
+                {count(x.s) > 0 && <small>{count(x.s).toLocaleString('vi-VN')}</small>}
+                {x.s === 'system' && available && <em role="img" aria-label={`Có bản mới v${available.version}`}>Mới</em>}
+              </button>
+            ))}
+          </div>
+        ))}
+        <button type="button" className="nv nv-end" title={dark ? 'Chuyển sang nền sáng' : 'Chuyển sang nền tối'} onClick={() => setLook({ mode: dark ? 'light' : 'dark' })}>{dark ? <IcSun size={18} /> : <IcMoon size={18} />}<span>{dark ? 'Nền sáng' : 'Nền tối'}</span></button>
       </nav>
       <main className="main">
-        {shown.length > 1 && (
-          <div className="khu-bar">
-            <span className="khu-name">{khu.label}</span>
-            <div className="seg" role="tablist" aria-label={khu.label}>
-              {shown.map((x) => (
-                <button key={x.s} type="button" role="tab" aria-current={screen === x.s ? 'page' : undefined} aria-selected={screen === x.s} onClick={() => go({ screen: x.s })}>
-                  {x.label}{x.s === 'trash' && trashN > 0 && <span className="seg-n">{trashN > 999 ? '999+' : trashN}</span>}{x.s === 'system' && available && <span className="dot" role="img" aria-label={`Có bản mới v${available.version}`} />}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
+        {screen === 'home' && <HomeScreen />}
         {screen === 'editor' && <EditorScreen key={nav.editUid ?? `new:${nav.newAt ? JSON.stringify(nav.newAt) : ''}`} editUid={nav.editUid} newAt={nav.newAt} fromBank={nav.fromBank} />}
         {screen === 'bank' && <BankScreen />}
         {screen === 'exam' && featureOn('exam') && <ExamScreen pick={nav.examPick} />}
@@ -188,15 +177,5 @@ function Frame({ screen, nav }: { screen: Screen; nav: Nav }) {
         {screen === 'slides' && <SlidesScreen />}
       </main>
     </div>
-  );
-}
-
-function RailBtn({ k, on, go, dot, badge }: { k: Khu; on: boolean; go: (k: Khu) => void; dot?: boolean; badge?: number }) {
-  const { Icon } = k;
-  return (
-    <button type="button" className="rb" title={k.screens.map((x) => x.label).join(' · ')} aria-current={on ? 'page' : undefined} onClick={() => go(k)}>
-      <span className="rb-ico"><Icon />{dot && <span className="dot" role="img" aria-label="Có bản mới" />}{!!badge && !dot && <span className="rb-count" aria-hidden="true">{badge > 999 ? '999+' : badge}</span>}</span>
-      <span>{k.label}</span>
-    </button>
   );
 }

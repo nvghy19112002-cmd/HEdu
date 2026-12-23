@@ -17,11 +17,11 @@ import { LEVEL_LETTER, questionCode, seqLabel } from '../lib/id';
 import { duplicateQuestion, setReview, useBank, updateMany } from '../lib/store';
 import { moveManyToTrash, moveToTrash, trashBlockReason, undoMoveToTrash } from '../lib/trashflow';
 import { BIG_OP, ensureRestorePoint } from '../lib/dbbackup';
-import { decisionsLoaded, loadDecisions, statusOf, useDecisions } from '../lib/dupdecisions';
-import { fingerprint } from '../lib/dup2';
-import { TRIAGE_KINDS, TRIAGE_LABEL, triage, triageOk, type TriageKind } from '../lib/banktriage';
+import { decisionsLoaded, loadDecisions } from '../lib/dupdecisions';
+import { TRIAGE_KINDS, TRIAGE_LABEL, triageOk, type TriageKind } from '../lib/banktriage';
 import { BankSidebar } from '../components/BankSidebar';
-import { hasSolution, nodeStats } from '../lib/banktree';
+import { nodeStats } from '../lib/banktree';
+import { useNoIdOf, useTriage } from '../lib/usetriage';
 import { BankEmpty } from '../components/BankEmpty';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { AutoIdDialog } from '../components/AutoIdDialog';
@@ -138,25 +138,10 @@ export function BankScreen() {
   const effOf = useEffectiveOf();
   const [idF, setIdF] = useState<IdFilter>('all');
   const qByUid = useMemo(() => new Map(questions.map((q) => [q.uid, q])), [questions]);
-  /** Câu thuộc mục "Chưa có ID" ⇒ lớp chọn khi nhập (NOID_UNKNOWN = chưa rõ); câu khác ⇒ null. Lọc nhanh theo bản ghi trước khi tính hiệu lực. */
-  const noIdOf = useMemo(() => (q: Question): number | null => {
-    if (!getRec(q.uid)?.unclassified) return null;
-    const e = effOf(q);
-    return e.unclassified ? e.rec?.lop ?? NOID_UNKNOWN : null;
-  }, [effOf]);
+  const noIdOf = useNoIdOf();
   // Nút "Cần xử lí · n": trùng nội dung + Chưa có ID + thiếu lời giải, đếm trên TOÀN kho (không theo bộ lọc)
-  const decVer = useDecisions();
-  useEffect(() => { if (!decisionsLoaded()) void loadDecisions(); }, []);
-  const tri = useMemo(() => {
-    void decVer;
-    return triage(questions, {
-      noId: (q) => noIdOf(q) !== null,
-      dupKey: (q) => { const fp = fingerprint(q.latex); return fp.stemKey ? `${fp.type}|${fp.stemKey}|${fp.optSet}|${fp.ansKey}|${fp.figKey}` : null; },
-      decided: (a, b) => { const s = statusOf(a, b); return s.status === 'valid' && s.rec?.d !== 'review_later'; },
-      hasSolution,
-    });
-  }, [questions, noIdOf, decVer]);
-  const [triF, setTriF] = useState<TriageKind | 'all' | null>(null);
+  const tri = useTriage(questions);
+  const [triF, setTriF] = useState<TriageKind | 'all' | null>(nav.triage ?? null);
   const [triMenu, setTriMenu] = useState(false);
   const [toolMenu, setToolMenu] = useState(false); // menu Công cụ ở thanh trên
   /** Một lượt duyệt: danh sách hiện ra + số đếm theo chiều cho mọi ô lọc. */

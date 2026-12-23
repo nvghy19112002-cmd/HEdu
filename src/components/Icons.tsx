@@ -32,3 +32,9 @@ export const IcInfo = ({ size = 16 }: P) => <svg {...base(size)} strokeWidth={2}
 export const IcRefresh = ({ size = 16 }: P) => <svg {...base(size)} strokeWidth={2}><path d="M20 11a8 8 0 0 0-14.5-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.5 4.5L20 16M20 20v-4h-4" /></svg>;
 export const IcGauge = ({ size = 16 }: P) => <svg {...base(size)} strokeWidth={2}><path d="M4 18a8 8 0 1 1 16 0" /><path d="M12 18l4-6" /></svg>;
 export const IcMonitor = ({ size = 16 }: P) => <svg {...base(size)} strokeWidth={2}><rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8M12 16v4" /></svg>;
+// Thanh bên và nút nền
+export const IcHome = ({ size = 16 }: P) => <svg {...base(size)} strokeWidth={2}><path d="M4 11l8-7 8 7v8a1.500 1.500 0 0 1-1.500 1.500H15V14H9v6.500H5.500A1.500 1.500 0 0 1 4 19z" /></svg>;
+export const IcTodo = ({ size = 16 }: P) => <svg {...base(size)} strokeWidth={2}><path d="M3 5.500L4.500 7l3-3M3 12.500L4.500 14l3-3M3 19.500L4.500 21l3-3M11 6h10M11 13h10M11 20h10" /></svg>;
+export const IcSliders = ({ size = 16 }: P) => <svg {...base(size)} strokeWidth={2}><path d="M4 7h9M19 7h1M4 17h1M11 17h9" /><circle cx="16" cy="7" r="2.500" /><circle cx="8" cy="17" r="2.500" /></svg>;
+export const IcSun = ({ size = 16 }: P) => <svg {...base(size)} strokeWidth={2}><circle cx="12" cy="12" r="4" /><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600L7 7M17 17l1.400 1.400M5.600 18.400L7 17M17 7l1.400-1.400" /></svg>;
+export const IcMoon = ({ size = 16 }: P) => <svg {...base(size)} strokeWidth={2}><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500z" /></svg>;
