@@ -29,8 +29,43 @@ const HINT_RE: [RegExp, WType][] = [
   [/nhiều\s+phương\s+án/i, 'tn'], [/đúng\s*(?:hoặc\s*)?sai/i, 'ds'], [/trả\s+lời\s+ngắn/i, 'tln'], [/tự\s+luận/i, 'tl'],
 ];
 
+/** Tách theo dấu ở tầng ngoài cùng: không tính trong {…}, trong \begin…\end (ma trận, hệ) hay dấu đã thoát như \&. */
+function splitTop(s: string, sep: '&' | '\\\\'): string[] {
+  const out: string[] = [];
+  let depth = 0, env = 0, from = 0;
+  for (let i = 0; i < s.length; i++) {
+    const at = depth === 0 && env === 0 && s.startsWith(sep, i);
+    if (at) { out.push(s.slice(from, i)); i += sep.length - 1; from = i + 1; continue; }
+    if (s[i] === '\\') {
+      if (/^\\begin\{/.test(s.slice(i, i + 7))) env++; else if (/^\\end\{/.test(s.slice(i, i + 5))) env--;
+      i++;
+    } else if (s[i] === '{') depth++; else if (s[i] === '}') depth--;
+  }
+  out.push(s.slice(from));
+  return out;
+}
+
+const CELL_MARK = /^(?:\\(?:textbf|underline|emph|textit)\{)*\s*(?:[ABCD]\s*\.|[abcd]\s*\)|Câu\s*\d+|Lời\s*giải)/;
+
+/** Bảng Word (Pandoc viết thành longtable). Bảng chỉ để xếp chỗ (phương án, ý a–d, đề cạnh hình) thì tháo thành các đoạn; bảng số liệu thì viết lại bằng tabular. */
+function unwrapTables(src: string): string {
+  return src.replace(/(?:\{\\def\\LTcaptype\{none\}[^\n]*\n)?\\begin\{longtable\}([\s\S]*?)\\end\{longtable\}(?:\n\})?/g, (_m, inner: string) => {
+    const [head, tail] = inner.includes('\\endlastfoot') ? inner.split('\\endlastfoot') : ['', inner.replace(/^(?:\[[^\]]*\])?\{@\{\}[\s\S]*?@\{\}\}/, '')];
+    const header = /\\toprule(?:\\noalign\{\})?([\s\S]*?)\\midrule/.exec(head)?.[1] ?? '';
+    const rows = splitTop(header + tail, '\\\\')
+      .map((r) => r.replace(/\\(?:top|mid|bottom)rule(?:\\noalign\{\})?|\\end(?:first)?head/g, ''))
+      .filter((r) => r.trim())
+      .map((r) => splitTop(r, '&').map((c) => c.replace(/\\begin\{minipage\}(?:\[[^\]]*\])?\{[^}]*\}(?:\\raggedright|\\centering|\\raggedleft)?|\\end\{minipage\}/g, '').trim()));
+    const cells = rows.flat().filter(Boolean);
+    const layout = rows.every((r) => r.length === 1) || cells.some((c) => CELL_MARK.test(c) || /\n\s*\n|HÌNH TRONG WORD|\\includegraphics/.test(c));
+    if (layout) return '\n\n' + cells.join('\n\n') + '\n\n';
+    const cols = Math.max(...rows.map((r) => r.length));
+    return `\n\\begin{tabular}{|${'c|'.repeat(cols)}}\\hline\n${rows.map((r) => r.join(' & ') + ' \\\\ \\hline').join('\n')}\n\\end{tabular}\n`;
+  });
+}
+
 function clean(src: string): string {
-  return src.replace(/\r\n?/g, '\n')
+  return unwrapTables(src.replace(/\r\n?/g, '\n').replace(/\\ul\{/g, '\\underline{'))
     .replace(/\\begin\{quote\}\s*/g, '').replace(/\s*\\end\{quote\}/g, '')
     .replace(/\\def\\labelenum[iv]+\{[^}]*\}/g, '')
     .replace(/\\tightlist\s*/g, '')
@@ -82,6 +117,16 @@ function stripLabel(p: string): string {
   return p.replace(/^(?:\\textbf\{|\\emph\{|\\underline\{)*\s*(?:Lời\s*giải|Hướng\s*dẫn(?:\s*giải)?|HDG|Giải)\s*[.:]?\s*\}*[.:]?\s*/i, '');
 }
 
+/** Hình đứng thành đoạn riêng sau phương án (ý) cuối là hình của đề (đề và hình đặt cạnh nhau trong bảng), không phải của phương án đó. */
+function figuresToStem(q: WordQ, items: string[]): void {
+  const last = items.length - 1;
+  const [body, ...rest] = items[last].split(/\n\s*\n/);
+  const figs = rest.filter((p) => /^% HÌNH TRONG WORD:[^\n]*$/.test(p.trim()));
+  if (!body.trim() || !figs.length) return;
+  items[last] = [body, ...rest.filter((p) => !figs.includes(p))].join('\n\n').trim();
+  q.stem = [q.stem, ...figs.map((p) => p.trim())].join('\n\n');
+}
+
 function parseOne(n: number, label: string, paras: string[], hint: WType | null): WordQ {
   const q: WordQ = { n, type: 'tl', stem: '', options: [], correct: -1, tf: [], tfTrue: [], solution: '', issues: [] };
   const { body, sol } = splitSolution(paras);
@@ -96,6 +141,7 @@ function parseOne(n: number, label: string, paras: string[], hint: WType | null)
     q.type = 'tn';
     q.stem = text.slice(0, opt[0].start).trim();
     q.options = opt.map((m, i) => trimOpt(text.slice(m.contentStart, i + 1 < opt.length ? opt[i + 1].start : undefined)));
+    figuresToStem(q, q.options);
     const u = opt.map((m) => m.under);
     q.correct = u.filter(Boolean).length === 1 ? u.indexOf(true) : -1;
     if (u.filter(Boolean).length > 1) q.issues.push('Nhiều phương án bị gạch chân: chưa biết đáp án.');
@@ -113,6 +159,7 @@ function parseOne(n: number, label: string, paras: string[], hint: WType | null)
     q.type = 'ds';
     q.stem = text.slice(0, tf[0].start).trim();
     q.tf = tf.map((m, i) => trimOpt(text.slice(m.contentStart, i + 1 < tf.length ? tf[i + 1].start : undefined)));
+    figuresToStem(q, q.tf);
     q.tfTrue = tf.map((m) => m.under);
     return q;
   }
@@ -187,12 +234,14 @@ const tfKey = (q: WordQ) => q.tfTrue.some(Boolean) ? q.tfTrue : null;
 
 export function toExTest(q: WordQ): string {
   const ind = (s: string) => s.split('\n').map((l) => (l.trim() ? '  ' + l : l)).join('\n');
+  // phương án kết thúc bằng dòng chú thích % thì phải xuống dòng, kẻo dấu } bị chú thích nuốt mất
+  const opt = (o: string) => (/(^|\n)\s*%[^\n]*$/.test(o) ? o + '\n  ' : o);
   let b = '\\begin{ex}\n' + ind(q.stem || '(chưa có đề)') + '\n';
   if (q.type === 'tn') {
-    b += '  \\choice\n' + q.options.map((o, i) => `  {${i === q.correct ? '\\True ' : ''}${o}}`).join('\n') + '\n';
+    b += '  \\choice\n' + q.options.map((o, i) => `  {${i === q.correct ? '\\True ' : ''}${opt(o)}}`).join('\n') + '\n';
   } else if (q.type === 'ds') {
     const k = tfKey(q);
-    b += '  \\choiceTF\n' + q.tf.map((o, i) => `  {${k && k[i] ? '\\True ' : ''}${o}}`).join('\n') + '\n';
+    b += '  \\choiceTF\n' + q.tf.map((o, i) => `  {${k && k[i] ? '\\True ' : ''}${opt(o)}}`).join('\n') + '\n';
   } else if (q.type === 'tln') {
     b += `  \\shortans{${q.answer ?? ''}}\n`;
   }

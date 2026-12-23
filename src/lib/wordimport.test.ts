@@ -101,3 +101,57 @@ t('danh sách enumerate 4 mục trong câu đúng/sai', () => {
   const { questions } = parseWord(tex);
   assert.equal(questions[0].type, 'ds'); assert.deepEqual(questions[0].tf, ['Một.', 'Hai.', 'Ba.', 'Bốn.']);
 });
+
+const BANG = (cols: number, body: string, head = '') => String.raw`{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}
+${Array(cols).fill(String.raw`  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2061}}`).join('\n')}@{}}
+\toprule\noalign{}
+${head}\endhead
+\bottomrule\noalign{}
+\endlastfoot
+${body}
+\end{longtable}
+}`;
+
+t('phương án xếp trong bảng Word: tách đủ A–D, nhận \\ul là gạch chân, không lẫn mã bảng', () => {
+  const { questions, tex } = convertWord(String.raw`\textbf{Câu 1.} Hàm số nào?
+
+${BANG(4, String.raw`\textbf{A.} \(3\) & \textbf{\ul{B.}} \(\begin{pmatrix} 1 & 2 \\ 3 & 4 \end{pmatrix}\) & \textbf{C.} \(2\) & \textbf{D.} \(0\) \\`)}
+
+\textbf{Lời giải.} Vì thế.
+
+\textbf{Câu 2.} Câu nào là mệnh đề?
+
+${BANG(2, String.raw`\textbf{A.} Một & \textbf{B.} Hai \\
+\textbf{C.} Ba & \textbf{D.} Bốn \\`)}`);
+  assert.deepEqual(questions[0].options, [String.raw`\(3\)`, String.raw`\(\begin{pmatrix} 1 & 2 \\ 3 & 4 \end{pmatrix}\)`, String.raw`\(2\)`, String.raw`\(0\)`]);
+  assert.equal(questions[0].correct, 1); assert.equal(questions[0].stem, 'Hàm số nào?'); assert.equal(questions[0].solution, 'Vì thế.');
+  assert.deepEqual(questions[1].options, ['Một', 'Hai', 'Ba', 'Bốn']); assert.equal(questions[1].correct, -1);
+  assert.ok(!/longtable|LTcaptype|raggedright/.test(tex));
+});
+
+t('bảng số liệu trong đề được giữ thành tabular, kể cả hàng tiêu đề', () => {
+  const { questions } = convertWord(String.raw`\textbf{Câu 1.} Cho bảng
+
+${BANG(2, String.raw`Tần số & 5 \\`, String.raw`\begin{minipage}[b]{\linewidth}\raggedright
+Nhóm
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+\([0;10)\)
+\end{minipage} \\
+\midrule\noalign{}
+`)}
+
+\textbf{A.} 1. \textbf{B.} 2. \textbf{C.} 3. \textbf{D.} 4.`);
+  assert.ok(questions[0].stem.includes('\\begin{tabular}{|c|c|}\\hline\nNhóm & \\([0;10)\\) \\\\ \\hline\nTần số & 5 \\\\ \\hline\n\\end{tabular}'), questions[0].stem);
+  assert.equal(questions[0].options.length, 4);
+});
+
+t('đề và hình đặt cạnh nhau trong bảng: hình về đề bài; phương án là hình không làm mất dấu }', () => {
+  const HINH = '% HÌNH TRONG WORD: a.png (chưa nhập)\n';
+  const c = convertWord(`${BANG(2, `\\textbf{Câu 1.} Cho đồ thị như hình bên.\n\n\\textbf{A.} 1\n\n\\textbf{\\ul{B.}} 2\n\n\\textbf{C.} 3\n\n\\textbf{D.} 4 & ${HINH} \\\\`)}\n\n\\textbf{Câu 2.} Hình nào?\n\n${BANG(4, ['A', 'B', 'C', 'D'].map((x) => `\\textbf{${x}.} ${HINH}`).join(' & ') + ' \\\\')}`);
+  const [q1, q2] = c.questions;
+  assert.deepEqual(q1.options, ['1', '2', '3', '4']); assert.equal(q1.correct, 1); assert.ok(q1.stem.endsWith(HINH.trim()));
+  assert.equal(q2.options.length, 4); assert.equal(q2.stem, 'Hình nào?');
+  const bare = c.tex.replace(/%[^\n]*/g, '');
+  assert.equal(bare.split('{').length, bare.split('}').length, 'ngoặc cân bằng khi bỏ chú thích');
+});
