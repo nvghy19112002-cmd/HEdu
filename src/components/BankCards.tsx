@@ -1,10 +1,11 @@
-// Ngân hàng (giao diện macOS đợt 2): danh sách dạng thẻ câu gọn — số câu, mã ID, trạng thái, hai dòng đề, mức độ, loại, có hình.
+// Câu hỏi: danh sách phẳng — hai dòng đề có công thức thật, mức độ, loại, số câu; nhãn chỉ hiện khi câu còn việc phải xử lí.
 // Bấm thẻ: câu hiện ở khung chi tiết bên phải; bấm đúp hoặc Enter: mở cửa sổ đầy đủ.
 import { memo, useEffect, useMemo, useRef } from 'react';
 import { figureOf } from '../lib/figure';
 import { seqLabel } from '../lib/id';
-import { stemSnippet } from '../lib/snippet';
-import { LEVEL_LABEL, TYPE_LABEL, type Question } from '../lib/types';
+import { stemHtml } from '../lib/snippet';
+import { TYPE_LABEL, type Question } from '../lib/types';
+import { LevelMark } from './QSheet';
 
 export interface CardBadge { tone: 'ok' | 'warn' | 'bad' | 'draft'; label: string }
 
@@ -20,23 +21,20 @@ interface Props {
 }
 
 const Card = memo(function Card({ q, code, badge, on, active, onToggle, onPick, onBig }: { q: Question; code: string | null; badge: CardBadge; on: boolean; active: boolean; onToggle(uid: string): void; onPick(uid: string): void; onBig(uid: string): void }) {
-  const info = useMemo(() => ({ sn: stemSnippet(q.latex, 220), fig: figureOf(q) === 'yes' }), [q]);
+  const info = useMemo(() => ({ html: stemHtml(q.latex), fig: figureOf(q) === 'yes' }), [q]);
   return (
     <div role="option" aria-selected={active} tabIndex={active ? 0 : -1} data-uid={q.uid}
       className={`bk2-card${on ? ' is-checked' : ''}`}
       onClick={() => onPick(q.uid)} onDoubleClick={() => onBig(q.uid)}
       onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); onBig(q.uid); } else if (e.key === ' ') { e.preventDefault(); onToggle(q.uid); } }}>
-      <div className="bk2-top">
-        <input type="checkbox" checked={on} aria-label={`Chọn câu ${seqLabel(q.seq)}`} onClick={(e) => e.stopPropagation()} onChange={() => onToggle(q.uid)} />
+      <input type="checkbox" checked={on} aria-label={`Chọn câu ${seqLabel(q.seq)}`} onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()} onChange={() => onToggle(q.uid)} />
+      <div className="bk2-ex" dangerouslySetInnerHTML={{ __html: info.html || '—' }} />
+      <div className="bk2-pills" title={code ?? 'Chưa có ID'}>
+        <LevelMark level={q.level} />
+        <span>{TYPE_LABEL[q.type]}</span>
+        {info.fig && <span>Có hình</span>}
         <span className="bk2-no">{seqLabel(q.seq)}</span>
-        <span className={`bk2-id${code ? '' : ' none'}`} title={code ?? 'Chưa được đặt vào Dạng nào'}>{code ?? '— chưa có ID —'}</span>
-        <span className={`bk2-badge ${badge.tone}`}>{badge.label}</span>
-      </div>
-      <div className="bk2-ex">{info.sn || '—'}</div>
-      <div className="bk2-pills">
-        <span className={`pill l-${q.level}`}>{LEVEL_LABEL[q.level]}</span>
-        <span className={`pill t-${q.type}`}>{TYPE_LABEL[q.type]}</span>
-        {info.fig && <span className="bk2-fig" title="Có hình">▲ Hình</span>}
+        {(badge.tone === 'warn' || badge.tone === 'bad') && <span className={`bk2-badge ${badge.tone}`}>{badge.label}</span>}
       </div>
     </div>
   );

@@ -1,5 +1,7 @@
 // Trích đoạn chữ ngắn cho hàng gọn trong chế độ Danh sách. KHÔNG dựng công thức/hình (nhanh, không
 // parse KaTeX/TikZ hàng loạt) và không để lộ lệnh LaTeX hay dấu {} — chỉ lấy phần chữ đọc được.
+import { renderMath, segments } from './render';
+
 const TEXT_CMDS = /\\(?:textbf|textit|emph|underline|mathrm|text|mathbf|boldsymbol)\s*\{([^{}]*)\}/g;
 
 /** Chỉ phần ĐỀ của câu ex_test (bỏ \begin{ex}%[ID], phương án, đáp số, lời giải) — dùng cho danh sách chọn câu. */
@@ -9,9 +11,40 @@ export function stemSnippet(latex: string, max = 110): string {
   return plainSnippet(cut >= 0 ? body.slice(0, cut) : body, max);
 }
 
+/** Chỗ chèn an toàn: con trỏ còn nằm ở dòng mở \begin{ex}%[ID] (chưa bấm vào khung mã) thì dời về cuối phần đề, tránh chèn ra ngoài câu. */
+export function insertAt(src: string, pos: number): number {
+  const m = /^\s*\\begin\{ex\}(%[^\n]*)?/.exec(src);
+  if (!m || pos > m[0].length || (pos === m[0].length && !m[1])) return pos;
+  const end = src.slice(m[0].length).search(/\s*\\(?:choiceTF|choice|shortans|loigiai|end\{ex\})/);
+  return end < 0 ? src.length : end === 0 ? Math.min(m[0].length + 1, src.length) : m[0].length + end;
+}
+
+const escHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+/** Phần đề dạng HTML cho danh sách câu: chữ đọc được + công thức thật (KaTeX), bỏ hình; dừng ở ranh giới chữ/công thức khi quá dài. */
+export function stemHtml(latex: string, max = 220): string {
+  const body = latex.replace(/^\s*\\begin\{ex\}(?:%[^\n]*)?/, '').replace(/\\end\{ex\}\s*$/, '');
+  const at = body.search(/\\(?:choiceTF|choice|shortans|loigiai)\b/);
+  const src = (at >= 0 ? body.slice(0, at) : body).replace(/(?<!\\)%.*$/gm, ' ')
+    .replace(/\\begin\{(tikzpicture|tabularx?)\}[\s\S]*?\\end\{\1\}/g, ' ');
+  let out = '', len = 0;
+  for (const g of segments(src)) {
+    if (len >= max) return `${out.trimEnd()}…`;
+    if (g.kind === 'math') {
+      out += renderMath(g.value.replace(/\\dfrac/g, '\\frac').replace(/\\displaystyle\b/g, ''), false);
+      len += mathText(g.value).length;
+    } else {
+      const t = plainSnippet(g.value, max - len);
+      if (t || /\s/.test(g.value)) out += `${/^\s/.test(g.value) && out ? ' ' : ''}${escHtml(t)}${t && /\s$/.test(g.value) ? ' ' : ''}`;
+      len += t.length;
+    }
+  }
+  return out.trim();
+}
+
 export function plainSnippet(src: string, max = 110): string {
   let s = src
-    .replace(/%.*$/gm, ' ')                                   // chú thích
+    .replace(/(?<!\\)%.*$/gm, ' ')                                 // chú thích
     .replace(/\\begin\{(?:tikzpicture|tabular|tabularx|array)\}[\s\S]*?\\end\{(?:tikzpicture|tabular|tabularx|array)\}/g, ' [hình] ')
     .replace(/\\(?:begin|end)\{[^{}]*\}/g, ' ')                    // tên môi trường còn lại (center…) không phải chữ của đề
     .replace(/\\(?:hspace|vspace)\*?\s*\{[^{}]*\}/g, ' ')
@@ -20,6 +53,7 @@ export function plainSnippet(src: string, max = 110): string {
     .replace(/\$\$?([^$]*)\$\$?/g, (_m, m: string) => ' ' + mathText(m) + ' ')
     .replace(/\\\\|\\quad|\\qquad|\\,|\\;|\\!|\\ /g, ' ')
     .replace(/\\[a-zA-Z]+\*?/g, ' ')                          // lệnh còn sót
+    .replace(/\\%/g, '%')
     .replace(/[{}]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();

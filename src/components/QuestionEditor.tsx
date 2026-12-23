@@ -25,11 +25,12 @@ import { saveQuestion, useBank } from '../lib/store';
 import { shortName } from '../lib/taxonomy';
 import { isTikzReady } from '../lib/tikz';
 import { LEVEL_LABEL, LEVELS, TYPE_LABEL, TYPES, type Level, type Location, type QType, type Question } from '../lib/types';
+import { QSheet } from './QSheet';
 import { CompiledView } from './CompiledView';
 import { IcAlert, IcCheckCircle } from './Icons';
 import { LatexEditor, type LatexEditorHandle } from './LatexEditor';
 import { QuestionView } from './QuestionView';
-import { SymbolPalette } from './SymbolPalette';
+import { QuickInsert, SymbolPalette } from './SymbolPalette';
 
 const DRAFT_KEY = 'hedu.draft.v1';
 
@@ -272,7 +273,13 @@ export function QuestionEditor({ editing, variant, onDirty, onSaved, onClose, le
           {onBack && variant === 'page' && <button type="button" className="btn btn-outline" onClick={onBack}>‹ Về Ngân hàng</button>}
           {editing && variant === 'page' && <button type="button" className="btn btn-outline" onClick={() => go({ screen: 'editor', fromBank: !!onBack })}>+ Câu mới</button>}
           {variant !== 'drawer' && <button type="button" className="btn btn-accent" onClick={() => save()} disabled={!!editing && !dirty} title="Ctrl S">{editing ? 'Lưu câu hỏi' : 'Lưu vào ngân hàng'}</button>}
-          {variant === 'drawer' && <button type="button" className="btn btn-sm btn-ghost" onClick={onClose} aria-label="Đóng" title="Đóng (Esc)">✕</button>}
+          {variant === 'drawer' && (
+            <>
+              <button type="button" className="btn btn-outline" onClick={onClose}>Huỷ <kbd>Esc</kbd></button>
+              {editing && nav?.next && <button type="button" className="btn btn-outline" disabled={!dirty} title="Lưu rồi mở câu sau trong danh sách" onClick={() => { if (save()) nav.next?.(); }}>Lưu &amp; câu sau</button>}
+              <button type="button" className="btn btn-accent" onClick={() => save()} disabled={!!editing && !dirty} title="Ctrl S">{editing ? 'Lưu câu' : 'Lưu vào ngân hàng'} <kbd>Ctrl S</kbd></button>
+            </>
+          )}
         </div>
       </header>
 
@@ -309,6 +316,11 @@ export function QuestionEditor({ editing, variant, onDirty, onSaved, onClose, le
         {placed ? <span className="qe-chip mono" title="ID tự động theo Chương trình 2018">{code}</span> : <span className="qe-chip" title="Câu chưa được đặt vào Dạng nào">Chưa có ID</span>}
         <span className="qe-chip">{TYPE_LABEL[parsed.type]}</span>
         <span className="qe-chip">{LEVEL_LABEL[level]}</span>
+        <div className="seg sm qe-vmode" role="group" aria-label="Chế độ xem">
+          {([['code', 'Mã'], ['both', 'Mã + Xem trước'], ['view', 'Xem trước']] as const).map(([k, l]) => (
+            <button key={k} type="button" aria-pressed={vmode === k} onClick={() => setVmode(k)}>{l}</button>
+          ))}
+        </div>
         <button type="button" className="btn btn-sm qe-attrbtn" aria-expanded={attrs} onClick={() => setAttrs(!attrs)}>Thuộc tính {attrs ? '▴' : '▾'}</button>
       </div>
 
@@ -420,12 +432,6 @@ export function QuestionEditor({ editing, variant, onDirty, onSaved, onClose, le
         </div>
       )}
 
-      <div className="seg sm qe-vmode" role="group" aria-label="Chế độ xem">
-        {([['code', 'Mã'], ['both', 'Mã + Xem trước'], ['view', 'Xem trước']] as const).map(([k, l]) => (
-          <button key={k} type="button" aria-pressed={vmode === k} onClick={() => setVmode(k)}>{l}</button>
-        ))}
-      </div>
-
       <div className="qe-tabs" role="tablist" aria-label="Khung đang xem">
         <button type="button" role="tab" aria-selected={pane === 'code'} onClick={() => setPane('code')}>Mã LaTeX</button>
         <button type="button" role="tab" aria-selected={pane === 'view'} onClick={() => setPane('view')}>Xem trước</button>
@@ -443,6 +449,7 @@ export function QuestionEditor({ editing, variant, onDirty, onSaved, onClose, le
             {isDesktop() && <button type="button" className="btn btn-sm" onClick={() => setKhoDlg('luu')} title="Lưu hình TikZ có trong câu này vào Kho hình">Lưu hình vào Kho</button>}
             <SymbolPalette onPick={(snippet, raw) => ed.current?.insert(snippet, { wrapMath: !raw })} />
           </div>
+          <QuickInsert onPick={(snippet) => ed.current?.insert(snippet, { wrapMath: true })} />
           <LatexEditor ref={ed} value={latex} onChange={setLatex} onCursor={(line, col) => setPos({ line, col })} />
           <details className="q-own" open={!!own}>
             <summary title="Các định nghĩa (\newcommand, \def, môi trường, thư viện TikZ) mà câu này cần, lấy từ đầu tệp lúc nhập. Xem chuẩn, xuất .tex và dựng đề đều tự kèm.">Định nghĩa riêng của câu{own ? ' (có)' : ''}</summary>
@@ -457,7 +464,7 @@ export function QuestionEditor({ editing, variant, onDirty, onSaved, onClose, le
 
         <section className="qe-view" aria-label="Xem trước">
           <div className="qe-bar">
-            <h2>Xem trước</h2>
+            <h2>Xem trước{mode === 'quick' && <small>cập nhật khi bạn gõ</small>}</h2>
             <div className="seg sm" role="group" aria-label="Kiểu xem trước">
               <button type="button" aria-pressed={mode === 'quick'} onClick={() => setMode('quick')}>Xem nhanh</button>
               <button type="button" aria-pressed={mode === 'exact'} disabled={!isTikzReady()} title={isTikzReady() ? 'Biên dịch nguyên câu bằng TeX Live' : 'Chỉ có ở bản cài trên Windows'} onClick={startExact}>Xem chuẩn</button>
@@ -465,6 +472,7 @@ export function QuestionEditor({ editing, variant, onDirty, onSaved, onClose, le
             <label className="sw"><input type="checkbox" checked={showSol} onChange={(e) => setShowSol(e.target.checked)} />Lời giải</label>
           </div>
           <div className="qe-sheet">
+            <p className={`qe-ok${errors.length ? ' bad' : warns.length ? ' warn' : ''}`}>{errors.length || warns.length ? <IcAlert size={16} /> : <IcCheckCircle size={16} />}{errors[0]?.message ?? (warns.length ? `Lưu được, nhưng nên xem lại: ${warns[0].message}` : 'Cấu trúc câu hợp lệ, sẵn sàng lưu')}</p>
             {mode === 'exact' && snap != null ? (
               <>
                 {stale && (
@@ -475,7 +483,7 @@ export function QuestionEditor({ editing, variant, onDirty, onSaved, onClose, le
                 <CompiledView key={snap} latex={snap} preamble={editing?.preamble} images={editing?.images} solution={showSol} onBack={() => setMode('quick')} onState={setTex} />
               </>
             ) : (
-              <QuestionView p={parsed} number={1} raw={slow} showSolution={showSol} />
+              <QSheet seq={editing?.seq} level={level} type={parsed.type} where={placed && lesson ? shortName(lesson.name) : undefined}><QuestionView p={parsed} raw={slow} showSolution={showSol} /></QSheet>
             )}
           </div>
         </section>
@@ -496,18 +504,9 @@ export function QuestionEditor({ editing, variant, onDirty, onSaved, onClose, le
           </span>
         )}
         {undo != null && <button type="button" className="linkbtn" onClick={() => { setLatex(undo); setUndo(null); }}>Hoàn tác đổi loại</button>}
+        {editing?.review && <span className={`qe-review-note${latexChanged ? ' warn' : ''}`}>{editing.review === 'approved' ? 'Đã duyệt' : 'Cần sửa'} · sửa LaTeX sẽ đưa câu về “Chưa kiểm tra”</span>}
         <button type="button" className="linkbtn qe-more" aria-expanded={details} onClick={() => setDetails(!details)}>{details ? 'Ẩn chi tiết' : 'Chi tiết'}</button>
       </footer>
-      {variant === 'drawer' && (
-        <div className="qe-acts">
-          {editing?.review && <span className={`qe-review-note${latexChanged ? ' warn' : ''}`}>{editing.review === 'approved' ? 'Đã duyệt' : 'Cần sửa'} · sửa LaTeX sẽ đưa câu về “Chưa kiểm tra”</span>}
-          <span className="qe-acts-r">
-            <button type="button" className="btn btn-outline" onClick={onClose}>Huỷ</button>
-            {editing && nav?.next && <button type="button" className="btn btn-outline" disabled={!dirty} title="Lưu rồi mở câu sau trong danh sách" onClick={() => { if (save()) nav.next?.(); }}>Lưu &amp; câu sau</button>}
-            <button type="button" className="btn btn-accent" onClick={() => save()} disabled={!!editing && !dirty} title="Ctrl S">{editing ? 'Lưu' : 'Lưu vào ngân hàng'}</button>
-          </span>
-        </div>
-      )}
       {details && (
         <div className="qe-details">
           <p className="sys-hint">“Đã đọc được cú pháp” là HEdu tự đọc cấu trúc, chưa phải TeX đã biên dịch. Bấm “Xem chuẩn” để TeX Live biên dịch thật.</p>

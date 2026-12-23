@@ -13,7 +13,7 @@ import { IcCopy, IcEdit, IcMore, IcSearch, IcTrash } from '../components/Icons';
 import { parseExTest } from '../lib/extest';
 import { place, useTaxonomy } from '../lib/curriculum';
 import { gradeLabel, shortName } from '../lib/taxonomy';
-import { LEVEL_LETTER, questionCode, seqLabel } from '../lib/id';
+import { questionCode, seqLabel } from '../lib/id';
 import { duplicateQuestion, setReview, useBank, updateMany } from '../lib/store';
 import { moveManyToTrash, moveToTrash, trashBlockReason, undoMoveToTrash } from '../lib/trashflow';
 import { BIG_OP, ensureRestorePoint } from '../lib/dbbackup';
@@ -70,7 +70,7 @@ function searchableRaw(q: Question): string {
 const nf = new Intl.NumberFormat('vi-VN');
 
 export function BankScreen() {
-  const { go, toast, openPalette, showFile, nav } = useApp();
+  const { go, toast, showFile, nav } = useApp();
   const { questions } = useBank();
   const { tax } = useTaxonomy();
 
@@ -530,33 +530,22 @@ export function BankScreen() {
     return () => { document.removeEventListener('mousedown', h); document.removeEventListener('keydown', k); };
   }, [triMenu, toolMenu]);
 
-  const heading = wideOn ? 'Kết quả tìm trong toàn kho' : f.noId != null ? `Chưa có ID${f.noId === 'all' ? '' : f.noId === NOID_UNKNOWN ? ' · chưa rõ lớp' : ` · Lớp ${f.noId}`}` : chapter && gradeObj ? `${gradeLabel(gradeObj)} · ${chapter.name}` : gradeObj ? gradeLabel(gradeObj) : 'Toàn bộ ngân hàng';
+  const heading = wideOn ? 'Kết quả tìm trong toàn kho' : f.noId != null ? `Chưa có ID${f.noId === 'all' ? '' : f.noId === NOID_UNKNOWN ? ' · chưa rõ lớp' : ` · Lớp ${f.noId}`}` : chapter && gradeObj ? chapter.name : gradeObj ? gradeLabel(gradeObj) : 'Toàn bộ ngân hàng';
 
   return (
     <>
       <header ref={headRef} className="page-head bank-head bk2-head">
         <div className="bk2-row">
           <div className="bk2-title">
-            <span className="bk2-crumb">Ngân hàng câu hỏi{triF ? ` · Cần xử lí: ${triF === 'all' ? 'tất cả' : TRIAGE_LABEL[triF].toLowerCase()}` : ''}</span>
             <h1 title={heading}>{heading}</h1>
+            <span className="bk2-crumb">{nf.format(list.length || hasText || nAttr || triF || scopeChosen(f) ? list.length : questions.length)} câu{!wideOn && f.noId == null && chapter && gradeObj ? ` trong ${gradeLabel(gradeObj)}` : ''}{triF ? ` · Cần xử lí: ${triF === 'all' ? 'tất cả' : TRIAGE_LABEL[triF].toLowerCase()}` : ''}</span>
           </div>
           <span className="bk2-sp" />
-          <label className="search sm bk2-search">
-            <IcSearch size={16} />
-            <span className="sr-only">Tìm câu hỏi</span>
-            <input ref={searchRef} type="search" value={text} onChange={(e) => { setText(e.target.value); setPage(0); }} placeholder="Tìm câu, mã ID hoặc #số — phím /" />
-            <select className="scope-sel" value={wide ? 'all' : 'here'} onChange={(e) => setWide(e.target.value === 'all')} aria-label="Phạm vi tìm">
-              <option value="here">mục này</option>
-              <option value="all">toàn kho</option>
-            </select>
-            <button type="button" className="kbd" style={{ border: 'none' }} onClick={openPalette} title="Bảng lệnh: tìm câu, mục chương trình hoặc lệnh">Ctrl K</button>
-          </label>
           <div className="bk2-pop bk2-tools">
-            <button type="button" className="btn btn-sm" aria-haspopup="menu" aria-expanded={toolMenu} onClick={() => setToolMenu(!toolMenu)} title="Nhập, kiểm tra trùng, xác minh, nhờ Claude">Công cụ ▾</button>
+            <button type="button" className="btn btn-sm" aria-haspopup="menu" aria-expanded={toolMenu} onClick={() => setToolMenu(!toolMenu)} title="Kiểm tra trùng, xác minh, nhờ Claude">Công cụ ▾</button>
             {toolMenu && (
               <div className="bk2-menu" role="menu">
-                <button type="button" role="menuitem" autoFocus onClick={() => { setToolMenu(false); go({ screen: 'import' }); }}>Nhập từ file</button>
-                <button type="button" role="menuitem" onClick={() => { setToolMenu(false); setDupOpen(true); }}>Kiểm tra trùng</button>
+                <button type="button" role="menuitem" autoFocus onClick={() => { setToolMenu(false); setDupOpen(true); }}>Kiểm tra trùng</button>
                 <button type="button" role="menuitem" disabled={vqCount === 0} onClick={() => { setToolMenu(false); setVqOpen(true); }} title="Xem từng câu, xác nhận Dạng/mức độ bằng phím tắt">Xác minh Dạng / mức độ<span className="bk2-mn">{nf.format(vqCount)}</span></button>
                 <hr />
                 <button type="button" role="menuitem" onClick={() => { setToolMenu(false); setCidOpen(true); }} title="Xuất lô câu cần gán ID cho Claude, nhập đề xuất về hàng đợi Xác minh">Gán ID nhờ Claude…</button>
@@ -564,64 +553,8 @@ export function BankScreen() {
               </div>
             )}
           </div>
+          <button type="button" className="btn" onClick={() => go({ screen: 'import' })}>Nhập đề</button>
           <button type="button" className="btn btn-accent bk2-new" onClick={newHere} title="Soạn câu mới; nếu đang xem một chương/bài thì điền sẵn vị trí đó">+ Câu mới</button>
-        </div>
-        <div className="bk2-row bk2-filters">
-          {!docked && (
-            <button ref={openerRef} type="button" className={`btn btn-sm fs-open${nAttr > 0 ? ' on' : ''}`} aria-haspopup="dialog" aria-expanded={drawerOpen} onClick={() => setDrawerOpen(true)} title="Mở mục lục và bộ lọc">
-              Mục lục
-            </button>
-          )}
-          <BankMoreFilters f={f} facets={facets} onF={setF} idF={idF} onIdF={(v) => { setPage(0); setIdF(v); }} onClearAll={() => { clearFilters(); setIdF('all'); setTriF(null); }} onResetAll={() => { resetEverything(); setIdF('all'); setTriF(null); }} canReset={canReset || idF !== 'all' || triF != null} nAll={nAttr + (idF !== 'all' ? 1 : 0)} />
-          {(list.length > 0 || levelsActive(f) || f.types.size > 0) && (
-            <div className="qstats" role="group" aria-label="Thống kê kết quả (bấm để lọc; bấm nhiều ô để chọn nhiều)">
-              <span className="qs-title">Thống kê</span>
-              <div className="qs-grp">
-                <span className="qs-col qs-head"><span>Mức</span><span>Số câu</span></span>
-                {LEVELS.map((l) => (
-                  <button key={l} type="button" className={`qs-col qs-btn l-${l}`} aria-pressed={f.levels.has(l)} title={`${LEVEL_LABEL[l]}: bấm để lọc (bấm lần nữa để bỏ)`} aria-label={`${LEVEL_LABEL[l]}: ${nf.format(facets.level.get(l) ?? 0)} câu`}
-                    onClick={() => { const n = new Set(f.levels); if (n.has(l)) n.delete(l); else n.add(l); setF({ ...f, levels: n }); }}>
-                    <span>{LEVEL_LETTER[l]}</span><span>{nf.format(facets.level.get(l) ?? 0)}</span>
-                  </button>
-                ))}
-              </div>
-              <div className="qs-grp">
-                <span className="qs-col qs-head"><span>Kiểu</span><span>Số câu</span></span>
-                {TYPES.map((t) => (
-                  <button key={t} type="button" className={`qs-col qs-btn t-${t}`} aria-pressed={f.types.has(t)} title={`${TYPE_LABEL[t]}: bấm để lọc (bấm lần nữa để bỏ)`}
-                    onClick={() => { const n = new Set(f.types); if (n.has(t)) n.delete(t); else n.add(t); setF({ ...f, types: n }); }}>
-                    <span>{TYPE_LABEL[t]}</span><span>{nf.format(facets.type.get(t) ?? 0)}</span>
-                  </button>
-                ))}
-              </div>
-              <div className="qs-grp qs-end">
-                {levelsActive(f) || f.types.size > 0
-                  ? <button type="button" className="qs-col qs-btn qs-sum" title="Bỏ lọc mức độ và kiểu câu" onClick={() => setF({ ...f, levels: new Set(), types: new Set() })}><span>Bỏ lọc ✕</span><span>{nf.format(list.length)}</span></button>
-                  : <span className="qs-col qs-sum"><span>Tổng</span><span>{nf.format(list.length)}</span></span>}
-              </div>
-            </div>
-          )}
-          <span className="bk2-sp" />
-          <span className="seg bank-mode" role="group" aria-label="Kiểu xem">
-            <button type="button" aria-pressed={mode === 'table'} aria-current={mode === 'table' ? 'page' : undefined} onClick={() => pickMode('table')} title="Danh sách thẻ câu + khung chi tiết">Danh sách</button>
-            <button type="button" aria-pressed={mode === 'cards'} aria-current={mode === 'cards' ? 'page' : undefined} onClick={() => pickMode('cards')} title="Lưới thẻ hiện đầy đủ nội dung câu">Lưới</button>
-          </span>
-          <div className="bk2-pop bk2-tri">
-            <button type="button" className={`bk2-tribtn${triF ? ' on' : tri.total === 0 ? ' zero' : ''}`} aria-haspopup="menu" aria-expanded={triMenu} onClick={() => setTriMenu(!triMenu)}
-              title="Câu trùng nội dung, chưa có ID, thiếu lời giải — trên toàn kho">
-              <i aria-hidden="true" />{triF && triF !== 'all' ? TRIAGE_LABEL[triF] : 'Cần xử lí'} · <b>{nf.format(triF && triF !== 'all' ? tri.count[triF] : tri.total)}</b> ▾
-            </button>
-            {triMenu && (
-              <div className="bk2-menu" role="menu">
-                <button type="button" role="menuitemradio" aria-checked={triF === 'all'} autoFocus onClick={() => pickTri('all')}>Tất cả việc cần xử lí<span className="bk2-mn">{nf.format(tri.total)}</span></button>
-                <hr />
-                {TRIAGE_KINDS.map((k) => (
-                  <button key={k} type="button" role="menuitemradio" aria-checked={triF === k} disabled={tri.count[k] === 0} onClick={() => pickTri(k)}>{TRIAGE_LABEL[k]}<span className="bk2-mn">{nf.format(tri.count[k])}</span></button>
-                ))}
-                {triF && <><hr /><button type="button" role="menuitem" onClick={() => pickTri(null)}>Bỏ lọc Cần xử lí</button></>}
-              </div>
-            )}
-          </div>
         </div>
         {sel.size > 0 && (
           <div className="selbar" role="region" aria-label="Thao tác với các câu đã chọn">
@@ -670,8 +603,67 @@ export function BankScreen() {
         )}
 
         <section ref={qlistRef} className={`qlist${prevOn ? ' has-prev' : ''}`} aria-label="Danh sách câu hỏi">
-
-
+          <div className="bq-top">
+            <div className="bk2-row">
+          {!docked && (
+            <button ref={openerRef} type="button" className={`btn btn-sm fs-open${nAttr > 0 ? ' on' : ''}`} aria-haspopup="dialog" aria-expanded={drawerOpen} onClick={() => setDrawerOpen(true)} title="Mở mục lục và bộ lọc">
+              Mục lục
+            </button>
+          )}
+          <label className="search sm bk2-search">
+            <IcSearch size={16} />
+            <span className="sr-only">Tìm câu hỏi</span>
+            <input ref={searchRef} type="search" title="Tìm theo chữ trong đề, mã ID hoặc #số (phím /)" value={text} onChange={(e) => { setText(e.target.value); setPage(0); }} placeholder="Tìm câu, ID, #số" />
+            <select className="scope-sel" value={wide ? 'all' : 'here'} onChange={(e) => setWide(e.target.value === 'all')} aria-label="Phạm vi tìm">
+              <option value="here">mục này</option>
+              <option value="all">toàn kho</option>
+            </select>
+          </label>
+          <BankMoreFilters f={f} facets={facets} onF={setF} idF={idF} onIdF={(v) => { setPage(0); setIdF(v); }} onClearAll={() => { clearFilters(); setIdF('all'); setTriF(null); }} onResetAll={() => { resetEverything(); setIdF('all'); setTriF(null); }} canReset={canReset || idF !== 'all' || triF != null} nAll={nAttr + (idF !== 'all' ? 1 : 0)} />
+            </div>
+            {(list.length > 0 || levelsActive(f) || f.types.size > 0) && <>
+            <div className="bq-lv" role="group" aria-label="Lọc theo mức độ (chọn được nhiều)">
+              {LEVELS.map((l) => (
+                <button key={l} type="button" className={`lvm-${l}`} aria-pressed={f.levels.has(l)} title={`${LEVEL_LABEL[l]}: bấm để lọc, bấm lần nữa để bỏ`}
+                  onClick={() => { const n = new Set(f.levels); if (n.has(l)) n.delete(l); else n.add(l); setF({ ...f, levels: n }); }}>
+                  <b>{nf.format(facets.level.get(l) ?? 0)}</b><span>{LEVEL_LABEL[l]}</span>
+                </button>
+              ))}
+            </div>
+            <div className="bq-ty" role="group" aria-label="Lọc theo loại câu (chọn được nhiều)">
+              {TYPES.filter((t) => f.types.has(t) || facets.type.get(t)).map((t) => (
+                <button key={t} type="button" aria-pressed={f.types.has(t)} title={`${TYPE_LABEL[t]}: bấm để lọc, bấm lần nữa để bỏ`}
+                  onClick={() => { const n = new Set(f.types); if (n.has(t)) n.delete(t); else n.add(t); setF({ ...f, types: n }); }}>
+                  {TYPE_LABEL[t]} <b>{nf.format(facets.type.get(t) ?? 0)}</b>
+                </button>
+              ))}
+              {(levelsActive(f) || f.types.size > 0) && <button type="button" className="bq-clr" title="Bỏ lọc mức độ và loại câu" onClick={() => setF({ ...f, levels: new Set(), types: new Set() })}>Bỏ lọc ✕</button>}
+            </div>
+            </>}
+            <div className="bk2-row">
+          <div className="bk2-pop bk2-tri">
+            <button type="button" className={`bk2-tribtn${triF ? ' on' : tri.total === 0 ? ' zero' : ''}`} aria-haspopup="menu" aria-expanded={triMenu} onClick={() => setTriMenu(!triMenu)}
+              title="Câu trùng nội dung, chưa có ID, thiếu lời giải — trên toàn kho">
+              <i aria-hidden="true" />{triF && triF !== 'all' ? TRIAGE_LABEL[triF] : 'Cần xử lí'} · <b>{nf.format(triF && triF !== 'all' ? tri.count[triF] : tri.total)}</b> ▾
+            </button>
+            {triMenu && (
+              <div className="bk2-menu" role="menu">
+                <button type="button" role="menuitemradio" aria-checked={triF === 'all'} autoFocus onClick={() => pickTri('all')}>Tất cả việc cần xử lí<span className="bk2-mn">{nf.format(tri.total)}</span></button>
+                <hr />
+                {TRIAGE_KINDS.map((k) => (
+                  <button key={k} type="button" role="menuitemradio" aria-checked={triF === k} disabled={tri.count[k] === 0} onClick={() => pickTri(k)}>{TRIAGE_LABEL[k]}<span className="bk2-mn">{nf.format(tri.count[k])}</span></button>
+                ))}
+                {triF && <><hr /><button type="button" role="menuitem" onClick={() => pickTri(null)}>Bỏ lọc Cần xử lí</button></>}
+              </div>
+            )}
+          </div>
+              <span className="bk2-sp" />
+          <span className="seg bank-mode" role="group" aria-label="Kiểu xem">
+            <button type="button" aria-pressed={mode === 'table'} aria-current={mode === 'table' ? 'page' : undefined} onClick={() => pickMode('table')} title="Danh sách thẻ câu + khung chi tiết">Danh sách</button>
+            <button type="button" aria-pressed={mode === 'cards'} aria-current={mode === 'cards' ? 'page' : undefined} onClick={() => pickMode('cards')} title="Lưới thẻ hiện đầy đủ nội dung câu">Lưới</button>
+          </span>
+            </div>
+          </div>
           {shown.length > 0 && (
             <div className="qtools">
               <span className="lh-left">
@@ -715,7 +707,7 @@ export function BankScreen() {
           )}
 
 
-          {pages > 1 && (
+          {pages > 1 && mode === 'cards' && (
             <nav className="pager" aria-label="Phân trang">
               <button type="button" className="btn btn-sm" disabled={cur === 0} onClick={() => goPage(cur - 1, true)}>‹ Trước</button>
               <span>Trang <b>{cur + 1}</b> / {nf.format(pages)}</span>
