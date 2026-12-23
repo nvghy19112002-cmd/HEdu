@@ -1,0 +1,74 @@
+/* Màn Cần xử lí và Chương trình theo mẫu bản 3. Tiền tố vc-. */
+.vc { height: calc(100vh / var(--hedu-cssz, 1)); display: flex; flex-direction: column; min-width: 0; font-size: 13.5px; line-height: 20px; }
+.vc-top { flex: none; display: flex; align-items: center; gap: 8px; min-height: 64px; padding: 0 20px 0 22px; }
+.vc-top h1 { flex: none; margin: 0; font: 600 20px/26px var(--f-ui); letter-spacing: -0.018em; }
+.vc-sub { flex: 1 1 auto; min-width: 0; margin-left: 4px; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vc :is(.vc-top, .vc-rh, .vc-tools, .vc-q, .vc-more, .vc-ap) > .btn { flex: none; height: 34px; padding: 0 14px; border-radius: 9px; font-size: 13.5px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
+.vc-body { flex: 1 1 auto; min-height: 0; display: flex; gap: 8px; padding: 0 20px 12px 10px; }
+.vc-card { min-width: 0; display: flex; flex-direction: column; border-radius: 14px; background: var(--paper); box-shadow: 0 0 0 1px var(--line-3), 0 1px 2px color-mix(in srgb, var(--ink) 4%, transparent); overflow: hidden; }
+.vc-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; }
+.vc-empty { margin: 0; padding: 64px 24px; text-align: center; color: var(--ink-3); }
+
+/* ---------- Cần xử lí ---------- */
+.vc-left { flex: 0 1 430px; min-width: 310px; }
+.vc-right { flex: 1 1 0; }
+.vc-score { flex: none; padding: 22px 20px 18px; border-bottom: 1px solid var(--line); }
+.vc-score > div:first-child { display: flex; align-items: baseline; gap: 8px; color: var(--ink-3); }
+.vc-score b { font: 600 30px/36px var(--f-ui); letter-spacing: -0.02em; color: var(--ink); font-variant-numeric: tabular-nums; }
+.vc-score strong { margin-left: auto; font-weight: 600; color: var(--ink); }
+.vc-bar { height: 8px; margin-top: 12px; border-radius: 4px; background: var(--chip); overflow: hidden; }
+.vc-bar i { display: block; height: 100%; border-radius: 4px; background: var(--ok); } .vc-bar i.run { background: var(--pri); }
+.vc-groups { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 8px; }
+.vc-g { display: flex; align-items: center; gap: 14px; width: 100%; margin-bottom: 2px; padding: 11px 12px; border: 0; border-radius: 10px; background: none; color: var(--ink); text-align: left; }
+.vc-g:hover { background: var(--hover); }
+.vc-g[aria-current] { background: var(--pri-soft); box-shadow: inset 0 0 0 1.5px var(--pri-line); }
+.vc-g > b { flex: none; min-width: 46px; font: 600 19px/24px var(--f-ui); text-align: right; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.vc-g.loi > b { color: var(--danger); } .vc-g.canh > b { color: var(--warn); }
+.vc-g > span { flex: 1; min-width: 0; } .vc-g strong { display: block; font-weight: 600; } .vc-g small { display: block; font-size: 12.5px; line-height: 18px; color: var(--ink-2); text-wrap: pretty; }
+.vc-g > i { font: 400 20px/20px var(--f-ui); color: var(--ink-3); } .vc-g > svg { flex: none; width: 46px; color: var(--ok); }
+.vc-g-ap { flex: none; width: auto; margin: 8px; }
+.vc-note { margin: 8px 12px; font-size: 12.5px; line-height: 18px; color: var(--ink-3); }
+.vc-rh { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 52px; box-sizing: border-box; padding: 9px 20px; border-bottom: 1px solid var(--line); }
+.vc-rh h2 { flex: 1 1 auto; margin: 0; font: 600 14px/20px var(--f-ui); color: var(--ink); }
+.vc-qs { list-style: none; margin: 0; padding: 0; }
+.vc-q { display: flex; align-items: center; gap: 8px; padding: 14px 20px; border-bottom: 1px solid var(--line-3); }
+.vc-q-b { flex: 1; min-width: 0; margin-right: 12px; }
+.vc-stem { font: 16px/25px var(--f-math); overflow-wrap: anywhere; } .vc-stem .katex { font-size: 1.04em; }
+.vc-meta { display: flex; flex-wrap: wrap; gap: 2px 12px; margin-top: 4px; font-size: 12.5px; color: var(--ink-2); }
+.vc-more { display: flex; align-items: center; gap: 12px; padding: 14px 20px; font-size: 12.5px; color: var(--ink-3); }
+.vc-ap { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; max-width: 560px; padding: 18px 20px; overflow: auto; }
+.vc-ap p { margin: 0; } .vc-ap dl { width: 100%; margin: 0; }
+.vc-ap dl > div { display: flex; justify-content: space-between; padding: 9px 0; border-bottom: 1px solid var(--line-3); } .vc-ap dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.vc-ck { display: flex; align-items: center; gap: 8px; } .vc-ck input { width: 16px; height: 16px; margin: 0; accent-color: var(--pri); }
+.vc-msg { padding: 9px 12px; border-radius: 10px; } .vc-msg.ok { background: var(--ok-bg); color: var(--ok); } .vc-msg.bad { background: var(--danger-soft); color: var(--danger); }
+
+/* ---------- Chương trình ---------- */
+.vc-cur { flex: 1 1 auto; }
+.vc-tools { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 9px 20px; border-bottom: 1px solid var(--line); }
+.vc-tools > p { flex: 1 0 100%; margin: 2px 0; font-size: 12.5px; line-height: 19px; color: var(--ink-2); }
+.vc-leg { margin-left: auto; display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: 12.5px; color: var(--ink-2); }
+.vc-leg i { display: inline-block; width: 9px; height: 9px; margin-right: 5px; border-radius: 3px; background: var(--lv); }
+.vc-ask, .vc-clash { flex: none; margin: 12px 20px 0; } .vc-clash { padding: 9px 12px; border-radius: 10px; background: var(--warn-bg); color: var(--warn); }
+.vc-t { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; }
+.vc-t :is(th, td) { height: 44px; box-sizing: border-box; padding: 6px 12px; border-bottom: 1px solid var(--line-3); text-align: left; vertical-align: middle; }
+.vc-t :is(th, td):first-child { width: 100px; padding-left: 20px; } .vc-t thead th:nth-child(3) { width: 26%; } .vc-t thead th:nth-child(4) { width: 200px; }
+.vc-t :is(th, td):last-child { width: 96px; padding-right: 20px; text-align: right; font-variant-numeric: tabular-nums; }
+.vc-t thead th { position: sticky; top: 0; z-index: 2; height: 37px; border-color: var(--line); background: var(--paper); font-size: 12.5px; font-weight: 500; color: var(--ink-2); }
+.vc-t tbody tr { position: relative; } .vc-t .mono { font-size: 12.5px; color: var(--ink-2); }
+.vc-t .vc-br > * { height: 34px; font-size: 12.5px; font-weight: 500; color: var(--ink-2); }
+.vc-chapter > td { height: 48px; background: var(--paper-2); font-weight: 600; } .vc-t .vc-chapter .mono { font-weight: 500; color: var(--ink); }
+.vc-t tr:has(.vc-open):hover > td { background: var(--hover); }
+.vc-open, .vc-leaf { display: flex; align-items: center; gap: 8px; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; text-wrap: balance; }
+.vc-open::after { content: ""; position: absolute; inset: 0; } .vc-open:focus-visible { outline: none; } .vc-open:focus-visible::after { outline: 2px solid var(--pri); outline-offset: -2px; }
+.vc-open > i { flex: none; width: 10px; font: 400 18px/18px var(--f-ui); color: var(--ink-3); transition: transform .12s; } .vc-open[aria-expanded="true"] > i { transform: rotate(90deg); }
+.vc-lesson :is(.vc-open, .vc-leaf) { padding-left: 18px; } .vc-lesson .vc-leaf { padding-left: 36px; }
+.vc-form .vc-leaf { padding-left: 54px; color: var(--ink-2); } .vc-t .vc-form > td { height: 36px; }
+.vc-dist { display: flex; gap: 2px; height: 8px; border-radius: 4px; overflow: hidden; } :is(.vc-lesson, .vc-form) .vc-dist { height: 6px; border-radius: 3px; }
+.vc-dist i { flex: 1 1 0; min-width: 3px; background: var(--lv); }
+.vc-lack { display: inline-block; padding: 2px 8px; border-radius: 7px; background: var(--warn-bg); color: var(--warn); font-size: 12px; line-height: 18px; font-weight: 500; }
+.vc-tree { padding: 10px 16px 20px; } .vc-tree .ctrow:hover { background: var(--hover); }
+@media (max-width: 1100px) {
+  .vc-t thead th:nth-child(3) { width: 21%; } .vc-t thead th:nth-child(4) { width: 160px; } .vc-t :is(th, td):first-child { width: 84px; } .vc-t :is(th, td):last-child { width: 80px; }
+}
+@media (max-width: 760px) { .vc { height: auto; } .vc-body { flex-direction: column; } .vc-left { flex: none; } }
+@media (prefers-reduced-motion: reduce) { .vc-open > i { transition: none; } }

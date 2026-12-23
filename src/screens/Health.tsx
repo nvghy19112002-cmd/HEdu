@@ -1,49 +1,87 @@
-// Màn "Sức khoẻ ngân hàng": quét mọi câu theo từng đợt nhỏ (không treo giao diện) và liệt kê những chỗ cần xem lại.
-// CHỈ ĐỌC: không sửa câu nào; bấm "Sửa" để mở câu ở màn Soạn.
-import { useEffect, useMemo, useState } from 'react';
+// Màn "Cần xử lí": quét mọi câu theo từng đợt nhỏ (không treo giao diện), bên trái là các nhóm việc, bên phải là câu của nhóm đang chọn.
+// Bảng quét CHỈ ĐỌC; chỉ "Duyệt hàng loạt" (sau khi xác nhận) và các hộp nhờ Claude / xác minh mới ghi.
+import { memo, useEffect, useMemo, useState } from 'react';
 import { useApp } from '../app-context';
-import { addToReport, emptyReport, HEALTH, healthFlags, type HealthKey, type HealthReport } from '../lib/bankhealth';
-import { useTaxonomy } from '../lib/curriculum';
-import { parseExTest } from '../lib/extest';
-import { seqLabel } from '../lib/id';
+import { ClaudeIdDialog } from '../components/ClaudeIdDialog';
+import { ClaudeReviewDialog } from '../components/ClaudeReviewDialog';
+import { ConfirmDialog } from '../components/ConfirmDialog';
+import { IcCheck, IcEdit, IcRefresh } from '../components/Icons';
+import { LevelMark } from '../components/QSheet';
+import { VerifyQueue } from '../components/VerifyQueue';
 import { approveRun } from '../lib/approverun';
 import { planApprove } from '../lib/approveids';
+import { emptyFilters, type BankFilters } from '../lib/bankfilter';
+import { addToReport, emptyReport, HEALTH, healthFlags, type HealthKey, type HealthReport } from '../lib/bankhealth';
+import { saveSession } from '../lib/banksession';
+import type { TriageKind } from '../lib/banktriage';
+import { loadSort } from '../lib/bankview';
+import { useTaxonomy } from '../lib/curriculum';
+import { seqLabel } from '../lib/id';
 import { effectiveOf, getRec, useIdReview } from '../lib/idreview';
+import { stemHtml } from '../lib/snippet';
 import { useBank } from '../lib/store';
 import { indexOf } from '../lib/taxonomy';
 import { taxRevision } from '../lib/taxpath';
+import { TYPE_LABEL, type Question } from '../lib/types';
+import { useTriage } from '../lib/usetriage';
 
 const nf = new Intl.NumberFormat('vi-VN');
-const SHOW = 100;
-const TONE: Record<string, string> = { loi: 'bad', canh: 'warn', tin: 'ok' };
-const stemOf = (latex: string) => parseExTest(latex).stem.replace(/\s+/g, ' ').trim().slice(0, 110) || '(đề bài trống)';
+const PAGE = 50;
+type Key = HealthKey | 'dup';
+interface Group { key: Key; tone: 'loi' | 'canh' | 'tin'; label: string; hint: string; uids: readonly string[] }
+/** Nhóm nào có bộ lọc tương ứng ở màn Câu hỏi thì mở được cả nhóm ở đó. */
+const IN_BANK: Partial<Record<Key, { f?: Partial<BankFilters>; triage?: TriageKind }>> = {
+  'can-sua': { f: { review: 'needs_fix' } }, 'chua-kiem': { f: { review: 'unreviewed' } },
+  dup: { triage: 'dup' }, 'chua-id': { triage: 'noid' }, 'thieu-loi-giai': { triage: 'nosol' },
+};
+
+const Row = memo(function Row({ q, onOpen, onEdit }: { q: Question; onOpen(uid: string): void; onEdit(uid: string): void }) {
+  const html = useMemo(() => stemHtml(q.latex), [q.latex]);
+  return (
+    <li className="vc-q">
+      <div className="vc-q-b">
+        {html ? <div className="vc-stem" dangerouslySetInnerHTML={{ __html: html }} /> : <div className="vc-stem">(đề bài trống)</div>}
+        <div className="vc-meta"><LevelMark level={q.level} /><span>{TYPE_LABEL[q.type]}</span><span>{seqLabel(q.seq)}</span></div>
+      </div>
+      <button type="button" className="btn btn-outline" aria-label={`Xem câu ${seqLabel(q.seq)}`} onClick={() => onOpen(q.uid)}>Xem</button>
+      <button type="button" className="btn btn-outline" aria-label={`Sửa câu ${seqLabel(q.seq)}`} onClick={() => onEdit(q.uid)}><IcEdit size={15} />Sửa</button>
+    </li>
+  );
+});
 
 export function HealthScreen() {
-  const { go } = useApp();
+  const { go, toast } = useApp();
   const { questions } = useBank();
   const { tax } = useTaxonomy();
   const ix = useMemo(() => indexOf(tax), [tax]);
   const rev = taxRevision(tax);
   const reviewVer = useIdReview();
+  const tri = useTriage(questions);
+  const effOf = useMemo(() => (q: Question) => effectiveOf(q, getRec(q.uid), { ix, taxRev: rev }), [ix, rev, reviewVer]); // eslint-disable-line react-hooks/exhaustive-deps
   const [rep, setRep] = useState<HealthReport>(() => emptyReport(questions.length));
-  const [running, setRunning] = useState(false);
+  const [running, setRunning] = useState(questions.length > 0);
+  const [doneAt, setDoneAt] = useState<Date | null>(null);
   const [again, setAgain] = useState(0);
-  const [open, setOpen] = useState<HealthKey | null>(null);
+  const [pick, setPick] = useState<Key | 'duyet' | null>(null);
+  const [shown, setShown] = useState(PAGE);
   const [inclFix, setInclFix] = useState(false);
+  const [ask, setAsk] = useState(false);
   const [apBusy, setApBusy] = useState(false);
   const [apMsg, setApMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const plan = useMemo(() => planApprove(questions, (q) => effectiveOf(q, getRec(q.uid), { ix, taxRev: rev }), { includeNeedsFix: inclFix }), [questions, ix, rev, reviewVer, inclFix]);
+  const [dlg, setDlg] = useState<{ kind: 'id' | 'review' | 'queue'; uids: string[] } | null>(null); // chụp danh sách lúc mở: quét lại không làm hụt lô
+
+  const plan = useMemo(() => planApprove(questions, effOf, { includeNeedsFix: inclFix }), [questions, effOf, inclFix]);
+  const planN = useMemo(() => new Set([...plan.review, ...plan.verify]).size, [plan]);
   const doApprove = async () => {
-    const n = new Set([...plan.review, ...plan.verify]).size;
-    if (!n) return;
-    if (!window.confirm(`Sẽ đặt “Đã duyệt” cho ${plan.review.length} câu và xác minh Dạng/mức độ cho ${plan.verify.length} câu (tổng ${n} câu đã có ID). HEdu tạo điểm khôi phục trước khi ghi. Tiếp tục?`)) return;
-    setApBusy(true); setApMsg(null);
-    try { setApMsg(await approveRun(plan, rev, (q) => effectiveOf(q, getRec(q.uid), { ix, taxRev: rev }))); } finally { setApBusy(false); }
+    setAsk(false); setApBusy(true); setApMsg(null);
+    try { setApMsg(await approveRun(plan, rev, effOf)); } finally { setApBusy(false); }
   };
   const byUid = useMemo(() => new Map(questions.map((q) => [q.uid, q] as const)), [questions]);
 
   // quét theo đợt 60 câu, nhường chỗ cho giao diện giữa các đợt; đổi ngân hàng/cây/xác minh ⇒ quét lại
+  const dlgOpen = !!dlg;
   useEffect(() => {
+    if (dlgOpen) return; // đang mở hộp nhờ Claude / xác minh thì đợi đóng rồi quét một lần
     let stop = false;
     const r = emptyReport(questions.length);
     setRep(r); setRunning(questions.length > 0);
@@ -51,93 +89,120 @@ export function HealthScreen() {
     const step = () => {
       if (stop) return;
       const until = Math.min(i + 60, questions.length);
-      for (; i < until; i++) {
-        const q = questions[i];
-        addToReport(r, q.uid, healthFlags(q, effectiveOf(q, getRec(q.uid), { ix, taxRev: rev })));
-      }
+      for (; i < until; i++) addToReport(r, questions[i].uid, healthFlags(questions[i], effOf(questions[i])));
       setRep({ ...r, counts: { ...r.counts } });
-      if (i < questions.length) setTimeout(step, 0); else setRunning(false);
+      if (i < questions.length) setTimeout(step, 0); else { setRunning(false); setDoneAt(new Date()); }
     };
     const t = setTimeout(step, 0);
     return () => { stop = true; clearTimeout(t); };
-  }, [questions, ix, rev, reviewVer, again]);
+  }, [questions, effOf, again, dlgOpen]);
 
-  const pct = rep.total ? Math.round((rep.scanned / rep.total) * 100) : 100;
-  const heavy = HEALTH.filter((h) => h.tone !== 'tin').reduce((a, h) => a + rep.counts[h.key], 0);
+  const groups = useMemo(() => {
+    const out: Group[] = HEALTH.map((h) => ({ ...h, uids: rep.uids[h.key] }));
+    const dup = [...tri.kinds].filter(([, k]) => k.includes('dup')).map(([uid]) => uid);
+    out.splice(out.findIndex((g) => g.key === 'chua-id'), 0, { key: 'dup', tone: 'canh', label: 'Trùng nội dung', hint: 'Giống nhau nguyên văn, nên giữ lại một', uids: dup });
+    return out;
+  }, [rep, tri]);
+  const has = groups.filter((g) => g.uids.length > 0);
+  const none = groups.filter((g) => !g.uids.length);
+  // chưa bấm nhóm nào thì mở nhóm nặng nhất, nhưng đợi quét xong để khung bên phải không nhảy
+  const cur = pick === 'duyet' ? null : groups.find((g) => g.key === pick) ?? (running ? null : has[0] ?? null);
+  const curQs = useMemo(() => (cur?.uids ?? []).flatMap((u) => byUid.get(u) ?? []), [cur?.uids, cur?.uids.length, byUid]); // eslint-disable-line react-hooks/exhaustive-deps
+  const choose = (k: Key | 'duyet') => { setPick(k); setShown(PAGE); };
+
+  const openDlg = (kind: 'id' | 'review' | 'queue') => { if (cur) { setPick(cur.key); setDlg({ kind, uids: [...cur.uids] }); } };
+  const dlgQs = useMemo(() => (dlg?.uids ?? []).flatMap((u) => byUid.get(u) ?? []), [dlg?.uids, byUid]);
+
+  const pctDone = rep.total ? Math.round((rep.scanned / rep.total) * 100) : 100;
+  // làm tròn xuống: còn dù một câu cần xem cũng không ghi 100%
+  const score = rep.total ? Math.floor((rep.clean / rep.total) * 100) : 0;
+  const view = useMemo(() => (uid: string) => go({ screen: 'bank', openUid: uid }), [go]);
+  const editQ = useMemo(() => (uid: string) => go({ screen: 'editor', editUid: uid, fromBank: true }), [go]);
+  const openBank = (k: Key) => {
+    const t = IN_BANK[k];
+    saveSession({ f0: { ...emptyFilters(), all: true, ...t?.f }, text: '', wide: false, sort: loadSort(), page: 0 });
+    go({ screen: 'bank', triage: t?.triage });
+  };
+  const whereOf = (q: Question) => { const p = ix.get(q.formId) ?? ix.get(q.lessonId) ?? ix.get(q.chapterId); return p ? [p.chapter?.name, p.lesson?.name, p.form?.name].filter(Boolean).join(' › ') : ''; };
+  const unverified = cur?.key === 'dang-chua-xm' || cur?.key === 'muc-chua-xm';
 
   return (
-    <>
-      <header className="page-head g3-head">
-        <div className="g3-crumb">
-          <h1>Cần xử lí</h1>
-          <span className="sys-hint">Quét mọi câu và đếm những chỗ nên xem lại. Bảng quét chỉ đọc; phần “Duyệt hàng loạt” bên dưới là nơi duy nhất ghi (sau khi bạn xác nhận). Nghi trùng kiểm ở màn Kiểm tra trùng trong Ngân hàng.</span>
-        </div>
-        <div className="head-actions">
-          <button type="button" className="btn btn-sm btn-accent" disabled={running} onClick={() => setAgain((n) => n + 1)}>Kiểm tra lại toàn kho</button>
-          <button type="button" className="btn btn-sm" onClick={() => go({ screen: 'bank' })}>Về Ngân hàng</button>
-        </div>
+    <div className="vc">
+      <header className="vc-top">
+        <h1>Cần xử lí</h1>
+        <span className="vc-sub" role="status">
+          {running ? `Đang kiểm ${nf.format(rep.scanned)} trên ${nf.format(rep.total)} câu (${pctDone}%)` : doneAt && rep.total > 0 ? `Kiểm lúc ${doneAt.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}` : ''}
+        </span>
+        <button type="button" className="btn btn-outline" disabled={running || !questions.length} onClick={() => setAgain((n) => n + 1)}><IcRefresh />Kiểm tra lại</button>
       </header>
-      <div className="simple">
-        {!running && rep.total > 0 && (() => {
-          const score = Math.round((rep.clean / rep.total) * 100);
-          const word = score >= 90 ? 'Ngân hàng rất khoẻ' : score >= 75 ? 'Ngân hàng khá khoẻ' : score >= 50 ? 'Ngân hàng cần chăm sóc' : 'Ngân hàng còn nhiều việc';
-          const jobs = HEALTH.filter((h) => h.tone !== 'tin' && rep.counts[h.key] > 0).length;
-          return (
-            <div className="hl-hero">
-              <div className="hl-ring" style={{ ['--p' as string]: `${score}` } as React.CSSProperties} role="img" aria-label={`Điểm sức khoẻ ${score} trên 100`}><b>{score}</b></div>
-              <div className="hl-hero-t"><b>{word}</b><span>{nf.format(rep.clean)}/{nf.format(rep.total)} câu không có vấn đề nặng · {jobs ? `${jobs} việc nên xử lí` : 'không có việc nào cần xử lí'}</span></div>
+      <div className="vc-body">
+        <section className="vc-card vc-left" aria-label="Các nhóm việc">
+          <div className="vc-score">
+            <div><b>{running ? '…' : nf.format(rep.clean)}</b><span title="Đã có mã ID, đọc được đáp án, không có lỗi hay cảnh báo nào">câu sẵn sàng ra đề</span>{!running && rep.total > 0 && <strong>{score}%</strong>}</div>
+            <div className="vc-bar" aria-hidden="true"><i style={{ width: `${running ? pctDone : score}%` }} className={running ? 'run' : undefined} /></div>
+          </div>
+          <div className="vc-groups">
+            {has.map((g) => (
+              <button key={g.key} type="button" className={`vc-g ${g.tone}`} aria-current={cur?.key === g.key ? 'true' : undefined} onClick={() => choose(g.key)}>
+                <b>{nf.format(g.uids.length)}</b><span><strong>{g.label}</strong><small>{g.hint}</small></span><i aria-hidden="true">›</i>
+              </button>
+            ))}
+            {!running && rep.total > 0 && !has.length && <p className="vc-note">Kho sạch: không có câu nào cần xem lại.</p>}
+            {!running && rep.total > 0 && has.length > 0 && none.length > 0 && <p className="vc-note">Không có câu nào: {none.map((g) => g.label.toLowerCase()).join(', ')}.</p>}
+          </div>
+          <button type="button" className="vc-g vc-g-ap" aria-current={pick === 'duyet' ? 'true' : undefined} onClick={() => choose('duyet')}>
+            <IcCheck size={20} /><span><strong>Duyệt hàng loạt</strong><small>{planN ? `${nf.format(planN)} câu đã có ID đang chờ duyệt hoặc xác minh` : 'Mọi câu đã có ID đều duyệt xong'}</small></span><i aria-hidden="true">›</i>
+          </button>
+        </section>
+
+        {pick === 'duyet' ? (
+          <section className="vc-card vc-right" aria-label="Duyệt hàng loạt">
+            <div className="vc-rh"><h2>Duyệt hàng loạt các câu đã có ID</h2></div>
+            <div className="vc-ap">
+              <p>Đặt “Đã duyệt” và xác minh Dạng, mức độ cho mọi câu đã có ID. HEdu tạo điểm khôi phục trước khi ghi.</p>
+              <dl>
+                <div><dt>Cần đặt “Đã duyệt”</dt><dd>{nf.format(plan.review.length)}</dd></div>
+                <div><dt>Cần xác minh Dạng, mức độ</dt><dd>{nf.format(plan.verify.length)}</dd></div>
+                <div><dt>Đã đủ cả hai</dt><dd>{nf.format(plan.already)}</dd></div>
+                <div><dt>Bỏ qua: chưa có ID</dt><dd>{nf.format(plan.skippedNoId)}</dd></div>
+                <div><dt>Bỏ qua: Dạng “cần xem lại”</dt><dd>{nf.format(plan.skippedXemLai)}</dd></div>
+                {!inclFix && <div><dt>Bỏ qua: bạn đã đánh “Cần sửa”</dt><dd>{nf.format(plan.skippedNeedsFix)}</dd></div>}
+              </dl>
+              <label className="vc-ck"><input type="checkbox" checked={inclFix} disabled={apBusy} onChange={(e) => setInclFix(e.target.checked)} />Gồm cả câu đang “Cần sửa”</label>
+              <button type="button" className="btn btn-accent" disabled={apBusy || running || !planN} onClick={() => setAsk(true)}>{apBusy ? 'Đang ghi…' : planN ? `Duyệt ${nf.format(planN)} câu…` : 'Không còn câu nào cần duyệt'}</button>
+              {apMsg && <p role="status" className={`vc-msg ${apMsg.ok ? 'ok' : 'bad'}`}>{apMsg.text}</p>}
             </div>
-          );
-        })()}
-        {(running || rep.total === 0) && <div className="panel hl-panel" role="status" aria-live="polite">
-          {running
-            ? <span>Đang quét {nf.format(rep.scanned)}/{nf.format(rep.total)} câu ({pct}%)…</span>
-            : rep.total === 0
-              ? <span>Ngân hàng chưa có câu nào.</span>
-              : <span><b>{nf.format(rep.clean)}</b> / {nf.format(rep.total)} câu không có vấn đề nặng ({Math.round((rep.clean / rep.total) * 100)}%). {heavy === 0 ? 'Không có lỗi hay cảnh báo nào.' : `Còn ${nf.format(heavy)} chỗ lỗi hoặc cảnh báo cần xem.`}</span>}
-        </div>}
-        <div className="panel hl-panel" style={{ display: 'grid', gap: 8 }}>
-          <b>Duyệt hàng loạt các câu đã có ID</b>
-          <span className="xl-meta">Đặt “Đã duyệt” và xác minh Dạng + mức độ cho mọi câu đã có ID. Bỏ qua: câu chưa có ID ({nf.format(plan.skippedNoId)}), câu có Dạng “cần xem lại” ({nf.format(plan.skippedXemLai)}){inclFix ? '' : `, câu bạn đã đánh “Cần sửa” (${nf.format(plan.skippedNeedsFix)})`}.</span>
-          <span>Cần đặt “Đã duyệt”: <b>{nf.format(plan.review.length)}</b> câu · cần xác minh Dạng/mức độ: <b>{nf.format(plan.verify.length)}</b> câu · đã đủ: {nf.format(plan.already)} câu.</span>
-          <label className="sw hl-sw">Gồm cả câu đang “Cần sửa”<input type="checkbox" checked={inclFix} disabled={apBusy} onChange={(e) => setInclFix(e.target.checked)} /></label>
-          <div><button type="button" className="btn btn-sm btn-dark" disabled={apBusy || running || !(plan.review.length + plan.verify.length)} onClick={() => { void doApprove(); }}>{apBusy ? 'Đang ghi…' : 'Duyệt và xác minh các câu đã có ID…'}</button></div>
-          {apMsg && <span role="status" className={apMsg.ok ? 'okmark' : 'te-bad'}>{apMsg.text}</span>}
-        </div>
-        <ul className="hl-list" aria-label="Các nhóm vấn đề">
-          {HEALTH.map((h) => {
-            const n = rep.counts[h.key];
-            const isOpen = open === h.key;
-            return (
-              <li key={h.key} className={`hl-row ${TONE[h.tone]}`}>
-                <div className="hl-head">
-                  <span className="hl-n">{nf.format(n)}</span>
-                  <div className="hl-t"><b>{h.label}</b><span className="xl-meta">{h.hint}</span></div>
-                  <button type="button" className="btn btn-sm" disabled={!n} aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : h.key)}>{isOpen ? 'Thu gọn' : n ? 'Xem danh sách' : 'Không có'}</button>
-                </div>
-                {isOpen && (
-                  <ol className="hl-qs">
-                    {rep.uids[h.key].slice(0, SHOW).map((uid) => {
-                      const q = byUid.get(uid);
-                      if (!q) return null;
-                      return (
-                        <li key={uid}>
-                          <b className="mono">{seqLabel(q.seq)}</b>
-                          <span className="hl-stem">{stemOf(q.latex)}</span>
-                          <button type="button" className="btn btn-sm" onClick={() => go({ screen: 'bank', openUid: uid })}>Xem trong Ngân hàng</button>
-                          <button type="button" className="btn btn-sm btn-accent" onClick={() => go({ screen: 'editor', editUid: uid, fromBank: true })}>Sửa</button>
-                        </li>
-                      );
-                    })}
-                    {n > SHOW && <li className="xl-meta">… còn {nf.format(n - SHOW)} câu nữa. Sửa bớt rồi bấm "Quét lại".</li>}
-                  </ol>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-        <p className="hl-foot">Không có việc nào tự sửa dữ liệu khi bạn chưa bấm. Bảng quét chỉ đọc.</p>
+          </section>
+        ) : (
+          <section className="vc-card vc-right" aria-label={cur?.label ?? 'Câu cần xử lí'}>
+            {cur ? <>
+              <div className="vc-rh">
+                <h2>{cur.label}</h2>
+                {IN_BANK[cur.key] && <button type="button" className="btn btn-outline" onClick={() => openBank(cur.key)}>Mở ở Câu hỏi</button>}
+                {(unverified || cur.key === 'chua-kiem') && <button type="button" className="btn btn-outline" onClick={() => choose('duyet')}>Duyệt hàng loạt</button>}
+                {unverified && <button type="button" className="btn btn-outline" disabled={running} onClick={() => openDlg('id')}>Gán ID nhờ Claude</button>}
+                {unverified && <button type="button" className="btn btn-accent" disabled={running} onClick={() => openDlg('queue')}>Xác minh từng câu</button>}
+                {cur.key === 'chua-id' && <button type="button" className="btn btn-accent" disabled={running} onClick={() => openDlg('id')}>Gán ID nhờ Claude</button>}
+                {cur.key === 'chua-kiem' && <button type="button" className="btn btn-accent" disabled={running} onClick={() => openDlg('review')}>Duyệt nhờ Claude</button>}
+              </div>
+              <div className="vc-scroll" key={cur.key}>
+                {curQs.length ? <ol className="vc-qs">{curQs.slice(0, shown).map((q) => <Row key={q.uid} q={q} onOpen={view} onEdit={editQ} />)}</ol>
+                  : <p className="vc-empty">{running ? 'Đang kiểm…' : 'Nhóm này không còn câu nào.'}</p>}
+                {curQs.length > shown && <div className="vc-more"><button type="button" className="btn btn-outline" onClick={() => setShown((n) => n + PAGE)}>Hiện thêm</button><span>Đang hiện {nf.format(shown)} trên {nf.format(curQs.length)} câu</span></div>}
+              </div>
+            </> : <p className="vc-empty">{running ? 'Đang kiểm từng câu, xong sẽ hiện danh sách ở đây.' : rep.total ? 'Không có câu nào cần xem lại.' : 'Ngân hàng chưa có câu nào.'}</p>}
+          </section>
+        )}
       </div>
-    </>
+
+      {ask && (
+        <ConfirmDialog title={`Duyệt ${nf.format(planN)} câu đã có ID?`} confirmLabel="Duyệt" onCancel={() => setAsk(false)} onConfirm={() => { void doApprove(); }}>
+          Sẽ đặt “Đã duyệt” cho {nf.format(plan.review.length)} câu và xác minh Dạng, mức độ cho {nf.format(plan.verify.length)} câu. HEdu tạo điểm khôi phục trước khi ghi.
+        </ConfirmDialog>
+      )}
+      {dlg?.kind === 'id' && <ClaudeIdDialog pool={dlgQs} all={questions} tax={tax} effOf={effOf} toast={toast} onClose={() => setDlg(null)} onOpenQueue={() => setDlg({ kind: 'queue', uids: dlg.uids })} />}
+      {dlg?.kind === 'review' && <ClaudeReviewDialog pool={dlgQs} whereOf={whereOf} toast={toast} onOpen={view} onClose={() => setDlg(null)} />}
+      {dlg?.kind === 'queue' && <VerifyQueue pool={dlgQs} onClose={() => setDlg(null)} />}
+    </div>
   );
 }

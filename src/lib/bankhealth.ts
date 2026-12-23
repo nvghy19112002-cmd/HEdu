@@ -12,16 +12,16 @@ export interface HealthInfo { key: HealthKey; label: string; hint: string; tone:
 
 /** Thứ tự hiện trên màn: vấn đề nặng trước. */
 export const HEALTH: readonly HealthInfo[] = [
-  { key: 'can-sua', tone: 'loi', label: 'Đánh dấu "Cần sửa"', hint: 'Bạn đã đánh dấu những câu này cần sửa; chưa vào đề được.' },
-  { key: 'loi-xem-truoc', tone: 'loi', label: 'Xem trước bị lỗi', hint: 'Công thức không dựng được hoặc ngoặc/môi trường lệch: nên sửa mã.' },
-  { key: 'ky-tu-dk', tone: 'loi', label: 'Có ký tự điều khiển ẩn', hint: 'Làm TeX báo lỗi "Unicode character ^^H"; câu như vậy không vào được đề.' },
-  { key: 'dap-an', tone: 'canh', label: 'Không đọc chắc được đáp án', hint: 'Thiếu hoặc nhiều hơn một \\True, thiếu \\shortans… Tạo đề và Duyệt theo lô cần đáp án.' },
-  { key: 'canh-bao', tone: 'canh', label: 'Có cảnh báo khi kiểm câu', hint: 'Đáng ngờ nhưng vẫn dùng được: nên xem lại.' },
-  { key: 'chua-id', tone: 'canh', label: 'Chưa có vị trí (chưa phân loại)', hint: 'Câu nằm ở mục "Chưa có ID": chưa vào được Dạng nào.' },
-  { key: 'dang-chua-xm', tone: 'tin', label: 'Dạng chưa xác minh', hint: 'Vị trí Dạng do máy hoặc tệp nhập quyết định, chưa được giáo viên xác nhận.' },
-  { key: 'muc-chua-xm', tone: 'tin', label: 'Mức độ chưa xác minh', hint: 'Mức độ (NB/TH/VD/VDC) chưa được giáo viên xác nhận.' },
-  { key: 'chua-kiem', tone: 'tin', label: 'Chưa kiểm tra (nội dung)', hint: 'Chưa được đánh dấu "Đã duyệt" hay "Cần sửa".' },
-  { key: 'thieu-loi-giai', tone: 'tin', label: 'Chưa có lời giải', hint: 'Chỉ để biết: đề có đáp án + lời giải cần đủ lời giải.' },
+  { key: 'can-sua', tone: 'loi', label: 'Cần sửa', hint: 'Bạn đã đánh dấu có lỗi, chưa đưa vào đề được' },
+  { key: 'loi-xem-truoc', tone: 'loi', label: 'Công thức không hiện được', hint: 'Ngoặc lệch hoặc lệnh sai, nên sửa mã' },
+  { key: 'ky-tu-dk', tone: 'loi', label: 'Có ký tự ẩn', hint: 'Làm TeX báo lỗi, chưa đưa vào đề được' },
+  { key: 'dap-an', tone: 'canh', label: 'Không đọc chắc được đáp án', hint: 'Thiếu hoặc thừa đáp án đúng, tạo đề cần có đáp án' },
+  { key: 'canh-bao', tone: 'canh', label: 'Có cảnh báo khi kiểm câu', hint: 'Đáng ngờ nhưng vẫn dùng được, nên xem lại' },
+  { key: 'chua-id', tone: 'canh', label: 'Chưa có mã ID', hint: 'Chưa rõ thuộc bài nào nên chưa bốc được' },
+  { key: 'dang-chua-xm', tone: 'tin', label: 'Dạng chưa xác minh', hint: 'Do máy hoặc tệp nhập xếp, bạn chưa xác nhận' },
+  { key: 'muc-chua-xm', tone: 'tin', label: 'Mức độ chưa xác minh', hint: 'Nhận biết, thông hiểu… bạn chưa xác nhận' },
+  { key: 'chua-kiem', tone: 'tin', label: 'Chưa duyệt', hint: 'Chưa có ai xác nhận nội dung' },
+  { key: 'thieu-loi-giai', tone: 'tin', label: 'Thiếu lời giải', hint: 'Vẫn dùng được, nhưng bản có lời giải sẽ trống' },
 ];
 export const HEALTH_BY_KEY: Readonly<Record<HealthKey, HealthInfo>> = Object.fromEntries(HEALTH.map((h) => [h.key, h])) as Record<HealthKey, HealthInfo>;
 

@@ -1,4 +1,4 @@
-import { draftCells, firstQuestions, heatRows, topGrade, withoutFigures } from './home';
+import { draftCells, firstQuestions, heatRows, lackText, topGrade, withoutFigures } from './home';
 import type { Row } from './examgen';
 import type { Taxonomy } from './types';
 let fail = 0;
@@ -15,6 +15,7 @@ ok(h.length === 2 && h[0].total === 9 && h[0].lv.join() === '5,3,0,1', 'đếm �
 ok(h[1].total === 0, 'chương chưa có câu vẫn hiện với số 0');
 ok(heatRows(tax, 'khong-co', st).length === 0, 'lớp không còn trong cây thì không lỗi');
 ok(topGrade(tax, st) === 'g2' && topGrade(tax, new Map()) === 'g2', 'mở sẵn lớp nhiều câu nhất');
+ok(lackText([40, 30, 5, 0], 30) === 'VD còn 5, chưa có VDC' && lackText([0, 40, 40, 0], 30) === 'Chưa có NB, VDC' && lackText([30, 30, 30, 30], 30) === '' && lackText([0, 0, 0, 0], 30) === 'Chưa có câu', 'cột Cần bổ sung nêu đúng mức còn mỏng');
 const row = (id: string, type: Row['type'], level: Row['level'], count: number): Row => ({ id, type, level, count, scope: { kind: 'grade', id: '12' } });
 const c = draftCells([row('a', 'tln', 'VD', 1), row('b', 'tn', 'any', 2)], { b: ['u1'] }, () => 'NB');
 ok(c.length === 2 && c[0].length === 2, 'xếp theo phần: trắc nghiệm trước, bỏ phần trống');
