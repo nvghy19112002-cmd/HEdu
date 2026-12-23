@@ -30,6 +30,7 @@ export const ENTRIES: SettingEntry[] = [
   { pane: 'exam', label: 'Thông tin mặc định của đề', target: 'Thông tin mặc định', words: 'sở phòng giáo dục trường tổ bộ môn đầu đề mặc định' },
   { pane: 'ai', label: 'AI Gemini', target: 'AI (Gemini)', words: 'ai gemini khoá khóa api key mô hình model đồng ý gửi google' },
   { pane: 'backup', label: 'Lưu trữ SQLite: bản chụp, điểm khôi phục, xuất JSON, kiểm tra toàn vẹn', target: 'Lưu trữ SQLite', words: 'sqlite chụp điểm khôi phục toàn vẹn xuất json khôi phục .db' },
+  { pane: 'backup', label: 'Sao lưu tự động', target: 'Sao lưu tự động', words: 'sao lưu tự động lịch hằng ngày tuần sao lưu ngay' },
   { pane: 'backup', label: 'Sao lưu trước cập nhật', target: 'Sao lưu trước cập nhật', words: 'sao lưu backup trước cập nhật khôi phục bản trước' },
   { pane: 'backup', label: 'Sao lưu thủ công / khôi phục từ file', target: 'Sao lưu thủ công', words: 'sao lưu file tải về khôi phục từ file json nhập xuất' },
   { pane: 'backup', label: 'Thùng rác', target: 'Thùng rác', words: 'thùng rác câu đã xoá khôi phục xoá hẳn' },

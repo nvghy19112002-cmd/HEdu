@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { clearLog, loadLog, logPersists, LOG_MAX, whenText, type LogEntry } from '../lib/importreport';
 import { ImportReportView } from './ImportReportView';
+import { SetRow } from './SetRow';
 
 /** Cài đặt → Dữ liệu & sao lưu → Nhật ký nhập: tóm tắt các lô nhập gần nhất (không có nội dung câu hỏi). */
 export function ImportLogPanel() {
@@ -21,16 +22,16 @@ export function ImportLogPanel() {
       </span>
       {list && list.length === 0 && logPersists() && <span className="sys-hint">Chưa có lần nhập nào được ghi lại.</span>}
       {list && list.length > 0 && (
-        <ul className="imp-log" aria-label="Các lần nhập">
+        <div className="ht2-set" aria-label="Các lần nhập">
           {list.map((e, k) => (
-            <li key={e.at}>
-              <button type="button" className="btn btn-sm" aria-expanded={open === k} onClick={() => setOpen(open === k ? null : k)}>
-                {whenText(e.at)} · {e.name || 'dán trực tiếp'} · nhập {e.imported}/{e.found} câu{e.skippedDup + e.skippedUser ? `, bỏ qua ${e.skippedDup + e.skippedUser}` : ''}
-              </button>
-              {open === k && <ImportReportView report={e} full={false} onClose={() => setOpen(null)} />}
-            </li>
+            <Fragment key={e.at}>
+              <SetRow t={e.name || 'Dán trực tiếp'} d={`${whenText(e.at)}, nhập ${e.imported}/${e.found} câu${e.skippedDup + e.skippedUser ? `, bỏ qua ${e.skippedDup + e.skippedUser}` : ''}`}>
+                <button type="button" className="btn btn-sm" aria-expanded={open === k} onClick={() => setOpen(open === k ? null : k)}>{open === k ? 'Thu gọn' : 'Xem báo cáo'}</button>
+              </SetRow>
+              {open === k && <div className="ht2-under"><ImportReportView report={e} full={false} onClose={() => setOpen(null)} /></div>}
+            </Fragment>
           ))}
-        </ul>
+        </div>
       )}
       {err && <span className="sys-hint aid-bad">{err}</span>}
       {list && list.length > 0 && (

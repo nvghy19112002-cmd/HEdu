@@ -4,6 +4,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../app-context';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { Stem } from '../components/ExamSlots';
+import { IcSearch, IcTrash } from '../components/Icons';
 import { ExportChoiceDialog } from '../components/ExportChoiceDialog';
 import { RelocateDialog } from '../components/RelocateDialog';
 import { BIG_OP, ensureRestorePoint } from '../lib/dbbackup';
@@ -39,14 +41,12 @@ export function TrashScreen() {
   const [ask, setAsk] = useState<null | { kind: 'purge'; uids: string[] } | { kind: 'restore'; uids: string[] } | { kind: 'purgeAll'; step: 1 | 2 }>(null);
   const [cmp, setCmp] = useState<TrashRow | null>(null);
   const [reloc, setReloc] = useState<TrashRow | null>(null);
-  const [menu, setMenu] = useState(false);
-  const menuBtn = useRef<HTMLButtonElement>(null);
   const [exportQs, setExportQs] = useState<Question[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [narrow, setNarrow] = useState(() => typeof window !== 'undefined' && window.innerWidth < WIDE);
   const busyRef = useRef(false);
-  const topRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
   const nextRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -97,7 +97,7 @@ export function TrashScreen() {
 
   const setF = (p: Partial<TrashFilter>) => { setFilter((f) => ({ ...f, ...p })); setPage(0); };
   const clearFilter = () => { setTyped(''); setFilter(DEFAULT_FILTER); setPage(0); };
-  const goPage = (p: number) => { setPage(p); topRef.current?.scrollIntoView({ block: 'start' }); };
+  const goPage = (p: number) => { setPage(p); listRef.current?.scrollTo({ top: 0 }); };
 
   const run = async (fn: () => Promise<void>) => {
     if (busyRef.current) return;
@@ -177,37 +177,30 @@ export function TrashScreen() {
   );
 
   return (
-    <div className="ht ht-trash">
-      <header className="page-head g3-head ht-head" ref={topRef}>
-        <div className="g3-crumb">
+    <div className="ht ht2">
+      <header className="page-head dt-head elb-head">
+        <div className="te-title">
           <h1>Thùng rác</h1>
-          <span className="sys-hint">Câu đã xoá vẫn được giữ cho tới khi bạn chủ động xoá hẳn. HEdu không tự xoá vĩnh viễn.</span>
+          <span className="te-sub">{load === 'loading' ? 'Đang đọc…' : load === 'error' && total === 0 ? 'Chưa đọc được' : <><span aria-live="polite">{nf.format(total)} / {nf.format(TRASH_CAP)} câu</span><span className="ht2-hide">, giữ tới khi bạn chủ động xoá hẳn</span></>}</span>
         </div>
-        <div className="tr-head-r">
-          <b className="tr-count" aria-live="polite">{nf.format(total)} / {nf.format(TRASH_CAP)} câu</b>
-          {total > 0 && (
-            <span className="tr-menu-wrap">
-              <button ref={menuBtn} type="button" className="btn btn-sm" aria-haspopup="menu" aria-expanded={menu} aria-label="Thêm thao tác cho cả Thùng rác" onClick={() => setMenu((v) => !v)}>⋯</button>
-              {menu && (
-                <div className="more-menu" role="menu" onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setMenu(false); menuBtn.current?.focus(); } }}>
-                  <button type="button" role="menuitem" disabled={readOnly || busy} onClick={() => { setMenu(false); setAsk({ kind: 'restore', uids: items.map((t) => t.q.uid) }); }}>Khôi phục tất cả…</button>
-                  <button type="button" role="menuitem" className="tr-danger" disabled={readOnly || busy} onClick={() => { setMenu(false); setAsk({ kind: 'purgeAll', step: 1 }); }}>Dọn sạch Thùng rác…</button>
-                </div>
-              )}
-            </span>
-          )}
-        </div>
-      </header>
-      <div className={`simple tr-wrap${active && !narrow ? ' is-split' : ''}`}>
-        {narrow && viewer ? viewer : (
+        {total > 0 && (
           <>
-            {note && <div className={`note ${note.level === 'full' ? 'bad' : 'warn'}`} role="status"><div className="note-body"><span>{note.text}</span></div></div>}
-            {load === 'loading' && <p className="aid-wait" role="status">Đang đọc Thùng rác…</p>}
-            {load === 'error' && <div className="note bad" role="alert"><div className="note-body"><b>Chưa đọc được Thùng rác</b><span>{loadErr} Các nút khôi phục và xoá hẳn đang tắt. Hãy tạo file sao lưu rồi kiểm tra tệp dữ liệu.</span></div></div>}
+            <button type="button" className="btn" disabled={readOnly || busy} onClick={() => setAsk({ kind: 'restore', uids: items.map((t) => t.q.uid) })}>Khôi phục tất cả…</button>
+            <button type="button" className="btn tr-danger" disabled={readOnly || busy} onClick={() => setAsk({ kind: 'purgeAll', step: 1 })}>Dọn sạch…</button>
+          </>
+        )}
+      </header>
+      <div className="ht2-body">
+        {narrow && viewer ? <div className="ht2-card ht2-view">{viewer}</div> : (
+          <>
+          <div className="ht2-card ht2-tr">
+            {note && <div className={`note ht2-note ${note.level === 'full' ? 'bad' : 'warn'}`} role="status"><div className="note-body"><span>{note.text}</span></div></div>}
+            {load === 'loading' && <div className="ht2-none" role="status"><b>Đang đọc Thùng rác…</b></div>}
+            {load === 'error' && <div className="note ht2-note bad" role="alert"><div className="note-body"><b>Chưa đọc được Thùng rác</b><span>{loadErr} Các nút khôi phục và xoá hẳn đang tắt. Hãy tạo file sao lưu rồi kiểm tra tệp dữ liệu.</span></div></div>}
 
             {load !== 'loading' && total === 0 && !readOnly && (
-              <div className="tr-empty" role="status">
-                <b>Thùng rác chưa có câu nào.</b>
+              <div className="ht2-none" role="status">
+                <b>Thùng rác trống</b>
                 <span>Câu bạn xoá khỏi Ngân hàng hoặc Kiểm tra trùng sẽ xuất hiện tại đây.</span>
                 <button type="button" className="btn btn-sm" onClick={() => go({ screen: 'bank' })}>Đi đến Ngân hàng</button>
               </div>
@@ -215,87 +208,86 @@ export function TrashScreen() {
 
             {load !== 'loading' && total > 0 && (
               <>
-                <div className="qbar tr-bar" role="search">
-                  <label className="search sm" style={{ flex: '1 1 260px' }}>
+                <div className="ht2-bar" role="search">
+                  <label className="search sm"><IcSearch size={16} />
                     <input type="search" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Tìm đề, số #, ID, LaTeX…" aria-label="Tìm trong Thùng rác" />
                   </label>
-                  <label className="qsel">Lớp
-                    <select value={String(filter.grade)} onChange={(e) => setF({ grade: e.target.value === 'all' ? 'all' : Number(e.target.value) })}>
-                      <option value="all">Tất cả</option>
+                  <label className="qsel">
+                    <select aria-label="Lớp" value={String(filter.grade)} onChange={(e) => setF({ grade: e.target.value === 'all' ? 'all' : Number(e.target.value) })}>
+                      <option value="all">Mọi lớp</option>
                       {[...new Set(items.map((t) => t.q.grade))].sort((a, b) => a - b).map((g) => <option key={g} value={g}>Lớp {g}</option>)}
                     </select>
                   </label>
-                  <label className="qsel">Loại
-                    <select value={filter.type} onChange={(e) => setF({ type: e.target.value as QType | 'all' })}>
-                      <option value="all">Tất cả</option>
+                  <label className="qsel">
+                    <select aria-label="Loại" value={filter.type} onChange={(e) => setF({ type: e.target.value as QType | 'all' })}>
+                      <option value="all">Mọi loại câu</option>
                       {TYPES.map((t) => <option key={t} value={t}>{TYPE_LABEL[t]}</option>)}
                     </select>
                   </label>
-                  <label className="qsel">Ngày xoá
-                    <select value={filter.date} onChange={(e) => setF({ date: e.target.value as DateFilter })}>
-                      {(Object.keys(DATE_LABEL) as DateFilter[]).map((d) => <option key={d} value={d}>{DATE_LABEL[d]}</option>)}
+                  <label className="qsel">
+                    <select aria-label="Ngày xoá" value={filter.date} onChange={(e) => setF({ date: e.target.value as DateFilter })}>
+                      {(Object.keys(DATE_LABEL) as DateFilter[]).map((d) => <option key={d} value={d}>{d === 'all' ? 'Xoá lúc nào cũng được' : `Xoá ${DATE_LABEL[d].toLowerCase()}`}</option>)}
                     </select>
                   </label>
-                  <label className="qsel">Trạng thái
-                    <select value={filter.status} onChange={(e) => setF({ status: e.target.value as StatusFilter })}>
-                      {(Object.keys(STATUS_LABEL) as StatusFilter[]).map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
+                  <label className="qsel">
+                    <select aria-label="Trạng thái" value={filter.status} onChange={(e) => setF({ status: e.target.value as StatusFilter })}>
+                      {(Object.keys(STATUS_LABEL) as StatusFilter[]).map((s) => <option key={s} value={s}>{s === 'all' ? 'Mọi trạng thái' : STATUS_LABEL[s]}</option>)}
                     </select>
                   </label>
-                  <label className="qsel">Sắp xếp
-                    <select value={filter.sort} onChange={(e) => setF({ sort: e.target.value as SortMode })}>
+                  <label className="qsel">
+                    <select aria-label="Sắp xếp" value={filter.sort} onChange={(e) => setF({ sort: e.target.value as SortMode })}>
                       {(Object.keys(SORT_LABEL) as SortMode[]).map((s) => <option key={s} value={s}>{SORT_LABEL[s]}</option>)}
                     </select>
                   </label>
-                  <button type="button" className="btn btn-sm" disabled={isDefaultFilter(filter) && typed === ''} onClick={clearFilter}>Xoá bộ lọc</button>
+                  {!(isDefaultFilter(filter) && typed === '') && <button type="button" className="btn btn-sm" onClick={clearFilter}>Xoá bộ lọc</button>}
                 </div>
 
-                <div className="selbar tr-sel" role="region" aria-label="Chọn nhiều câu trong Thùng rác">
-                  <span className="selbar-n">
-                    <b>Đã chọn {nf.format(counts.total)} / {nf.format(total)} câu</b>
-                    <small>{nf.format(results.length)} câu khớp bộ lọc{counts.outScope > 0 ? ` · ${nf.format(counts.outScope)} câu đã chọn nằm ngoài kết quả lọc` : ''}</small>
-                  </span>
-                  <div className="selbar-grp">
-                    <button type="button" className="btn btn-sm" disabled={pageUids.length === 0} onClick={() => setSel(ps === 'all' ? removeMany(sel, pageUids) : addMany(sel, pageUids))}>{ps === 'all' ? 'Bỏ chọn trang' : `Chọn trang (${pageUids.length})`}</button>
-                    <button type="button" className="btn btn-sm" disabled={results.length === 0 || allResultsSelected} onClick={() => setSel(addMany(sel, resultUids))}>Chọn tất cả {nf.format(results.length)} câu khớp lọc</button>
-                    <button type="button" className="btn btn-sm" disabled={sel.size === 0} onClick={() => setSel(new Set())}>Bỏ chọn tất cả</button>
-                    <span className="selbar-sep" aria-hidden="true" />
-                    <button type="button" className="btn btn-sm btn-accent" disabled={readOnly || sel.size === 0 || anyBusy([...sel])} onClick={() => setAsk({ kind: 'restore', uids: [...sel] })}>Khôi phục đã chọn</button>
-                    <button type="button" className="btn btn-sm" disabled={sel.size === 0} onClick={() => setExportQs(selectedQs())}>Xuất .tex</button>
-                    <button type="button" className="btn btn-sm btn-outline tr-danger" disabled={readOnly || sel.size === 0 || anyBusy([...sel])} onClick={() => setAsk({ kind: 'purge', uids: [...sel] })}>Xoá hẳn đã chọn…</button>
+                {sel.size > 0 && (
+                  <div className="ht2-sel" role="region" aria-label="Chọn nhiều câu trong Thùng rác">
+                    <span className="ht2-sel-n"><b>Đã chọn {nf.format(counts.total)} câu</b>{counts.outScope > 0 && <small>{nf.format(counts.outScope)} câu nằm ngoài kết quả lọc</small>}</span>
+                    {!allResultsSelected && results.length > 0 && <button type="button" className="btn btn-sm" onClick={() => setSel(addMany(sel, resultUids))}>Chọn tất cả {nf.format(results.length)} câu{isDefaultFilter(filter) ? '' : ' khớp lọc'}</button>}
+                    <button type="button" className="btn btn-sm" onClick={() => setSel(new Set())}>Bỏ chọn tất cả</button>
+                    <span className="ht2-gap" />
+                    <button type="button" className="btn btn-sm btn-outline tr-danger" disabled={readOnly || anyBusy([...sel])} onClick={() => setAsk({ kind: 'purge', uids: [...sel] })}>Xoá hẳn đã chọn…</button>
+                    <button type="button" className="btn btn-sm" onClick={() => setExportQs(selectedQs())}>Xuất .tex</button>
+                    <button type="button" className="btn btn-sm btn-accent" disabled={readOnly || anyBusy([...sel])} onClick={() => setAsk({ kind: 'restore', uids: [...sel] })}>Khôi phục đã chọn</button>
                   </div>
-                </div>
+                )}
 
-                {msg && <div className={`note ${msg.ok ? 'ok' : 'warn'}`} role="status"><div className="note-body"><span>{msg.text}</span></div></div>}
+                {msg && <div className={`note ht2-note ${msg.ok ? 'ok' : 'warn'}`} role="status"><div className="note-body"><span>{msg.text}</span></div></div>}
 
-                <div className={active && !narrow ? 'tr-split' : undefined}>
-                  <div className="tr-left">
-                    {results.length === 0 ? (
-                      <div className="tr-empty" role="status">
-                        <b>Không có câu nào khớp bộ lọc.</b>
-                        <button type="button" className="btn btn-sm" onClick={clearFilter}>Xoá bộ lọc</button>
-                      </div>
-                    ) : (
-                      <>
-                        <div className="list-head"><span><b className="lh-title">{nf.format(results.length)} câu</b> · đang xem {nf.format(pg.from)}–{nf.format(pg.to)}</span>
-                          <label className="qsel">Mỗi trang
-                            <select value={size} onChange={(e) => { setSize(Number(e.target.value)); setPage(0); }}>{PAGE_SIZES.map((n) => <option key={n} value={n}>{n} câu</option>)}</select>
-                          </label>
-                        </div>
-                        <ul className="trash-list tr-list" aria-label="Các câu trong Thùng rác">
-                          {pg.items.map((r) => <Row key={r.q.uid} r={r} on={sel.has(r.q.uid)} isActive={r.q.uid === activeUid} busy={readOnly || anyBusy([r.q.uid])} onToggle={() => setSel(toggleOne(sel, r.q.uid))} onOpen={() => setActiveUid(r.q.uid)} onRestore={() => { void restore([r.q.uid]); }} onPurge={() => setAsk({ kind: 'purge', uids: [r.q.uid] })} />)}
-                        </ul>
-                        <nav className="pager" aria-label="Phân trang">
+                {results.length === 0 ? (
+                  <div className="ht2-none" role="status">
+                    <b>Không có câu nào khớp bộ lọc</b>
+                    <button type="button" className="btn btn-sm" onClick={clearFilter}>Xoá bộ lọc</button>
+                  </div>
+                ) : (
+                  <>
+                    <div className="ht2-th">
+                      <input type="checkbox" checked={ps === 'all'} ref={(el) => { if (el) el.indeterminate = ps === 'some'; }} onChange={() => setSel(ps === 'all' ? removeMany(sel, pageUids) : addMany(sel, pageUids))} aria-label={`Chọn cả trang (${pageUids.length} câu)`} title={`Chọn cả trang (${pageUids.length} câu)`} />
+                      <span>Câu hỏi</span><span className="ht2-date">Xoá lúc</span>
+                    </div>
+                    <ul className="ht2-rows" ref={listRef} aria-label="Các câu trong Thùng rác">
+                      {pg.items.map((r) => <Row key={r.q.uid} r={r} on={sel.has(r.q.uid)} isActive={r.q.uid === activeUid} busy={readOnly || anyBusy([r.q.uid])} onToggle={() => setSel(toggleOne(sel, r.q.uid))} onOpen={() => setActiveUid(r.q.uid)} onRestore={() => { void restore([r.q.uid]); }} onPurge={() => setAsk({ kind: 'purge', uids: [r.q.uid] })} />)}
+                    </ul>
+                    <nav className="ht2-foot" aria-label="Phân trang">
+                      <span>{nf.format(pg.from)}–{nf.format(pg.to)} trong {nf.format(results.length)} câu</span>
+                      <span className="ht2-gap" />
+                      <label className="qsel"><select aria-label="Số câu mỗi trang" value={size} onChange={(e) => { setSize(Number(e.target.value)); setPage(0); }}>{PAGE_SIZES.map((n) => <option key={n} value={n}>{n} câu mỗi trang</option>)}</select></label>
+                      {pg.pages > 1 && (
+                        <>
                           <button type="button" className="btn btn-sm" disabled={pg.page === 0} onClick={() => goPage(pg.page - 1)}>‹ Trước</button>
                           <span>Trang <b>{pg.page + 1}</b> / {nf.format(pg.pages)}</span>
                           <button type="button" className="btn btn-sm" disabled={pg.page >= pg.pages - 1} onClick={() => goPage(pg.page + 1)}>Sau ›</button>
-                        </nav>
-                      </>
-                    )}
-                  </div>
-                  {active && !narrow && <aside className="tr-right">{viewer}</aside>}
-                </div>
+                        </>
+                      )}
+                    </nav>
+                  </>
+                )}
               </>
             )}
+          </div>
+          {active && !narrow && <aside className="ht2-card ht2-view">{viewer}</aside>}
           </>
         )}
       </div>
@@ -369,22 +361,25 @@ export function TrashScreen() {
 }
 
 function Row({ r, on, isActive, busy, onToggle, onOpen, onRestore, onPurge }: { r: TrashRow; on: boolean; isActive: boolean; busy: boolean; onToggle(): void; onOpen(): void; onRestore(): void; onPurge(): void }) {
-  const stem = plainSnippet(parseExTest(r.q.latex).stem, 160) || '(câu chưa có đề bài)';
+  const seq = seqLabel(r.q.seq);
+  const blank = !plainSnippet(parseExTest(r.q.latex).stem, 160);
   return (
     <li className={`${on ? 'is-checked' : ''}${isActive ? ' is-active' : ''}`}>
-      <input type="checkbox" checked={on} onChange={onToggle} aria-label={`Chọn câu ${seqLabel(r.q.seq)}`} />
-      <span className="mono tr-seq">{seqLabel(r.q.seq)}</span>
-      <span className="code-tag">{r.id6}</span>
-      <span className={`pill t-${r.q.type}`}>{TYPE_LABEL[r.q.type]}</span>
-      <button type="button" className="trash-t tr-open" title={stem} aria-current={isActive ? 'true' : undefined} onClick={onOpen}>{stem}</button>
-      <span className="tr-flags">
-        {r.inBank && <span className="chk-tag loi">Đã có trong Ngân hàng</span>}
-        {r.seqTaken && <span className="chk-tag canh">Số đã được dùng</span>}
-        {r.locationGone && <span className="chk-tag loi">Vị trí cũ không còn</span>}
+      <input type="checkbox" checked={on} onChange={onToggle} aria-label={`Chọn câu ${seq}`} />
+      <button type="button" className="ht2-open" aria-current={isActive ? 'true' : undefined} onClick={onOpen}>
+        {blank ? <span className="mk-stem">(câu chưa có đề bài)</span> : <Stem latex={r.q.latex} />}
+        <span className="ht2-meta">
+          <span className="mono">{seq}</span><span className="mono">{r.id6}</span><span>{TYPE_LABEL[r.q.type]}</span>
+          {r.inBank && <span className="is-bad">Đã có trong Ngân hàng</span>}
+          {r.seqTaken && <span className="is-warn">Số đã được dùng</span>}
+          {r.locationGone && <span className="is-bad">Vị trí cũ không còn</span>}
+        </span>
+      </button>
+      <span className="ht2-date">{dateText(r.at)}</span>
+      <span className="ht2-acts">
+        <button type="button" className="btn btn-sm" disabled={busy} onClick={onRestore}>Khôi phục</button>
+        <button type="button" className="btn btn-sm ht2-ico tr-danger" disabled={busy} title="Xoá hẳn…" aria-label={`Xoá hẳn câu ${seq}…`} onClick={onPurge}><IcTrash size={16} /></button>
       </span>
-      <span className="muted sm tr-date">{dateText(r.at)}</span>
-      <button type="button" className="btn btn-sm" disabled={busy} onClick={onRestore}>Khôi phục</button>
-      <button type="button" className="btn btn-sm btn-outline" disabled={busy} onClick={onPurge}>Xoá hẳn…</button>
     </li>
   );
 }

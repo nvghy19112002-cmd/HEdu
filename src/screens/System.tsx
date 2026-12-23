@@ -6,7 +6,8 @@ import { useApp } from '../app-context';
 import { dataSig, FREQ_LABEL, loadPrefs, runAutoBackup, savePrefs, type BackupFreq } from '../lib/autobackup';
 import { examList } from '../lib/examlib';
 import { getState } from '../lib/store';
-import { IcAlert, IcBackup, IcBank, IcCheckCircle, IcExam, IcGauge, IcInfo, IcMonitor, IcRefresh, IcSpark, IcTex } from '../components/Icons';
+import { IcAlert, IcCheckCircle } from '../components/Icons';
+import { SetRow } from '../components/SetRow';
 import { isDesktop } from '../lib/platform';
 import { getStorageMode, storageSummary } from '../lib/storage';
 import { clearTikzCache, defaultPreamble, findTeX, getSettings as getTikz, probeTeX, setSettings as setTikz, type TikzSettings } from '../lib/tikz';
@@ -31,13 +32,6 @@ import { initProfiles } from '../lib/ai/profiles';
 import { loadAiPrefs } from '../lib/ai/prefs';
 import { PANES, paneLabel, searchSettings, takePane, type PaneId } from '../lib/settingsnav';
 import { useUpdates } from '../update-context';
-
-/** Biểu tượng + màu ô vuông cho từng mục ở danh sách trái (kiểu Cài đặt hệ thống macOS). */
-const PANE_ICON: Record<PaneId, [typeof IcInfo, string]> = {
-  overview: [IcGauge, '#8E8E93'], source: [IcBank, '#007AFF'], display: [IcMonitor, '#5856D6'], latex: [IcTex, '#34C759'],
-  exam: [IcExam, '#FF9500'], ai: [IcSpark, '#AF52DE'], backup: [IcBackup, '#0A84FF'], updates: [IcRefresh, '#FF3B30'], help: [IcInfo, '#8E8E93'],
-};
-const PaneIcon = ({ id }: { id: PaneId }) => { const [I, c] = PANE_ICON[id]; return <i className="ht-ic" style={{ background: c }} aria-hidden="true"><I size={13} /></i>; };
 
 function readFile(file: File): Promise<string> {
   return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = () => rej(r.error); r.readAsText(file, 'utf-8'); });
@@ -141,10 +135,13 @@ export function SystemScreen() {
   // ---- khung danh mục (PR-5): chỉ đổi cách SẮP XẾP; mọi trạng thái/giá trị cài đặt ở trên giữ nguyên khi chuyển mục
   const [pane, setPane] = useState<PaneId>(() => takePane() ?? 'overview');
   const [q, setQ] = useState('');
+  /** tăng mỗi lần bấm, để tìm một khung ngay trong mục đang mở vẫn nhảy tới */
+  const [hop, setHop] = useState(0);
   /** số cấu hình AI đã có khoá / đang dùng (null = chưa rõ) */
   const [aiInfo, setAiInfo] = useState<{ saved: number; total: number; active: string | null } | null>(null);
   const found = searchSettings(q);
-  const jump = useRef<string | null>(null);
+  // mở thẳng mục sao lưu chỉ có từ nút “Nhập gần đây” ở màn Nhập đề ⇒ tới luôn Nhật ký nhập
+  const jump = useRef<string | null>(pane === 'backup' ? 'Nhật ký nhập' : null);
   useEffect(() => {
     if (!desktop) return;
     void initProfiles().then(async (st) => {
@@ -159,9 +156,9 @@ export function SystemScreen() {
     if (!t) return;
     jump.current = null;
     const el = [...document.querySelectorAll<HTMLElement>('section[aria-label]')].find((e) => e.getAttribute('aria-label') === t);
-    if (el) { el.scrollIntoView({ block: 'start' }); const f = el.querySelector<HTMLElement>('button, input, select, textarea, summary'); f?.focus({ preventScroll: true }); }
-  }, [pane]);
-  const open = (id: PaneId, target = '') => { jump.current = target || null; setPane(id); setQ(''); };
+    if (el) { el.scrollIntoView({ block: 'start' }); setTimeout(() => el.scrollIntoView({ block: 'start' }), 350); /* các khung phía trên nạp xong mới đủ cao */ const f = el.querySelector<HTMLElement>('button, input, select, textarea, summary'); f?.focus({ preventScroll: true }); }
+  }, [pane, hop]);
+  const open = (id: PaneId, target = '') => { jump.current = target || null; setHop((n) => n + 1); setPane(id); setQ(''); };
   const aiPrefs = loadAiPrefs();
   const diag = () => [
     `HEdu ${up.info ? `v${up.info.version}` : 'bản xem thử trên trình duyệt'} (kênh ${up.channel})`,
@@ -178,33 +175,47 @@ export function SystemScreen() {
   const is = (id: PaneId) => pane === id;
   const store = storageSummary(getStorageMode(), up.info?.dataDir);
 
+  const autoText = autoPrefs.last ? `Lần sao lưu tự động gần nhất: ${new Date(autoPrefs.last).toLocaleString('vi-VN')}` : 'Chưa sao lưu tự động lần nào';
+  const backupNow = () => {
+    setAutoBusy(true);
+    void (async () => {
+      const st = getState();
+      const sig = dataSig({ count: st.questions.length, maxUpdated: st.questions.reduce((m, q) => Math.max(m, q.updatedAt), 0) }, await examList().catch(() => []));
+      const r = await runAutoBackup(sig, Date.now(), true);
+      setAutoPrefs(loadPrefs());
+      toast(r.message || 'Không có gì để sao lưu.');
+      setAutoBusy(false);
+    })();
+  };
+  const trashRow = (
+    <SetRow t={`${trashN.toLocaleString('vi-VN')} câu trong Thùng rác`} d="Câu đã xoá được giữ cho tới khi bạn chủ động xoá hẳn.">
+      <button type="button" className="btn btn-sm" onClick={() => go({ screen: 'trash' })}>Mở Thùng rác</button>
+    </SetRow>
+  );
+
   return (
-    <div className="ht">
-      <header className="page-head g3-head ht-head">
-        <div className="g3-crumb">
-          <h1>Cài đặt</h1>
-          <span className="tsx-sep">/</span>
-          <span className="g3-sub">{paneLabel(pane)}</span>
-        </div>
+    <div className="ht ht2">
+      <header className="page-head dt-head elb-head">
+        <div className="te-title"><h1>Cài đặt</h1></div>
       </header>
 
-      <div className="set-shell ht-shell">
-        <nav className="set-nav ht-nav" aria-label="Các mục Cài đặt">
+      <div className="ht2-body">
+        <nav className="ht2-card ht2-nav" aria-label="Các mục Cài đặt">
           <label className="search sm set-search">
             <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm cài đặt…" title="Tìm theo tên: TeX Live, API, sao lưu…" aria-label="Tìm cài đặt" />
           </label>
           {q.trim() ? (
-            <ul className="set-results" aria-label="Kết quả tìm cài đặt">
+            <ul className="set-results ht2-list" aria-label="Kết quả tìm cài đặt">
               {found.length === 0 && <li className="sys-hint">Không có cài đặt nào khớp.</li>}
-              {found.map((e, i) => <li key={i}><button type="button" onClick={() => open(e.pane, e.target)}><PaneIcon id={e.pane} /><span><b>{e.label}</b><small>{paneLabel(e.pane)}</small></span></button></li>)}
+              {found.map((e, i) => <li key={i}><button type="button" onClick={() => open(e.pane, e.target)}><span><b>{e.label}</b><small>{paneLabel(e.pane)}</small></span></button></li>)}
             </ul>
           ) : (
-            <ul className="set-list">
-              {PANES.map((p) => <li key={p.id}><button type="button" className={is(p.id) ? 'is-on' : undefined} aria-current={is(p.id) ? 'page' : undefined} onClick={() => open(p.id)}><PaneIcon id={p.id} />{p.label}</button></li>)}
+            <ul className="set-list ht2-list">
+              {PANES.map((p) => <li key={p.id}><button type="button" className={is(p.id) ? 'is-on' : undefined} aria-current={is(p.id) ? 'page' : undefined} onClick={() => open(p.id)}>{p.label}</button></li>)}
             </ul>
           )}
         </nav>
-      <div className="simple set-body ht-body">
+      <div className="ht2-card ht2-main" key={pane}><div className="ht2-in-col">
         {!desktop && (
           <div className="note warn">
             <IcAlert />
@@ -213,109 +224,63 @@ export function SystemScreen() {
         )}
 
         {is('overview') && (
-          <div className="set-cards ht-group">
-            <section className="panel" aria-label="Phiên bản HEdu">
-              <h2>Phiên bản HEdu</h2>
-              <span className="sys-hint"><b className="mono">{up.info ? `v${up.info.version}` : 'bản xem thử'}</b> · kênh {up.channel === 'beta' ? 'beta' : up.channel === 'stable' ? 'chính thức' : up.channel}{up.checkedAt ? ` · kiểm tra lúc ${when(up.checkedAt)}` : ' · chưa kiểm tra bản mới trong phiên này'}</span>
-              <div className="head-actions"><button type="button" className="btn btn-sm" onClick={() => open('updates', 'Phiên bản và cập nhật')}>Đi tới Cập nhật</button></div>
-            </section>
-            <section className="panel" aria-label="Ngân hàng đang dùng">
-              <h2>Ngân hàng đang dùng</h2>
-              <span className="sys-hint"><b>{questions.length.toLocaleString('vi-VN')}</b> câu · lưu bằng <b>{store.label}</b>{store.path ? <> · <span className="mono" style={{ wordBreak: 'break-all' }}>{store.path}</span></> : null}</span>
-              <div className="head-actions"><button type="button" className="btn btn-sm" onClick={() => open('source', 'Nguồn dữ liệu')}>Xem nguồn dữ liệu</button></div>
-            </section>
-            <section className="panel" aria-label="TeX Live">
-              <h2>TeX Live</h2>
-              <span className="sys-hint">{tikz.texBin.trim() ? <>Đường dẫn: <span className="mono" style={{ wordBreak: 'break-all' }}>{tikz.texBin}</span></> : 'Chưa đặt đường dẫn (dùng TeX Live trong PATH nếu có).'} · {texMsg === null ? 'Chưa kiểm tra trong phiên này' : texOk ? 'Đã thử: sẵn sàng' : 'Lần thử gần nhất: chưa đạt'}</span>
-              <div className="head-actions"><button type="button" className="btn btn-sm" onClick={() => open('latex', 'Vẽ hình TikZ')}>Mở LaTeX & TikZ</button></div>
-            </section>
-            <section className="panel" aria-label="AI Gemini (tóm tắt)">
-              <h2>AI Gemini</h2>
-              <span className="sys-hint">{!desktop ? 'Chỉ dùng được trong bản cài trên Windows.' : aiText} · gửi câu hỏi lên AI: {aiPrefs.consent ? 'đã đồng ý (mỗi lượt vẫn hỏi lại)' : 'đang tắt'}</span>
-              <div className="head-actions"><button type="button" className="btn btn-sm" onClick={() => open('ai', 'AI (Gemini)')}>Mở AI Gemini</button></div>
-            </section>
-            <section className="panel" aria-label="Sức khoẻ ngân hàng">
-              <h2>Sức khoẻ ngân hàng</h2>
-              <span className="sys-hint">Quét mọi câu: lỗi xem trước, đáp án không đọc được, chưa phân loại, chưa kiểm tra… (chỉ đọc, không sửa gì). Cũng có ở mục Sức khoẻ trên thanh bên trái.</span>
-              <div className="head-actions"><button type="button" className="btn btn-sm" onClick={() => go({ screen: 'health' })}>Mở bảng sức khoẻ</button></div>
-            </section>
-            <section className="panel" aria-label="Sao lưu (tóm tắt)">
-              <h2>Sao lưu</h2>
-              <span className="sys-hint">{!desktop ? 'Sao lưu trước cập nhật chỉ có trong bản cài trên Windows.' : backup ? `Bản trước cập nhật: ${backup.kind === 'swapped' ? 'dữ liệu trước lần khôi phục gần nhất' : `trước khi lên v${backup.toVersion}`} · ${when(backup.at * 1000)}` : 'Chưa có bản sao lưu trước cập nhật.'}</span>
-              <div className="head-actions"><button type="button" className="btn btn-sm" onClick={() => open('backup', 'Sao lưu thủ công')}>Tạo / khôi phục file sao lưu</button></div>
-              {desktop && (
-                <div className="head-actions" style={{ marginTop: 8, alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                  <label className="lbl" style={{ display: 'flex', gap: 6, alignItems: 'center' }}>Sao lưu tự động
-                    <select className="sel" value={autoPrefs.freq} onChange={(e) => { const p = { ...autoPrefs, freq: e.target.value as BackupFreq }; setAutoPrefs(p); savePrefs(p); }}>
-                      {(Object.keys(FREQ_LABEL) as BackupFreq[]).map((k) => <option key={k} value={k}>{FREQ_LABEL[k]}</option>)}
-                    </select>
-                  </label>
-                  <button type="button" className="btn btn-sm" disabled={autoBusy} onClick={() => {
-                    setAutoBusy(true);
-                    void (async () => {
-                      const st = getState();
-                      const sig = dataSig({ count: st.questions.length, maxUpdated: st.questions.reduce((m, q) => Math.max(m, q.updatedAt), 0) }, await examList().catch(() => []));
-                      const r = await runAutoBackup(sig, Date.now(), true);
-                      setAutoPrefs(loadPrefs());
-                      toast(r.message || 'Không có gì để sao lưu.');
-                      setAutoBusy(false);
-                    })();
-                  }}>{autoBusy ? 'Đang sao lưu…' : 'Sao lưu ngay'}</button>
-                  <span className="sys-hint">{autoPrefs.last ? `Lần gần nhất: ${new Date(autoPrefs.last).toLocaleString('vi-VN')}.` : 'Chưa sao lưu tự động lần nào.'} Chỉ sao lưu khi dữ liệu có thay đổi; mỗi loại giữ 5 bản gần nhất.</span>
-                </div>
-              )}
-            </section>
-            <section className="panel" aria-label="Thùng rác (tóm tắt)">
-              <h2>Thùng rác</h2>
-              <span className="sys-hint">{trashN.toLocaleString('vi-VN')} câu đang được giữ lại.</span>
-              <div className="head-actions"><button type="button" className="btn btn-sm" onClick={() => go({ screen: 'trash' })}>Mở Thùng rác ({trashN} câu)</button></div>
-            </section>
-          </div>
+          <section className="panel" aria-label="Tổng quan">
+            <h2>Tổng quan</h2>
+            <div className="ht2-set">
+              <SetRow t={<>HEdu {up.info ? `v${up.info.version}` : '(bản xem thử)'}</>} d={<>Kênh {up.channel === 'beta' ? 'beta' : up.channel === 'stable' ? 'chính thức' : up.channel}{up.checkedAt ? `, kiểm tra lúc ${when(up.checkedAt)}` : ', chưa kiểm tra bản mới trong phiên này'}</>}>
+                <button type="button" className="btn btn-sm" onClick={() => open('updates', 'Phiên bản và cập nhật')}>Đi tới Cập nhật</button>
+              </SetRow>
+              <SetRow t={`${questions.length.toLocaleString('vi-VN')} câu trong ngân hàng`} d={<>Lưu bằng {store.label}{store.path ? <>, <span className="ht2-path">{store.path}</span></> : null}</>}>
+                <button type="button" className="btn btn-sm" onClick={() => open('source', 'Nguồn dữ liệu')}>Xem nguồn dữ liệu</button>
+              </SetRow>
+              <SetRow t="Sao lưu" d={!desktop ? 'Sao lưu tự động chỉ có trong bản cài trên Windows.' : <>{autoText}. {backup ? `Bản trước cập nhật: ${backup.kind === 'swapped' ? 'dữ liệu trước lần khôi phục gần nhất' : `trước khi lên v${backup.toVersion}`}, ${when(backup.at * 1000)}.` : 'Chưa có bản sao lưu trước cập nhật.'}</>}>
+                <button type="button" className="btn btn-sm" onClick={() => open('backup')}>Sao lưu, khôi phục</button>
+              </SetRow>
+              <SetRow t="TeX Live" d={<>{tikz.texBin.trim() ? <span className="ht2-path">{tikz.texBin}</span> : 'Chưa đặt đường dẫn (dùng TeX Live trong PATH nếu có)'}. {texMsg === null ? 'Chưa kiểm tra trong phiên này.' : texOk ? 'Đã thử: sẵn sàng.' : 'Lần thử gần nhất: chưa đạt.'}</>}>
+                <button type="button" className="btn btn-sm" onClick={() => open('latex', 'Vẽ hình TikZ')}>Mở LaTeX & TikZ</button>
+              </SetRow>
+              <SetRow t="AI Gemini" d={<>{!desktop ? 'Chỉ dùng được trong bản cài trên Windows.' : `${aiText}.`.replace(/\.\.$/, '.')} Gửi câu hỏi lên AI: {aiPrefs.consent ? 'đã đồng ý (mỗi lượt vẫn hỏi lại)' : 'đang tắt'}.</>}>
+                <button type="button" className="btn btn-sm" onClick={() => open('ai', 'AI (Gemini)')}>Mở AI Gemini</button>
+              </SetRow>
+              <SetRow t="Sức khoẻ ngân hàng" d="Quét mọi câu để tìm lỗi xem trước, đáp án không đọc được, câu chưa phân loại… Chỉ đọc, không sửa gì.">
+                <button type="button" className="btn btn-sm" onClick={() => go({ screen: 'health' })}>Mở bảng sức khoẻ</button>
+              </SetRow>
+              {trashRow}
+            </div>
+          </section>
         )}
 
         {is('source') && (
           <section className="panel" aria-label="Nguồn dữ liệu">
-            <h2>Nguồn dữ liệu</h2>
-            <span className="sys-hint"><b>Đang dùng:</b> ngân hàng HEdu cục bộ, lưu bằng <b>{store.label}</b>. {questions.length.toLocaleString('vi-VN')} câu.</span>
-            <span className="sys-hint">{store.detail}</span>
-            <span className="sys-hint"><b>Nơi lưu:</b> {store.path ? <span className="mono" style={{ wordBreak: 'break-all' }}>{store.path}</span> : 'trình duyệt này (không phải dữ liệu thật)'}</span>
-            <span className="sys-hint">Sao lưu và khôi phục từ file nằm ở mục Dữ liệu & sao lưu.</span>
-            <div className="head-actions"><button type="button" className="btn btn-sm" onClick={() => open('backup')}>Đi tới Dữ liệu & sao lưu</button></div>
-            <details>
-              <summary style={{ cursor: 'pointer', fontSize: 13, color: 'var(--ink-2)' }}>Nhiều nguồn dữ liệu (dự kiến)</summary>
-              <span className="sys-hint">HEdu hiện chỉ làm việc với một ngân hàng cục bộ. Quản lý nhiều nguồn là tính năng khác, chưa có trong bản này nên không có nút thao tác.</span>
-            </details>
+            <h2>Ngân hàng đang dùng</h2>
+            <div className="ht2-set">
+              <SetRow t={`${questions.length.toLocaleString('vi-VN')} câu, lưu bằng ${store.label}`} d={store.detail} />
+              <SetRow t="Nơi lưu" d={store.path ? <span className="ht2-path">{store.path}</span> : 'Trình duyệt này (không phải dữ liệu thật)'} />
+              <SetRow t="Sao lưu và khôi phục" d="Nằm ở mục Dữ liệu & sao lưu.">
+                <button type="button" className="btn btn-sm" onClick={() => open('backup')}>Đi tới Dữ liệu & sao lưu</button>
+              </SetRow>
+            </div>
+            <span className="sys-hint">HEdu hiện chỉ làm việc với một ngân hàng trên máy này; chưa quản lý được nhiều nguồn dữ liệu.</span>
           </section>
         )}
 
         {is('updates') && (<>
         <section className="panel" aria-label="Phiên bản và cập nhật">
-          <div className="sys-row">
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-              <h2>Phiên bản và cập nhật</h2>
-              <span style={{ fontSize: 14, color: 'var(--ink-2)' }}>
-                Đang dùng <b className="mono" style={{ color: 'var(--ink)' }}>{up.info ? `v${up.info.version}` : 'bản xem thử'}</b>
-                {up.channel === 'beta' && <span className="pill" style={{ background: 'var(--warn-bg)', color: 'var(--warn)', marginLeft: 8 }}>beta</span>}
-              </span>
-            </div>
-            <div className="seg" role="group" aria-label="Kênh cập nhật">
-              {(['stable', 'beta'] as Channel[]).map((c) => (
-                <button key={c} type="button" aria-pressed={up.channel === c} disabled={!desktop || busy} onClick={() => up.setChannel(c)}>{CHANNEL_LABEL[c]}</button>
-              ))}
-            </div>
-          </div>
-          <span className="sys-hint">
-            {up.channel === 'stable'
+          <h2>Phiên bản và cập nhật</h2>
+          <div className="ht2-set">
+            <SetRow t={<>HEdu {up.info ? `v${up.info.version}` : '(bản xem thử)'}</>} d={up.checkedAt && !up.checking && !up.error && !up.available ? <span className="ht2-ok"><IcCheckCircle size={15} />Đang dùng bản mới nhất, kiểm tra lúc {when(up.checkedAt)}</span> : up.available ? 'Có bản mới, xem bên dưới.' : 'Chưa kiểm tra bản mới trong phiên này.'}>
+              {phase === 'idle' && !up.available && <button type="button" className="btn btn-dark" disabled={!desktop || up.checking} onClick={() => void up.check()}>{up.checking ? 'Đang kiểm tra…' : 'Kiểm tra cập nhật'}</button>}
+            </SetRow>
+            <SetRow t="Kênh cập nhật" d={up.channel === 'stable'
               ? 'Kênh chính thức chỉ nhận các bản đã được thử kỹ.'
-              : 'Kênh thử nghiệm nhận bản mới sớm hơn để bạn dùng thử trước khi phát hành chính thức. Có thể còn lỗi nhỏ; dữ liệu luôn được sao lưu trước mỗi lần cập nhật.'}
-          </span>
-
-          {phase === 'idle' && !up.available && (
-            <div className="head-actions" style={{ alignItems: 'center' }}>
-              <button type="button" className="btn btn-dark" disabled={!desktop || up.checking} onClick={() => void up.check()}>{up.checking ? 'Đang kiểm tra…' : 'Kiểm tra cập nhật'}</button>
-              {up.checkedAt && !up.checking && !up.error && <span className="okmark"><IcCheckCircle size={16} />Đang dùng bản mới nhất · kiểm tra lúc {when(up.checkedAt)}</span>}
-            </div>
-          )}
+              : 'Kênh thử nghiệm nhận bản mới sớm hơn, có thể còn lỗi nhỏ; dữ liệu luôn được sao lưu trước mỗi lần cập nhật.'}>
+              <div className="seg" role="group" aria-label="Kênh cập nhật">
+                {(['stable', 'beta'] as Channel[]).map((c) => (
+                  <button key={c} type="button" aria-pressed={up.channel === c} disabled={!desktop || busy} onClick={() => up.setChannel(c)}>{CHANNEL_LABEL[c]}</button>
+                ))}
+              </div>
+            </SetRow>
+          </div>
           {up.error && phase === 'idle' && <div className="note bad"><IcAlert /><div className="note-body"><b>Không kiểm tra được</b><span>{up.error}</span></div></div>}
 
           {up.available && phase === 'idle' && (
@@ -345,14 +310,14 @@ export function SystemScreen() {
           )}
           {installErr && <div className="note bad"><IcAlert /><div className="note-body"><b>Chưa cập nhật được</b><span>{installErr}</span></div></div>}
 
-          <div className="divider" />
-          <div className="sys-row">
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
-              <h2 style={{ fontSize: 14 }}>Quay lại phiên bản trước</h2>
-              <span className="sys-hint">Dùng khi bản mới có lỗi. Lưu ý: từ v0.1.0-beta.15 dữ liệu đổi cấu trúc nên bản cũ hơn không mở được — khi đó khôi phục từ “Sao lưu trước cập nhật” bên dưới.</span>
-            </div>
-            {prev.state === 'none' && <button type="button" className="btn btn-sm" disabled={!desktop || busy} onClick={() => void findPrevious()}>Xem bản trước</button>}
-            {prev.state === 'checking' && <span className="sys-hint">Đang tìm…</span>}
+        </section>
+        <section className="panel" aria-label="Quay lại phiên bản trước">
+          <h2>Quay lại phiên bản trước</h2>
+          <div className="ht2-set">
+            <SetRow t="Dùng khi bản mới có lỗi" d="Từ v0.1.0-beta.15 dữ liệu đổi cấu trúc nên bản cũ hơn không mở được; khi đó khôi phục từ “Sao lưu trước cập nhật” ở mục Dữ liệu & sao lưu.">
+              {prev.state === 'none' && <button type="button" className="btn btn-sm" disabled={!desktop || busy} onClick={() => void findPrevious()}>Xem bản trước</button>}
+              {prev.state === 'checking' && <span className="sys-hint">Đang tìm…</span>}
+            </SetRow>
           </div>
           {prev.state === 'missing' && <span className="sys-hint" role="status">{prev.msg}</span>}
           {prev.state === 'found' && prev.info && (
@@ -360,7 +325,7 @@ export function SystemScreen() {
               <IcAlert />
               <div className="note-body" style={{ flex: 1 }}>
                 <b>Bản trước: v{prev.info.version}</b>
-                <span>Bạn đang dùng v{prev.info.currentVersion}. Nếu bản cũ không đọc được dữ liệu mới, dùng mục “Sao lưu trước cập nhật” bên dưới để khôi phục dữ liệu.</span>
+                <span>Bạn đang dùng v{prev.info.currentVersion}. Nếu bản cũ không đọc được dữ liệu mới, dùng “Sao lưu trước cập nhật” ở mục Dữ liệu & sao lưu để khôi phục dữ liệu.</span>
                 <div className="head-actions" style={{ marginTop: 8 }}>
                   {confirmRollback ? (
                     <>
@@ -379,51 +344,60 @@ export function SystemScreen() {
         </>)}
 
         {is('backup') && (<>
+        {desktop && (
+          <section className="panel" aria-label="Sao lưu tự động">
+            <h2>Sao lưu tự động</h2>
+            <div className="ht2-set">
+              <SetRow t="Lịch sao lưu" d="Chỉ sao lưu khi dữ liệu có thay đổi; mỗi loại giữ 5 bản gần nhất.">
+                <select className="sel" aria-label="Sao lưu tự động" value={autoPrefs.freq} onChange={(e) => { const p = { ...autoPrefs, freq: e.target.value as BackupFreq }; setAutoPrefs(p); savePrefs(p); }}>
+                  {(Object.keys(FREQ_LABEL) as BackupFreq[]).map((k) => <option key={k} value={k}>{FREQ_LABEL[k]}</option>)}
+                </select>
+              </SetRow>
+              <SetRow t="Sao lưu ngay bây giờ" d={`${autoText}.`}>
+                <button type="button" className="btn btn-sm" disabled={autoBusy} onClick={backupNow}>{autoBusy ? 'Đang sao lưu…' : 'Sao lưu ngay'}</button>
+              </SetRow>
+            </div>
+          </section>
+        )}
         {isSqlite() && <SqlitePanel />}
-        <ImportLogPanel />
-        <KhoHinhPanel />
         <section className="panel" aria-label="Sao lưu trước cập nhật">
           <h2>Sao lưu trước cập nhật</h2>
-          <span className="sys-hint">Trước mỗi lần cập nhật, app tự chép dữ liệu sang một bản sao lưu. Chỉ giữ đúng một bản gần nhất; bản cũ hơn bị xoá để không chiếm chỗ.</span>
-          {backup ? (
-            <div className="id-card" style={{ alignItems: 'flex-start' }}>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                <b style={{ fontSize: 14 }}>{backup.kind === 'swapped' ? 'Dữ liệu trước lần khôi phục gần nhất' : `Trước khi lên v${backup.toVersion}`}</b>
-                <small>Từ app v{backup.fromVersion} · {when(backup.at * 1000)} · {formatBytes(backup.bytes)}</small>
-              </div>
-            </div>
-          ) : (
-            <span className="sys-hint" role="status">{desktop ? 'Chưa có. Bản sao lưu sẽ xuất hiện sau lần cập nhật đầu tiên.' : 'Chỉ có trong bản cài trên Windows.'}</span>
-          )}
-          {backup && (
-            <div className="head-actions">
-              {confirmRestore ? (
-                <>
-                  <button type="button" className="btn btn-accent btn-sm" onClick={async () => { try { await restoreBackup(); } catch (e) { setRestoreErr(friendlyError(e, 'restore')); setConfirmRestore(false); } }}>Xác nhận khôi phục</button>
-                  <button type="button" className="btn btn-sm" onClick={() => setConfirmRestore(false)}>Huỷ</button>
-                </>
-              ) : (
-                <button type="button" className="btn btn-outline btn-sm" onClick={() => setConfirmRestore(true)}>Khôi phục dữ liệu về bản này</button>
-              )}
-            </div>
-          )}
+          <div className="ht2-set">
+            {backup ? (
+              <SetRow t={backup.kind === 'swapped' ? 'Dữ liệu trước lần khôi phục gần nhất' : `Trước khi lên v${backup.toVersion}`} d={`Từ app v${backup.fromVersion}, ${when(backup.at * 1000)}, ${formatBytes(backup.bytes)}. Chỉ giữ một bản gần nhất.`}>
+                {confirmRestore ? (
+                  <>
+                    <button type="button" className="btn btn-accent btn-sm" onClick={async () => { try { await restoreBackup(); } catch (e) { setRestoreErr(friendlyError(e, 'restore')); setConfirmRestore(false); } }}>Xác nhận khôi phục</button>
+                    <button type="button" className="btn btn-sm" onClick={() => setConfirmRestore(false)}>Huỷ</button>
+                  </>
+                ) : (
+                  <button type="button" className="btn btn-outline btn-sm" onClick={() => setConfirmRestore(true)}>Khôi phục dữ liệu về bản này</button>
+                )}
+              </SetRow>
+            ) : (
+              <SetRow t="Chưa có bản nào" d={desktop ? 'Trước mỗi lần cập nhật, app tự chép dữ liệu sang một bản sao lưu và chỉ giữ một bản gần nhất.' : 'Chỉ có trong bản cài trên Windows.'} />
+            )}
+          </div>
           {confirmRestore && <span className="sys-hint">Dữ liệu hiện tại sẽ trở thành bản sao lưu, nên nếu bấm nhầm bạn vẫn khôi phục lại được.</span>}
           {restoreErr && <div className="note bad"><IcAlert /><div className="note-body"><b>Không khôi phục được</b><span>{restoreErr}</span></div></div>}
         </section>
 
         <section className="panel" aria-label="Sao lưu thủ công">
-          <h2>Sao lưu thủ công</h2>
-          <span className="sys-hint">Ngân hàng hiện có <b style={{ color: 'var(--ink)' }}>{questions.length} câu</b>. File sao lưu JSON gồm câu hỏi, cây mục lục, quyết định dò trùng, Thùng rác, nhãn chuẩn, <b>trạng thái xác minh ID</b> (Dạng, mức độ) và <b>mẫu ma trận đề</b>. Khôi phục sẽ <b>thay</b> ngân hàng và <b>gộp</b> các phần phụ; file không gồm các điểm khôi phục. Muốn sao lưu <b>nguyên trạng đầy đủ</b> (kèm kiểm toàn vẹn), dùng “Lưu bản chụp .db” ở mục Lưu trữ SQLite.</span>
-          <div className="head-actions">
-            <button type="button" className="btn btn-dark btn-sm" onClick={async () => { if (!decisionsLoaded()) await loadDecisions(); if (!idReviewLoaded()) await loadIdReview(); if (!templatesLoaded()) await loadTemplates(); showFile({ title: 'Bản sao lưu ngân hàng', name: `hedu-sao-luu-${today}.json`, text: exportBackup(), mime: 'application/json' }); }}>Tạo file sao lưu</button>
-            <button type="button" className="btn btn-outline btn-sm" onClick={() => file.current?.click()}>Khôi phục từ file…</button>
+          <h2>Sao lưu ra file</h2>
+          <div className="ht2-set">
+            <SetRow t="Tạo file sao lưu" d={<>File JSON gồm {questions.length.toLocaleString('vi-VN')} câu hỏi, cây mục lục, quyết định dò trùng, Thùng rác, nhãn chuẩn, trạng thái xác minh ID và mẫu ma trận đề; không gồm các điểm khôi phục.{isSqlite() && ' Muốn sao lưu đầy đủ, dùng “Lưu bản chụp .db” ở trên.'}</>}>
+              <button type="button" className="btn btn-dark btn-sm" onClick={async () => { if (!decisionsLoaded()) await loadDecisions(); if (!idReviewLoaded()) await loadIdReview(); if (!templatesLoaded()) await loadTemplates(); showFile({ title: 'Bản sao lưu ngân hàng', name: `hedu-sao-luu-${today}.json`, text: exportBackup(), mime: 'application/json' }); }}>Tạo file sao lưu</button>
+            </SetRow>
+            <SetRow t="Khôi phục từ file" d={<><strong>Thay toàn bộ</strong> ngân hàng hiện tại bằng nội dung file; quyết định “giữ cả hai”, Thùng rác và nhãn chuẩn thì gộp thêm, không xoá gì.</>}>
+              <button type="button" className="btn btn-outline btn-sm" onClick={() => file.current?.click()}>Khôi phục từ file…</button>
+            </SetRow>
+          </div>
             <input ref={file} type="file" accept=".json" hidden onChange={async (e) => {
               const f = e.target.files?.[0];
               e.target.value = '';
               if (!f) return;
               try { setPendingFile({ name: f.name, text: await readFile(f) }); setFileErr(null); } catch (x) { setFileErr((x as Error).message); }
             }} />
-          </div>
           {pendingFile && (
             <div className="note warn" role="alertdialog" aria-label="Xác nhận khôi phục từ file">
               <IcAlert />
@@ -444,36 +418,28 @@ export function SystemScreen() {
             </div>
           )}
           {fileErr && <div className="note bad"><IcAlert /><div className="note-body"><b>Không khôi phục được</b><span>{fileErr}</span></div></div>}
-          <span className="sys-hint">Khôi phục từ file sẽ thay toàn bộ ngân hàng hiện tại. Bản sao lưu gồm câu hỏi, khung chương trình, quyết định “giữ cả hai” của Kiểm tra trùng, thùng rác và nhãn chuẩn; khi khôi phục, phần quyết định/thùng rác được GỘP vào dữ liệu đang có (không xoá gì).</span>
         </section>
 
         <section className="panel" aria-label="Thùng rác">
           <h2>Thùng rác</h2>
-          <span className="sys-hint">Câu đã xoá nằm trong Thùng rác cho tới khi bạn chủ động xoá hẳn. Xem, tìm, khôi phục và xoá hẳn ở màn riêng.</span>
-          <div className="head-actions">
-            <button type="button" className="btn btn-sm" onClick={() => go({ screen: 'trash' })}>Mở Thùng rác ({trashN} câu)</button>
-          </div>
+          <div className="ht2-set">{trashRow}</div>
         </section>
 
+        <ImportLogPanel />
+        <KhoHinhPanel />
         </>)}
 
         {is('source') && (
         <section className="panel" aria-label="Dữ liệu">
-          <h2>Dữ liệu</h2>
-          {desktop ? (
-            <>
-              <span className="sys-hint">Dữ liệu nằm ngoài thư mục cài đặt nên cập nhật hay cài lại app không làm mất.{up.info && <> Vị trí: <span className="mono" style={{ wordBreak: 'break-all' }}>{up.info.dataDir}</span></>}</span>
-              <div className="head-actions">
-                {/* Câu mẫu chỉ để thử khi kho còn trống: kho thật đã có câu thì không cho trộn câu mẫu vào (26/11/2026). */}
-                {questions.length === 0
-                  ? <button type="button" className="btn btn-sm" onClick={() => toast(`Đã thêm ${addSamples()} câu mẫu.`)}>Nạp 15 câu mẫu Toán 12</button>
-                  : <span className="sys-hint">Kho đang có {questions.length.toLocaleString('vi-VN')} câu nên không nạp câu mẫu (tránh lẫn câu thử với câu thật).</span>}
-              </div>
-            </>
-          ) : (
-            <>
-              <span className="sys-hint">Bản xem thử đi kèm 15 câu Toán 12 mẫu. Đưa ngân hàng về đúng bộ mẫu ban đầu (xoá câu bạn đã thêm).</span>
-              <div className="head-actions">
+          <h2>Câu mẫu</h2>
+          <div className="ht2-set">
+            {desktop ? (
+              // Câu mẫu chỉ để thử khi kho còn trống: kho thật đã có câu thì không cho trộn câu mẫu vào (26/11/2026).
+              questions.length === 0
+                ? <SetRow t="15 câu mẫu Toán 12" d="Để thử app khi kho còn trống."><button type="button" className="btn btn-sm" onClick={() => toast(`Đã thêm ${addSamples()} câu mẫu.`)}>Nạp 15 câu mẫu Toán 12</button></SetRow>
+                : <SetRow t="Không nạp câu mẫu" d={`Kho đang có ${questions.length.toLocaleString('vi-VN')} câu nên không nạp, tránh lẫn câu thử với câu thật.`} />
+            ) : (
+              <SetRow t="Đặt lại dữ liệu mẫu" d="Đưa ngân hàng về đúng 15 câu Toán 12 ban đầu (xoá câu bạn đã thêm).">
                 {armedReset ? (
                   <>
                     <button type="button" className="btn btn-accent btn-sm" onClick={() => { resetToSample(); setArmedReset(false); toast('Đã đưa về dữ liệu mẫu.'); }}>Xác nhận đặt lại</button>
@@ -482,9 +448,10 @@ export function SystemScreen() {
                 ) : (
                   <button type="button" className="btn btn-outline btn-sm" onClick={() => setArmedReset(true)}>Đặt lại dữ liệu mẫu</button>
                 )}
-              </div>
-            </>
-          )}
+              </SetRow>
+            )}
+          </div>
+          {desktop && <span className="sys-hint">Dữ liệu nằm ngoài thư mục cài đặt nên cập nhật hay cài lại app không làm mất.{up.info && <> Vị trí: <span className="ht2-path">{up.info.dataDir}</span></>}</span>}
         </section>
 
         )}
@@ -503,36 +470,37 @@ export function SystemScreen() {
         <section className="panel" aria-label="Vẽ hình TikZ">
           <h2>Vẽ hình TikZ bằng TeX Live</h2>
           <span className="sys-hint">
-            App gọi <span className="mono">{tikz.engine === 'pdflatex' ? 'latex' : tikz.engine}</span> rồi <span className="mono">dvisvgm</span> trên máy bạn để dịch mỗi hình thành ảnh SVG.
-            Hình đã dịch được nhớ lại nên lần sau hiện ngay. Cần TeX Live (hoặc MiKTeX) đã cài và nằm trong PATH.
+            App gọi <span className="mono">{tikz.engine === 'pdflatex' ? 'latex' : tikz.engine}</span> rồi <span className="mono">dvisvgm</span> trên máy bạn để dịch mỗi hình thành ảnh. Cần đã cài TeX Live (hoặc MiKTeX).
           </span>
-          <div className="head-actions">
-            <button type="button" className="btn btn-dark btn-sm" disabled={!desktop || probing} onClick={() => void checkTeX()}>
-              {probing ? 'Đang thử dịch một hình…' : 'Kiểm tra TeX Live'}
-            </button>
-            <button type="button" className="btn btn-outline btn-sm" disabled={!desktop} onClick={() => void autoFind()}>Tìm TeX Live tự động</button>
-            <button type="button" className="btn btn-outline btn-sm" disabled={!desktop} onClick={() => void clearTikzCache().then((n) => toast(`Đã xoá ${n} hình đã dịch. Hình sẽ được dịch lại khi cần.`))}>Xoá hình đã dịch</button>
+          <div className="ht2-set">
+            <SetRow t="Trình biên dịch" d="Dịch thử một hình để biết TeX Live chạy được chưa.">
+              <button type="button" className="btn btn-outline btn-sm" disabled={!desktop} onClick={() => void autoFind()}>Tìm TeX Live tự động</button>
+              <button type="button" className="btn btn-dark btn-sm" disabled={!desktop || probing} onClick={() => void checkTeX()}>{probing ? 'Đang thử dịch một hình…' : 'Kiểm tra TeX Live'}</button>
+            </SetRow>
+            <SetRow t="Thư mục bin của TeX Live" d="Để trống nếu đã có trong PATH.">
+              <input className="inp ht2-in is-path" type="text" spellCheck={false} aria-label="Thư mục bin của TeX Live" placeholder="D:\texlive\2026\bin\windows" value={tikz.texBin} onChange={(e) => saveTikz({ ...tikz, texBin: e.target.value })} />
+            </SetRow>
+            <SetRow t="Bộ dịch" d="LuaLaTeX và XeLaTeX đi qua PDF, dvisvgm cần Ghostscript < 10.01 hoặc mutool.">
+              <select className="sel" aria-label="Bộ dịch" value={tikz.engine} onChange={(e) => saveTikz({ ...tikz, engine: e.target.value as TikzSettings['engine'] })}>
+                <option value="pdflatex">pdfLaTeX (khuyên dùng)</option>
+                <option value="lualatex">LuaLaTeX</option>
+                <option value="xelatex">XeLaTeX</option>
+              </select>
+            </SetRow>
+            <SetRow t="Giới hạn thời gian" d="Quá số giây này thì dừng dịch hình.">
+              <input className="num" type="number" min={5} max={180} aria-label="Giới hạn (giây)" value={tikz.timeoutSecs} onChange={(e) => saveTikz({ ...tikz, timeoutSecs: Number(e.target.value) || 40 })} /><span className="sys-hint">giây</span>
+            </SetRow>
+            <SetRow t="Tự vẽ hình khi mở câu hỏi" d="Hình đã vẽ được giữ lại cho lần sau.">
+              <input type="checkbox" className="ht2-sw" aria-label="Tự vẽ hình khi mở câu hỏi" checked={tikz.auto} onChange={(e) => saveTikz({ ...tikz, auto: e.target.checked })} />
+            </SetRow>
+            <SetRow t="Hình đã dịch" d="Xoá thì hình sẽ được dịch lại khi cần.">
+              <button type="button" className="btn btn-outline btn-sm" disabled={!desktop} onClick={() => void clearTikzCache().then((n) => toast(`Đã xoá ${n} hình đã dịch. Hình sẽ được dịch lại khi cần.`))}>Xoá hình đã dịch</button>
+            </SetRow>
           </div>
           {texMsg && <div className={`note ${texOk ? 'ok' : 'bad'}`}>{texOk ? <IcCheckCircle /> : <IcAlert />}<div className="note-body"><b>{texOk ? 'TeX Live chạy được' : 'Chưa dịch được hình'}</b><span>{texMsg}</span>{texLog && <code className="fig-log">{texLog}</code>}</div></div>}
-          <label className="lbl">Thư mục bin của TeX Live <small style={{ fontWeight: 400, color: 'var(--ink-3)' }}>(để trống nếu đã có trong PATH)</small>
-            <input className="inp" type="text" spellCheck={false} placeholder="D:\\texlive\\texlive\\2026\\bin\\windows" value={tikz.texBin} onChange={(e) => saveTikz({ ...tikz, texBin: e.target.value })} />
-          </label>
-          <div className="sys-row">
-            <label className="sw"><input type="checkbox" checked={tikz.auto} onChange={(e) => saveTikz({ ...tikz, auto: e.target.checked })} />Tự vẽ hình khi mở câu hỏi</label>
-            <label className="lbl" style={{ maxWidth: 460 }}>Bộ dịch
-              <select className="sel" value={tikz.engine} onChange={(e) => saveTikz({ ...tikz, engine: e.target.value as TikzSettings['engine'] })}>
-                <option value="pdflatex">pdfLaTeX — qua DVI, không cần Ghostscript (khuyên dùng)</option>
-                <option value="lualatex">lualatex (qua PDF, dvisvgm cần Ghostscript &lt; 10.01 hoặc mutool)</option>
-                <option value="xelatex">xelatex (qua PDF, như trên)</option>
-              </select>
-            </label>
-            <label className="lbl" style={{ maxWidth: 160 }}>Giới hạn (giây)
-              <input className="num" type="number" min={5} max={180} value={tikz.timeoutSecs} onChange={(e) => saveTikz({ ...tikz, timeoutSecs: Number(e.target.value) || 40 })} />
-            </label>
-          </div>
           <details>
             <summary style={{ cursor: 'pointer', fontSize: 13, color: 'var(--ink-2)' }}>Đầu file khi dịch hình (chỉ sửa khi thiếu gói)</summary>
-            <textarea style={{ marginTop: 8, minHeight: 150 }} spellCheck={false} value={tikz.preamble} placeholder={defPre} onChange={(e) => saveTikz({ ...tikz, preamble: e.target.value })} aria-label="Đầu file LaTeX" />
+            <textarea className="ht2-code" spellCheck={false} value={tikz.preamble} placeholder={defPre} onChange={(e) => saveTikz({ ...tikz, preamble: e.target.value })} aria-label="Đầu file LaTeX" />
             <div className="head-actions">
               <button type="button" className="btn btn-sm" onClick={() => saveTikz({ ...tikz, preamble: '' })}>Dùng lại mặc định</button>
               <button type="button" className="btn btn-sm" onClick={() => saveTikz({ ...tikz, preamble: defPre })}>Chép mặc định ra để sửa</button>
@@ -545,8 +513,10 @@ export function SystemScreen() {
           <>
             <section className="panel" aria-label="Giới thiệu">
               <h2>Giới thiệu</h2>
-              <span className="sys-hint">HEdu {up.info ? <b className="mono">v{up.info.version}</b> : '(bản xem thử)'} — ngân hàng câu hỏi LaTeX cho giáo viên Toán. Dữ liệu lưu trên máy bạn.</span>
-              <span className="sys-hint">Trang chính thức và ghi chú phát hành: <span className="mono">github.com/nvghy19112002-cmd/HEdu</span> (mục Releases).</span>
+              <div className="ht2-set">
+                <SetRow t={<>HEdu {up.info ? `v${up.info.version}` : '(bản xem thử)'}</>} d="Ngân hàng câu hỏi LaTeX cho giáo viên Toán. Dữ liệu lưu trên máy bạn." />
+                <SetRow t="Trang chính thức và ghi chú phát hành" d={<><span className="ht2-path">github.com/nvghy19112002-cmd/HEdu</span> (mục Releases)</>} />
+              </div>
             </section>
             <section className="panel" aria-label="Hướng dẫn ngắn">
               <h2>Hướng dẫn ngắn</h2>
@@ -566,7 +536,7 @@ export function SystemScreen() {
             </section>
           </>
         )}
-      </div>
+      </div></div>
       </div>
     </div>
   );

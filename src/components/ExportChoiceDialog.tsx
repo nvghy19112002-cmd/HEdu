@@ -16,6 +16,8 @@ export function ExportChoiceDialog({ qs, onFileOnly, onClose, onToast }: {
   const [name, setName] = useState('bo-de-hedu');
   const [busy, setBusy] = useState(false);
   const first = useRef<HTMLInputElement>(null);
+  const [back] = useState(() => (typeof document === 'undefined' ? null : document.activeElement as HTMLElement | null));
+  useEffect(() => () => { if (back?.isConnected) back.focus({ preventScroll: true }); }, [back]); // đóng hộp thì trả con trỏ về nút vừa bấm
   useEffect(() => {
     first.current?.focus();
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && !busy) { e.preventDefault(); e.stopPropagation(); onClose(); } };

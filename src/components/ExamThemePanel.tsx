@@ -2,6 +2,7 @@
 // (Sở/Phòng, Trường, Tổ tự điền vào đề mới ở Tạo đề; dòng tên giáo viên và năm học in trên mẫu HyMath).
 import { useState } from 'react';
 import { ACTIVE_THEMES, EMPTY_INFO, loadDefaultInfo, loadThemeId, saveDefaultInfo, saveThemeId, themeOf, type DefaultInfo } from '../lib/examtheme';
+import { SetRow } from './SetRow';
 
 export function ExamThemePanel({ toast }: { toast(m: string): void }) {
   const [theme, setTheme] = useState(loadThemeId);
@@ -9,8 +10,8 @@ export function ExamThemePanel({ toast }: { toast(m: string): void }) {
   const [info, setInfo] = useState<DefaultInfo>(saved);
   const t = themeOf(theme);
   const changed = (Object.keys(info) as (keyof DefaultInfo)[]).some((k) => info[k] !== saved[k]);
-  const field = (k: keyof DefaultInfo, label: string, ph: string) => (
-    <label className="xm-field">{label}<input className="xl-in" value={info[k]} maxLength={120} placeholder={ph} onChange={(e) => setInfo({ ...info, [k]: e.target.value })} /></label>
+  const field = (k: keyof DefaultInfo, label: string, ph: string, d: string) => (
+    <SetRow t={label} d={d}><input className="inp ht2-in" aria-label={label} value={info[k]} maxLength={120} placeholder={ph} onChange={(e) => setInfo({ ...info, [k]: e.target.value })} /></SetRow>
   );
   return (
     <>
@@ -32,13 +33,13 @@ export function ExamThemePanel({ toast }: { toast(m: string): void }) {
       </section>
       <section className="panel" aria-label="Thông tin mặc định">
         <h2>Thông tin mặc định</h2>
-        <span className="sys-hint">Sở/Trường/Tổ tự điền vào đầu đề khi tạo đề mới ở “Tạo đề” (đề nào đã gõ thì giữ nguyên). Dòng tên giáo viên và năm học in ở đầu/chân trang của mẫu HyMath (năm học trong Thông tin đề được ưu tiên).</span>
-        <div className="xt-info">
-          {field('teacher', 'Dòng tên giáo viên', 'Giáo viên: Nguyễn Văn A')}
-          {field('year', 'Năm học mặc định', '2026–2027')}
-          {field('dept', 'Sở / phòng giáo dục', 'SỞ GD&ĐT …')}
-          {field('school', 'Trường', 'TRƯỜNG THPT …')}
-          {field('group', 'Tổ / bộ môn', 'TỔ TOÁN – TIN')}
+        <span className="sys-hint">Đề nào đã gõ thông tin riêng thì giữ nguyên.</span>
+        <div className="ht2-set">
+          {field('teacher', 'Dòng tên giáo viên', 'Giáo viên: Nguyễn Văn A', 'In trên mẫu HyMath')}
+          {field('year', 'Năm học mặc định', '2026–2027', 'In trên mẫu HyMath; năm học trong Thông tin đề được ưu tiên')}
+          {field('dept', 'Sở / phòng giáo dục', 'SỞ GD&ĐT …', 'Tự điền vào đề mới')}
+          {field('school', 'Trường', 'TRƯỜNG THPT …', 'Tự điền vào đề mới')}
+          {field('group', 'Tổ / bộ môn', 'TỔ TOÁN – TIN', 'Tự điền vào đề mới')}
         </div>
         <div className="head-actions">
           <button type="button" className="btn btn-sm btn-accent" disabled={!changed} onClick={() => { const c = saveDefaultInfo(info); setSaved(c); setInfo(c); toast('Đã lưu thông tin mặc định.'); }}>Lưu</button>
