@@ -29,6 +29,8 @@ interface Props {
   /** hiện ô "Hiện cả chương/bài chưa có đề" (mặc định có) */
   emptySwitch?: boolean;
   treeLabel?: string;
+  /** báo chữ đang gõ ở ô tìm mục */
+  onQuery?(q: string): void;
   /** thư mục thông minh hiện trên đầu cây (Gần đây, Gắn sao, Cần rà soát) */
   smart?: { key: string; label: string; count: number; icon: 'clock' | 'star' | 'flag' }[];
   onSmart?(key: string): void;
@@ -48,7 +50,7 @@ function search(ns: readonly ExamNode[], q: string): ExamNode[] {
   return out;
 }
 
-export const ExamTree = memo(function ExamTree({ tree, total, sel, showEmpty, onShowEmpty, onPick, allLabel = 'Tất cả đề', emptySwitch = true, treeLabel = 'Cây đề thi', smart, onSmart, onNodeContext }: Props) {
+export const ExamTree = memo(function ExamTree({ tree, total, sel, showEmpty, onShowEmpty, onPick, allLabel = 'Tất cả đề', emptySwitch = true, treeLabel = 'Cây đề thi', smart, onSmart, onNodeContext, onQuery }: Props) {
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState<Set<string>>(loadOpen);
   // mở đường tới mục đang chọn
@@ -89,7 +91,7 @@ export const ExamTree = memo(function ExamTree({ tree, total, sel, showEmpty, on
       <label className="bt-search">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
         <span className="sr-only">Tìm mục</span>
-        <input type="search" placeholder="Tìm mục…" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <input type="search" placeholder="Tìm mục…" value={query} onChange={(e) => { setQuery(e.target.value); onQuery?.(e.target.value); }} />
       </label>
       <ul className="bt-tree" role="tree" aria-label={treeLabel}>
         <li role="treeitem" aria-level={1} aria-selected={sel === null}>
