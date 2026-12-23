@@ -69,6 +69,8 @@ export interface AllocOpts {
   seed: number;
   /** câu giáo viên đã khóa theo dòng; còn đủ điều kiện và khớp dòng thì giữ nguyên */
   locked?: Readonly<Record<string, readonly string[]>>;
+  /** câu đang nằm ở từng dòng: còn hợp thì giữ, để khoá/đổi một câu không làm các câu khác nhảy theo. Chỉ là ưu tiên, không phải khoá. */
+  prefer?: Readonly<Record<string, string>>;
   /** câu không được chọn (đã dùng ở nơi khác) */
   exclude?: ReadonlySet<string>;
   /** câu đã dùng ở các đề trong phạm vi giáo viên chọn (PR 4B): không được máy chọn tự động; câu giáo viên đã khóa tay vẫn giữ */
@@ -187,6 +189,12 @@ export function allocate(bank: readonly Question[], rows: readonly Row[], o: All
       used.add(uid);
     }
   });
+  if (o.prefer) rows.forEach((r, i) => {
+    const uid = o.prefer![r.id];
+    if (!uid || used.has(uid) || picks[r.id].length >= r.count || !matchOf.get(uid)?.includes(i)) return;
+    picks[r.id].push(uid);
+    used.add(uid);
+  });
   const left = new Map<string, string[]>();
   for (const key of [...groups.keys()].sort()) left.set(key, shuffle(groups.get(key)!.filter((u) => !used.has(u)), rand));
 
@@ -211,6 +219,8 @@ export function allocate(bank: readonly Question[], rows: readonly Row[], o: All
   }
   const deficit: Record<string, number> = {};
   rows.forEach((r) => { deficit[r.id] = Math.max(0, r.count - picks[r.id].length); });
+  // giữ câu cũ mà làm thiếu câu thì thử lại không giữ: đủ câu quan trọng hơn
+  if (o.prefer && Object.values(deficit).some((n) => n > 0)) return allocate(bank, rows, { ...o, prefer: undefined });
   return { picks, deficit, pool, lost, avoided };
 }
 

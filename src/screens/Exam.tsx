@@ -8,12 +8,13 @@ import { ExamTemplatesDialog } from '../components/ExamTemplatesDialog';
 import { ExamExportDialog } from '../components/ExamExportDialog';
 import { ExamWordDialog } from '../components/ExamWordDialog';
 import { ExamUsagePanel, useUsageScan } from '../components/ExamUsagePanel';
+import { ExamStrip, SlotRow, type StripCell } from '../components/ExamSlots';
 import { ExamMatrixGrid } from '../components/ExamMatrixGrid';
 import { SlotMatrix, SlotStats } from '../components/SlotMatrix';
 import { applyForm, expandRows, levelStats, moveSlot, patchSlots } from '../lib/examslots';
 import { stockIndex } from '../lib/examgrid';
 import { useEffectiveOf } from '../components/IdReviewControl';
-import { IcAlert, IcCheck, IcDice, IcLock, IcPlus, IcSwap, IcUnlock, IcX } from '../components/Icons';
+import { IcAlert, IcCheck, IcPlus, IcRefresh, IcX } from '../components/Icons';
 import { chapters as chaptersOf, useTaxonomy } from '../lib/curriculum';
 import { allocate, brokenQuestions, candidatesFor, checkVariants, collect, keyStats, verifyAgainstOriginal, countsOf, DS_POINTS_CENTI, eligible, examFiles, fmtScore, hasControlChars, LOST_LABEL, rowMatches, makeVariants, PART_NAME, PARTS, partOf, POLICY_LABEL, reconcile, sourceHashes, specJson, totalCenti, variantFile, verified, type PartKey, type Policy, type Row, type Slot } from '../lib/examgen';
 import { confirmRow, effectiveRows, lastGrade, loadDraft, newRowId, rescopeRow, rowsFromPick, saveDraft, scopeLabel, scopeParts, template2025, draftSig as sigOf, draftTitle, isBlank, isUnsaved, loadShelf, removeParked, switchDraft, type Draft } from '../lib/examdraft';
@@ -36,7 +37,7 @@ const PART_HEAD: Record<PartKey, string> = {
   p3: 'PHẦN III. Câu trắc nghiệm trả lời ngắn.',
   p4: 'PHẦN IV. Tự luận.',
 };
-const LEVEL_COLOR: Record<Level, string> = { NB: 'var(--c-nb-fg)', TH: 'var(--c-th-fg)', VD: 'var(--c-vd-fg)', VDC: 'var(--c-vdc-fg)' };
+const LEVEL_COLOR: Record<Level, string> = { NB: 'var(--lv-nb)', TH: 'var(--lv-th)', VD: 'var(--lv-vd)', VDC: 'var(--lv-vdc)' };
 const POLICIES: Policy[] = ['duyet', 'xac-minh', 'tat-ca'];
 const POLICY_SHORT: Record<Policy, string> = { duyet: 'Đã duyệt', 'xac-minh': 'Đã xác minh', 'tat-ca': 'Mọi câu' };
 
@@ -45,34 +46,11 @@ function PartHead({ text }: { text: string }) {
   return <p className="sheet-part"><b>{text.slice(0, k + 1)}</b>{text.slice(k + 1)}</p>;
 }
 
-interface SlotProps {
-  slot: Slot; number: number; locked: boolean; verifiedDa: boolean; exception: boolean;
-  pinned: boolean; fixedOpt: boolean; isChoice: boolean; onPin(): void; onFixOpt(): void;
-  grouped: boolean; canJoin: boolean; onGroup(): void;
-  onLock(): void; onSwap(): void; onReroll(): void; swapping: boolean;
-}
-
-/** Một câu trong trang xem trước, có thao tác khi rê chuột hoặc focus. */
-const SlotView = memo(function SlotView({ slot, number, locked, verifiedDa, exception, pinned, fixedOpt, isChoice, onPin, onFixOpt, grouped, canJoin, onGroup, onLock, onSwap, onReroll, swapping }: SlotProps) {
+/** Một câu trên bản in; bấm để chọn câu đó trong danh sách. */
+const PrintQ = memo(function PrintQ({ slot, number, active }: { slot: Slot; number: number; active: boolean }) {
   const parsed = useMemo(() => parseExTest(slot.latex), [slot.latex]);
   const order = useMemo(() => parsed.options.map((_, i) => i), [parsed]);
-  return (
-    <div className={`te-q${locked ? ' is-locked' : ''}${swapping ? ' is-swap' : ''}`}>
-      <div className="te-q-tools" role="group" aria-label={`Thao tác câu ${number}`}>
-        {exception && <span className="te-flag warn" title="Ngoại lệ do giáo viên xác nhận: câu này không đạt mức lấy câu đang chọn">Ngoại lệ</span>}
-        {!exception && slot.q.review !== 'approved' && <span className="te-flag warn" title="Câu này chưa được duyệt nội dung">Chưa duyệt</span>}
-        {!verifiedDa && <span className="te-flag" title="Dạng hoặc mức độ chưa được giáo viên xác minh">Chưa xác minh Dạng</span>}
-        {slot.note && <span className="te-flag" title={slot.note}>Giữ nguyên phương án</span>}
-        <button type="button" className="te-tool" aria-pressed={locked} title={locked ? 'Bỏ khóa câu này' : 'Khóa câu này: giữ nguyên khi sinh lại'} onClick={onLock}>{locked ? <IcLock /> : <IcUnlock />}<span>{locked ? 'Đã khóa' : 'Khóa'}</span></button>
-        <button type="button" className="te-tool" aria-pressed={pinned} title={pinned ? 'Bỏ ghim vị trí' : 'Ghim vị trí: câu này luôn đứng đúng số thứ tự này ở mọi mã đề'} onClick={onPin}><span>{pinned ? 'Đã ghim vị trí' : 'Ghim vị trí'}</span></button>
-        {(grouped || canJoin) && <button type="button" className="te-tool" aria-pressed={grouped} title={grouped ? 'Tách câu này khỏi chùm' : 'Nối với câu đứng trước thành chùm: luôn đứng liền nhau khi trộn (dùng chung đề dẫn hoặc hình)'} onClick={onGroup}><span>{grouped ? 'Đã nối chùm' : 'Nối chùm'}</span></button>}
-        {isChoice && <button type="button" className="te-tool" aria-pressed={fixedOpt} title={fixedOpt ? 'Cho trộn phương án lại' : 'Giữ nguyên thứ tự phương án A–D của câu này ở mọi mã đề'} onClick={onFixOpt}><span>{fixedOpt ? 'Đã giữ phương án' : 'Giữ phương án'}</span></button>}
-        <button type="button" className="te-tool" title="Chọn một câu khác thay cho câu này" aria-expanded={swapping} onClick={onSwap}><IcSwap /><span>Đổi câu</span></button>
-        <button type="button" className="te-tool" title="Loại câu này và lấy ngẫu nhiên một câu khác" onClick={onReroll}><IcDice /><span>Ngẫu nhiên</span></button>
-      </div>
-      <QuestionView p={parsed} order={order} number={number} variant="exam" showAnswer={false} showSolution={false} />
-    </div>
-  );
+  return <div className={`mk-pq${active ? ' on' : ''}`} data-pq={slot.q.uid}><QuestionView p={parsed} order={order} number={number} variant="exam" showAnswer={false} showSolution={false} /></div>;
 });
 
 /** Danh sách đề soạn dở: mở đề khác, tạo đề mới, xoá. Đề đang mở được cất lại trước khi đổi. */
@@ -131,6 +109,7 @@ function ExamEditor({ pick, onSwitch }: { pick?: string[]; onSwitch(cur: Draft, 
   const [d, setD] = useState<Draft>(() => loadDraft());
   const [shown, setShown] = useState(0);
   const [swap, setSwap] = useState<string | null>(null);
+  const [active, setActive] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState(false);
   const [tplDlg, setTplDlg] = useState(false);
@@ -142,7 +121,8 @@ function ExamEditor({ pick, onSwitch }: { pick?: string[]; onSwitch(cur: Draft, 
   const [wordDlg, setWordDlg] = useState(false);
   /** bước đang mở: 1 chọn câu · 2 kết quả · 3 cấu hình & xuất */
   const [step, setStep] = useState<1 | 2 | 3>(1);
-  const upd = (p: Partial<Draft>) => setD((x) => ({ ...x, ...p }));
+  /** đổi ma trận, khoá hay loại câu: các câu còn lại đứng yên; bốc lại (đổi seed) thì bỏ giữ */
+  const upd = (p: Partial<Draft>) => setD((x) => ({ ...x, ...p, ...(p.seed != null ? { held: undefined } : p.rows || p.locked || p.rejected ? { held: Object.fromEntries(Object.entries(alloc.picks).flatMap(([r, u]) => (u[0] ? [[r, u[0]]] : []))) } : {}) }));
   useEffect(() => { saveDraft(d); }, [d]);
 
   // Câu chọn tay từ Ngân hàng: thành dòng ma trận có câu khóa, chỉ thêm một lần cho mỗi lần chọn.
@@ -188,7 +168,7 @@ function ExamEditor({ pick, onSwitch }: { pick?: string[]; onSwitch(cur: Draft, 
   /** Tự chọn: chỉ các câu giáo viên đã chọn (khóa) vào đề; ô chưa chọn để trống, không để máy điền */
   const allocRows = useMemo(() => (d.mode === 'manual' ? rows.filter((r) => d.locked[r.id]?.length) : rows), [rows, d.mode, d.locked]);
   const unchosen = rows.length - allocRows.length;
-  const alloc = useMemo(() => allocate(pool, allocRows, { policy: d.policy, eff: effOf, seed: d.seed, locked: d.locked, exclude, exceptions, avoid }), [pool, allocRows, d.policy, d.seed, d.locked, exclude, exceptions, avoid, effOf]);
+  const alloc = useMemo(() => allocate(pool, allocRows, { policy: d.policy, eff: effOf, seed: d.seed, locked: d.locked, prefer: d.held, exclude, exceptions, avoid }), [pool, allocRows, d.policy, d.seed, d.locked, d.held, exclude, exceptions, avoid, effOf]);
   const picked = useMemo(() => collect(allocRows, alloc.picks, byUid), [allocRows, alloc, byUid]);
   /** mức độ của đề cho bảng thống kê: mức câu đã chọn, ô chưa có câu thì mức yêu cầu */
   const slotLevels = useMemo(() => levelStats(rows.map((r) => { const u = alloc.picks[r.id]?.[0]; return (u && byUid.get(u)?.level) || r.level; })), [rows, alloc, byUid]);
@@ -295,6 +275,12 @@ HEdu ghi dấu vết việc này vào đề (hedu-de.json) và KHÔNG sửa Ngâ
 
   const refMatrix = useRef<HTMLElement>(null);
   const refSheet = useRef<HTMLElement>(null);
+  // câu đang chọn: bản in cuộn riêng tới câu đó, không kéo cả trang
+  useEffect(() => {
+    const box = refSheet.current?.querySelector<HTMLElement>('.mk-print-b');
+    const el = active && box?.querySelector<HTMLElement>(`[data-pq="${CSS.escape(active)}"]`);
+    if (box && el) box.scrollTop += el.getBoundingClientRect().top - box.getBoundingClientRect().top - box.clientHeight / 3;
+  }, [active, shown, step]);
   const refExport = useRef<HTMLDivElement>(null);
   const desktop = isDesktop();
   const draftSig = useMemo(() => sigOf(d), [d]);
@@ -366,11 +352,18 @@ HEdu ghi dấu vết việc này vào đề (hedu-de.json) và KHÔNG sửa Ngâ
 
   const rowsEmpty = rows.length === 0;
 
+  const readyLine = blockers.length > 0
+              ? <p className="te-ready bad" role="status"><IcAlert size={14} />Chưa lưu được: {blockers.join(' · ')}.{total > 0 && <> <button type="button" className="linkbtn" onClick={() => { if (step === 3) setStep(2); setTimeout(() => jump(refWarn), 50); }}>Xem chi tiết</button></>}</p>
+              : <p className="te-ready ok" role="status"><IcCheck />Sẵn sàng lưu: {total} câu, {d.count} mã đề.</p>;
+  const cells: StripCell[] = [...rows].sort((a, b) => TYPES.indexOf(a.type) - TYPES.indexOf(b.type)).map((r) => { const uid = alloc.picks[r.id]?.[0]; return { key: r.id, part: PART_NAME[partOf(r.type)].split(' · ')[0], level: (uid && byUid.get(uid)?.level) || r.level, uid }; });
+  /** chọn một câu từ dải ô: mở bước Chọn câu, đưa câu vào tầm nhìn ở cả danh sách và bản in */
+  const focusSlot = (uid: string) => { setActive(uid); if (step !== 2) setStep(2); setTimeout(() => document.querySelector(`[data-slot="${CSS.escape(uid)}"]`)?.scrollIntoView({ block: 'center' }), 50); };
+
   return (
     <>
       <header className="page-head te-head dt-head">
         <div className="te-title">
-          <h1>Tạo đề</h1>
+          <h1>Soạn đề</h1>
           <span className="te-sub">{d.info.title || 'Đề mới'} · tự lưu nháp</span>
         </div>
         <DraftMenu d={d} onSwitch={(t) => onSwitch(d, t)} />
@@ -384,13 +377,13 @@ HEdu ghi dấu vết việc này vào đề (hedu-de.json) và KHÔNG sửa Ngâ
         </nav>
         <div className="head-actions te-nav">
           {step > 1 && <button type="button" className="btn btn-sm" onClick={() => goStep((step - 1) as 1 | 2)}>‹ {step === 2 ? 'Ma trận' : 'Chọn câu'}</button>}
-          {step === 2 && <button type="button" className="btn btn-sm" onClick={resample} title="Chọn lại câu ngẫu nhiên, giữ nguyên câu đã khóa">⟳ Bốc lại tất cả</button>}
           {step < 3 && <button type="button" className="btn btn-sm btn-accent" disabled={step === 1 && total === 0} onClick={() => goStep((step + 1) as 2 | 3)}>Tiếp: {step === 1 ? 'Chọn câu' : 'Trộn mã'} ›</button>}
         </div>
       </header>
 
       <div className="body-row">
         <div className="te-main" hidden={step === 3}>
+          {rows.length > 0 && <ExamStrip cells={cells} score={fmtScore(centi)} active={step === 2 ? active : null} onPick={focusSlot} />}
           {step === 1 && <section className="mx-sec" aria-label="Ma trận đề" ref={refMatrix}>
             <div className="mx-head">
               <h2>Chọn câu theo ma trận</h2>
@@ -468,28 +461,18 @@ HEdu ghi dấu vết việc này vào đề (hedu-de.json) và KHÔNG sửa Ngâ
           )}
 
           {step === 2 && <>
-          <section className="sheet-wrap" aria-label="Xem trước trang đề" ref={refSheet}>
-            <div className="te-sheet-bar">
-              <div className="codes" role="group" aria-label="Xem mã đề">
-                {variants.map((v, i) => <button key={v.code} type="button" className="code" aria-pressed={i === Math.min(shown, variants.length - 1)} onClick={() => setShown(i)}>Mã {v.code}{i === 0 ? ' · gốc' : ''}</button>)}
-              </div>
-              <button type="button" className="btn btn-sm" onClick={resample} title="Chọn lại câu ngẫu nhiên, giữ nguyên câu đã khóa"><IcDice />Sinh lại</button>
+          <section className="mk-list" aria-label="Các câu trong đề">
+            <div className="mk-bar">
+              <button type="button" className="btn" onClick={resample} disabled={total === 0} title="Chọn lại câu ngẫu nhiên, giữ nguyên câu đã khoá"><IcRefresh />Bốc lại câu chưa khoá</button>
+              <span className="te-note">{lockedSet.size > 0 ? `Đang khoá ${lockedSet.size} câu` : 'Khoá câu muốn giữ rồi hãy bốc lại'}</span>
             </div>
-            <div className="sheet">
-              <div className="sheet-top">
-                <div><b>{d.info.dept || '[SỞ GD&ĐT]'}</b><b>{d.info.school || '[TÊN TRƯỜNG]'}</b>{d.info.group && <span>{d.info.group}</span>}</div>
-                <div><b>{d.info.title.toUpperCase()}</b><span>{d.info.subject}</span><span>Thời gian làm bài: {d.info.minutes} phút</span>{d.info.note && <span>{d.info.note}</span>}</div>
-              </div>
-              <div className="sheet-code">Mã đề {variant?.code ?? d.firstCode}</div>
-              {total === 0 ? (
-                <p className="sheet-blank">Chưa có câu nào. Thêm dòng vào ma trận hoặc chọn câu trong Ngân hàng rồi bấm “Thêm vào đề”.</p>
-              ) : variant && PARTS.map((p) => variant.parts[p].length > 0 && (
-                <div key={p} className="te-part">
-                  <PartHead text={p === 'p4' ? PART_HEAD[p] : `${PART_HEAD[p]} Thí sinh trả lời từ câu 1 đến câu ${variant.parts[p].length}.`} />
-                  {variant.parts[p].map((s, k) => (
-                    <div key={s.q.uid}>
-                      <SlotView slot={s} number={k + 1} pinned={pinSet.has(s.q.uid)} fixedOpt={fixedSet.has(s.q.uid)} isChoice={s.q.type === 'tn'} grouped={!!d.groups[s.q.uid]} canJoin={picked[p].findIndex((q) => q.uid === s.q.uid) > 0} onGroup={() => toggleGroup(p, s.q.uid)} onPin={() => upd({ pins: pinSet.has(s.q.uid) ? d.pins.filter((u) => u !== s.q.uid) : [...d.pins, s.q.uid] })} onFixOpt={() => upd({ fixedOpts: fixedSet.has(s.q.uid) ? d.fixedOpts.filter((u) => u !== s.q.uid) : [...d.fixedOpts, s.q.uid] })} locked={lockedSet.has(s.q.uid)} verifiedDa={verified(effOf(s.q))} exception={!!d.exceptions[s.q.uid]}
-                        swapping={swap === s.q.uid} onLock={() => toggleLock(s.q.uid)} onSwap={() => setSwap(swap === s.q.uid ? null : s.q.uid)} onReroll={() => reroll(s.q.uid)} />
+            {total === 0 && <p className="sheet-blank">Chưa có câu nào. Thêm dòng vào ma trận hoặc chọn câu trong Ngân hàng rồi bấm “Thêm vào đề”.</p>}
+            {variant && PARTS.map((p) => variant.parts[p].length > 0 && (
+              <div key={p}>
+                <h2 className="mk-ph">{PART_NAME[p].replace(' · ', '. ')}<small>{variant.parts[p].length} câu</small></h2>
+                {variant.parts[p].map((s, k) => (
+                  <SlotRow key={s.q.uid} slot={s} number={k + 1} active={active === s.q.uid} onSelect={() => { setSwap(null); setActive(active === s.q.uid ? null : s.q.uid); }} pinned={pinSet.has(s.q.uid)} fixedOpt={fixedSet.has(s.q.uid)} isChoice={s.q.type === 'tn'} grouped={!!d.groups[s.q.uid]} canJoin={picked[p].findIndex((q) => q.uid === s.q.uid) > 0} onGroup={() => toggleGroup(p, s.q.uid)} onPin={() => upd({ pins: pinSet.has(s.q.uid) ? d.pins.filter((u) => u !== s.q.uid) : [...d.pins, s.q.uid] })} onFixOpt={() => upd({ fixedOpts: fixedSet.has(s.q.uid) ? d.fixedOpts.filter((u) => u !== s.q.uid) : [...d.fixedOpts, s.q.uid] })} locked={lockedSet.has(s.q.uid)} verifiedDa={unverifiedN === total || verified(effOf(s.q))} exception={!!d.exceptions[s.q.uid]}
+                        swapping={swap === s.q.uid} onLock={() => toggleLock(s.q.uid)} onSwap={() => setSwap(swap === s.q.uid ? null : s.q.uid)} onReroll={() => reroll(s.q.uid)}>
                       {swap === s.q.uid && (
                         <div className="te-swap" role="region" aria-label="Chọn câu thay thế">
                           <div className="te-swap-h"><b>Thay bằng câu khác cùng dòng ({candidates.length} câu)</b><button type="button" className="btn btn-sm btn-ghost" onClick={() => setSwap(null)}>Đóng</button></div>
@@ -503,11 +486,10 @@ HEdu ghi dấu vết việc này vào đề (hedu-de.json) và KHÔNG sửa Ngâ
                           )}
                         </div>
                       )}
-                    </div>
-                  ))}
-                </div>
-              ))}
-            </div>
+                  </SlotRow>
+                ))}
+              </div>
+            ))}
           </section>
 
           {variants.length > 0 && total > 0 && d.withKeys && (
@@ -535,24 +517,46 @@ HEdu ghi dấu vết việc này vào đề (hedu-de.json) và KHÔNG sửa Ngâ
               </div>
             </section>
           )}
-          <div className="te-next">
-            <button type="button" className="btn" onClick={() => goStep(1)}>← Ma trận</button>
-            <button type="button" className="btn btn-dark" onClick={() => goStep(3)}>Tiếp: Trộn mã &amp; lưu →</button>
-          </div>
           </>}
         </div>
 
-        <aside className={`aside te-aside${step === 3 ? ' is-wide' : ''}`} aria-label="Thiết lập đề">
-          <div className="panel te-sum" aria-live="polite">
+        {step === 2 && (
+          <aside className="mk-print" aria-label="Bản in" ref={refSheet}>
+            <div className="mk-print-h">
+              <b>Bản in</b>
+              <div className="codes" role="group" aria-label="Xem mã đề">
+                {variants.map((v, i) => <button key={v.code} type="button" className="code" aria-pressed={i === Math.min(shown, variants.length - 1)} title={i === 0 ? 'Mã gốc: giữ nguyên thứ tự' : undefined} onClick={() => setShown(i)}>{v.code}</button>)}
+              </div>
+            </div>
+            <div className="mk-print-b">
+              <div className="sheet">
+                <div className="sheet-top">
+                  <div><b>{d.info.dept || '[SỞ GD&ĐT]'}</b><b>{d.info.school || '[TÊN TRƯỜNG]'}</b>{d.info.group && <span>{d.info.group}</span>}</div>
+                  <div><b>{d.info.title.toUpperCase()}</b><span>{d.info.subject}</span><span>Thời gian làm bài: {d.info.minutes} phút</span>{d.info.note && <span>{d.info.note}</span>}</div>
+                </div>
+                <div className="sheet-code">Mã đề {variant?.code ?? d.firstCode}</div>
+                {variant && PARTS.map((p) => variant.parts[p].length > 0 && (
+                  <div key={p} className="te-part">
+                    <PartHead text={p === 'p4' ? PART_HEAD[p] : `${PART_HEAD[p]} Thí sinh trả lời từ câu 1 đến câu ${variant.parts[p].length}.`} />
+                    {variant.parts[p].map((s, k) => <PrintQ key={s.q.uid} slot={s} number={k + 1} active={active === s.q.uid} />)}
+                  </div>
+                ))}
+              </div>
+            </div>
+            {readyLine}
+          </aside>
+        )}
+        {step !== 2 && <aside className={`aside te-aside${step === 3 ? ' is-wide' : ''}`} aria-label="Thiết lập đề">
+          {step === 3 && <div className="panel te-sum" aria-live="polite">
             <div className="te-big"><b>{total}</b><span>câu</span><b>{fmtScore(centi)}</b><span>điểm</span></div>
             <div className="te-parts">{PARTS.filter((p) => counts[p] > 0).map((p) => <span key={p} className="code-tag">{PART_NAME[p].split(' · ')[0]}: {counts[p]}</span>)}</div>
-            {total > 0 && step !== 1 && (
+            {total > 0 && (
               <div className="te-lv" role="img" aria-label={byLevel.map((x) => `${LEVEL_LABEL[x.l]} ${x.n}`).join(', ')}>
                 <div className="te-lv-bar">{byLevel.filter((x) => x.n).map((x) => <i key={x.l} style={{ flexGrow: x.n, background: LEVEL_COLOR[x.l] }} />)}</div>
                 <div className="te-lv-key">{byLevel.map((x) => <span key={x.l}><i style={{ background: LEVEL_COLOR[x.l] }} />{x.l} {x.n}</span>)}</div>
               </div>
             )}
-          </div>
+          </div>}
 
           {step === 1 && rows.length > 0 && <SlotStats s={slotLevels} filled={rows.filter((r) => alloc.picks[r.id]?.length).length} total={rows.length} />}
 
@@ -616,11 +620,9 @@ HEdu ghi dấu vết việc này vào đề (hedu-de.json) và KHÔNG sửa Ngâ
               <button type="button" className="btn btn-outline" style={{ height: 44 }} disabled={!canExport || busy || !desktop} title={desktop ? 'Xuất từng mã đề ra Word (.docx), không cần lưu trước' : 'Xuất Word chỉ có trong bản cài trên Windows'} onClick={() => setWordDlg(true)}>Xuất Word…</button>
             </div>
             </>}
-            {blockers.length > 0
-              ? <p className="te-ready bad" role="status"><IcAlert size={14} />Chưa lưu được: {blockers.join(' · ')}.{total > 0 && <> <button type="button" className="linkbtn" onClick={() => { if (step === 3) setStep(1); setTimeout(() => jump(refWarn), 50); }}>Xem chi tiết</button></>}</p>
-              : <p className="te-ready ok" role="status"><IcCheck />Sẵn sàng lưu: {total} câu, {d.count} mã đề.</p>}
+            {readyLine}
           </div>
-        </aside>
+        </aside>}
       </div>
       {tplDlg && <ExamTemplatesDialog draft={d} onToast={toast} onClose={() => setTplDlg(false)} onApply={(next, prev, note) => { setUndoTpl({ prev, note }); setD(next); setSwap(null); }} />}
       {wordDlg && (() => {
