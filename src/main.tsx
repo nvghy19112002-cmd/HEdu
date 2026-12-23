@@ -5,6 +5,7 @@ import './macos.css';
 import './muc.css';
 import './muc-viec.css';
 import './muc-nhap-de.css';
+import './muc-soan-tex.css';
 import { App } from './App';
 import { StorageUpgrade } from './components/StorageUpgrade';
 import { isDesktop } from './lib/platform';

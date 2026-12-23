@@ -62,7 +62,7 @@ export function ImportScreen() {
   const taxIx = useMemo(() => indexOf(taxNow), [taxNow]);
   /** Trạng thái xác minh CÓ HIỆU LỰC của câu trong ngân hàng (căn cứ kiểm chứng không lấy câu chưa phân loại / cần xem lại). */
   const effOf = (q: (typeof questions)[number]) => effectiveOf(q, getRec(q.uid), { ix: taxIx, taxRev: taxRevNow });
-  // Nội dung chuyển từ bàn nháp Xử lí TeX (nếu có): vào ô dán như dán tay, rồi đi đủ các bước nhập như mọi lần.
+  // Nội dung chuyển từ bàn nháp Soạn TeX (nếu có): vào ô dán như dán tay, rồi đi đủ các bước nhập như mọi lần.
   const [fromTex] = useState(() => peekImportHandoff());
   const [handoffFrom] = useState(() => peekImportHandoffFrom());
   const [src, setSrc] = useState(fromTex ?? '');
@@ -655,11 +655,11 @@ export function ImportScreen() {
           <div className="nd-scroll">
             <div className="nd-notes">
       {fromTex && !multi && !result && src === fromTex && (
-        <div className="note" role="status"><div className="note-body">
+        <div className="note" role="status"><div className="note-body nd-from">
           {handoffFrom === 'ocr'
             ? <span>Các câu dưới đây vừa <b>đọc từ PDF/ảnh</b> bằng Gemini. Nhập đủ các bước như mọi lần: rà trùng, kiểm ID, xem lại rồi mới ghi vào ngân hàng; câu còn <b>Cần xác minh</b> sẽ mang nhãn Chưa duyệt.</span>
-            : <span>Các câu dưới đây lấy từ bàn nháp <b>Xử lí TeX</b> (bàn nháp vẫn còn nguyên, nhập xong không bị xoá). Nhập đủ các bước như mọi lần: rà trùng, kiểm ID, xem lại rồi mới ghi vào ngân hàng.</span>}
-          <button type="button" className="btn btn-sm" onClick={() => go({ screen: handoffFrom === 'ocr' ? 'ocr' : 'tex' })}>{handoffFrom === 'ocr' ? '← Về Đọc đề PDF/ảnh' : '← Về Xử lí TeX'}</button>
+            : <span>Các câu dưới đây lấy từ bàn nháp <b>Soạn TeX</b> (bàn nháp vẫn còn nguyên, nhập xong không bị xoá). Nhập đủ các bước như mọi lần: rà trùng, kiểm ID, xem lại rồi mới ghi vào ngân hàng.</span>}
+          <button type="button" className="btn btn-sm" onClick={() => go({ screen: handoffFrom === 'ocr' ? 'ocr' : 'tex' })}>{handoffFrom === 'ocr' ? 'Về Đọc đề PDF/ảnh' : 'Về Soạn TeX'}</button>
         </div></div>
       )}
             {saveErr && (

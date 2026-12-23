@@ -18,7 +18,7 @@ interface Props {
   onClose(): void;
   /** đã ghi (hoặc đã hoàn tác) tệp này */
   onWritten?(rel: string): void;
-  /** văn bản OCR thô: chuyển sang Xử lí TeX */
+  /** văn bản OCR thô: chuyển sang Soạn TeX */
   onOpenScratch?(text: string): void;
 }
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -162,8 +162,8 @@ export function ExamSetupDialog({ id, name, mainFile, fromImport, onClose, onWri
                 <div className="su-empty">
                   {scan.raw
                     ? <><p><b>Tệp chưa có khung câu</b> (<code>\begin{'{'}ex{'}'}…\end{'{'}ex{'}'}</code>), có vẻ là văn bản OCR thô (“Câu 1.”, “A. … B. …”).</p>
-                        <p>Mở ở <b>Xử lí TeX</b> (bàn nháp mới) để thêm khung cho từng câu và xem trước, rồi chép lại vào đề và mở Thiết lập đề lần nữa.</p>
-                        {onOpenScratch && <button type="button" className="btn btn-accent" onClick={() => onOpenScratch(cur.file.text)}>Mở ở Xử lí TeX</button>}</>
+                        <p>Mở ở <b>Soạn TeX</b> (bàn nháp mới) để thêm khung cho từng câu và xem trước, rồi chép lại vào đề và mở Thiết lập đề lần nữa.</p>
+                        {onOpenScratch && <button type="button" className="btn btn-accent" onClick={() => onOpenScratch(cur.file.text)}>Mở ở Soạn TeX</button>}</>
                     : <p>Không tìm thấy câu nào dạng <code>\begin{'{'}ex{'}'}…\end{'{'}ex{'}'}</code> trong <code>{cur.rel}</code>.</p>}
                 </div>
               ) : (
