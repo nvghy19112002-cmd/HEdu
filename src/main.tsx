@@ -3,6 +3,7 @@ import 'katex/dist/katex.min.css';
 import './styles.css';
 import './macos.css';
 import './muc.css';
+import './muc-trinh-chieu.css';
 import { App } from './App';
 import { StorageUpgrade } from './components/StorageUpgrade';
 import { isDesktop } from './lib/platform';

@@ -1,20 +1,49 @@
-// Trình chiếu câu hỏi: hộp chọn (chiếu ngay / lưu thành bộ / thêm vào bộ / các bộ đã lưu) và màn chiếu toàn màn hình nền tối.
+// Trình chiếu câu hỏi: hộp chọn (chiếu ngay / lưu thành bộ / thêm vào bộ / các bộ đã lưu), một slide (SlideCard) và màn chiếu toàn màn hình.
 // Phím: ← → chuyển câu · Space/Enter hiện đáp án · G lời giải · T đồng hồ · F toàn màn hình · + − cỡ chữ · Esc thoát.
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { parseExTest } from '../lib/extest';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { parseExTest, type ParsedQuestion } from '../lib/extest';
 import { addToDeck, createDeck, deleteDeck, loadDecks, renameDeck, useDecks, type DeckItem } from '../lib/slidedeck';
-import { clampZoom, clock, closeSlides, DEFAULT_PLAY, loadPlayOpts, shuffled, useSlideRequest, ZOOM_DEFAULT, ZOOM_STEP, type PlayOpts } from '../lib/slideshow';
+import { clampZoom, clock, closeSlides, DEFAULT_PLAY, loadPlayOpts, shuffled, slideFit, useSlideRequest, ZOOM_DEFAULT, ZOOM_STEP, type PlayOpts } from '../lib/slideshow';
 import { QuestionView } from './QuestionView';
 
 const ZKEY = 'hedu.slides.zoom';
 const readZoom = () => { try { const v = Number(localStorage.getItem(ZKEY)); return v ? clampZoom(v) : ZOOM_DEFAULT; } catch { return ZOOM_DEFAULT; } };
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-export function SlideShow({ title, items: items0, onClose, opts, start = 0 }: { title: string; items: DeckItem[]; onClose(): void; /** bắt đầu từ câu thứ mấy (từ 0) */ start?: number; /** cách chiếu (đếm ngược, trộn, cho xem lời giải) */ opts?: PlayOpts }) {
+/** Bề rộng quy ước của một slide (px). Slide luôn dựng ở cỡ này rồi phóng/thu theo khung, nên lúc xem trước và lúc chiếu giống hệt nhau. */
+const SLIDE_W = 1000;
+/** Một slide: "Câu n", đề, đáp án, lời giải. `k` là hệ số cỡ chữ (nút A−/A+). Màu lấy từ lớp .tc-nen bao ngoài. */
+export function SlideCard({ p, n, raw, ans = false, sol = false, k = 1 }: { p: ParsedQuestion; n: number; raw: string; ans?: boolean; sol?: boolean; k?: number }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [w, setW] = useState(SLIDE_W);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const read = () => { if (el.clientWidth) setW(el.clientWidth); };
+    read();
+    const ro = new ResizeObserver(read);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return (
+    <div className="tc-card" ref={box}>
+      <div style={{ zoom: (w / SLIDE_W) * slideFit(p) * k }}>
+        <div className="tc-no">Câu {n}</div>
+        <QuestionView p={p} raw={raw} showAnswer={ans} showSolution={sol} />
+      </div>
+    </div>
+  );
+}
+
+export function SlideShow({ title, items: items0, onClose, opts, start }: { title: string; items: DeckItem[]; /** `last`: câu đang chiếu lúc thoát, tính theo thứ tự trong bộ */ onClose(last: number): void; /** bắt đầu từ câu thứ mấy (từ 0) */ start?: number; /** cách chiếu (đếm ngược, trộn, cho xem lời giải) */ opts?: PlayOpts }) {
   const o = opts ?? DEFAULT_PLAY;
-  // trộn một lần lúc bắt đầu chiếu; bộ đã lưu không đổi
-  const items = useMemo(() => (o.shuffle ? shuffled(items0) : items0), [items0]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [i, setI] = useState(() => Math.max(0, Math.min(start, items0.length - 1)));
+  // trộn một lần lúc bắt đầu chiếu; bộ đã lưu không đổi. Có câu đang chọn thì câu đó chiếu đầu, các câu còn lại trộn.
+  const items = useMemo(() => {
+    if (!o.shuffle) return items0;
+    const first = start === undefined ? undefined : items0[start];
+    return first ? [first, ...shuffled(items0.filter((x) => x !== first))] : shuffled(items0);
+  }, [items0]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [i, setI] = useState(() => (o.shuffle ? 0 : Math.max(0, Math.min(start ?? 0, items0.length - 1))));
   const [slideAt, setSlideAt] = useState(() => Date.now());
   const [ans, setAns] = useState(false);
   const [sol, setSol] = useState(false);
@@ -35,7 +64,7 @@ export function SlideShow({ title, items: items0, onClose, opts, start = 0 }: { 
   const left = limit === null ? null : Math.max(0, Math.ceil(limit - (now - slideAt) / 1000));
   const setZ = (z: number) => { const v = clampZoom(z); setZoom(v); try { localStorage.setItem(ZKEY, String(v)); } catch { /* tiện lợi */ } };
   const full = () => { const el = root.current; if (!document.fullscreenElement) void el?.requestFullscreen?.().catch(() => undefined); else void document.exitFullscreen().catch(() => undefined); };
-  const close = () => { if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined); onClose(); };
+  const close = () => { if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined); onClose(Math.max(0, items0.indexOf(items[i]))); };
 
   useEffect(() => { root.current?.focus(); }, []);
   useEffect(() => { if (timer === null && !o.countdown) return; const t = setInterval(() => setNow(Date.now()), 500); return () => clearInterval(t); }, [timer, o.countdown]);
@@ -64,33 +93,25 @@ export function SlideShow({ title, items: items0, onClose, opts, start = 0 }: { 
   });
 
   return (
-    <div className={`sld theme-${o.theme}${ans ? ' show-ans' : ''}${idle ? ' idle' : ''}`} ref={root} tabIndex={-1} role="dialog" aria-modal="true" aria-label={`Trình chiếu: ${title}`} onMouseMove={wake}>
-      <div className="sld-top">
-        <span className="sld-title"><b>{title}</b></span>
-        <span className="sld-count" aria-live="polite"><b>{n ? i + 1 : 0}</b> / {n}</span>
-        <span className="sld-pills">
-          {ans && <span className="sld-pill ok">Đang hiện đáp án</span>}
-          {left !== null && <span className={`sld-pill${left <= 10 ? ' warn' : ''}`} title="Thời gian còn lại của câu này">⏳ {clock(left)}</span>}
-          {timer !== null && <span className="sld-pill">⏱ {clock((now - timer) / 1000)}</span>}
-          <button type="button" className="sld-x" onClick={close} aria-label="Thoát trình chiếu (Esc)">✕</button>
-        </span>
-      </div>
-      <div className="sld-stage" onClick={(e) => { if ((e.target as HTMLElement).closest('button, a, input')) return; go(i + 1); }}>
-        <div className="sld-q" style={{ zoom }}>
-          {p ? <QuestionView p={p} number={i + 1} raw={items[i].latex} showAnswer={ans} showSolution={sol} /> : <p>Bộ này chưa có câu nào.</p>}
+    <div className={`tc-full tc-nen ${o.theme}${idle ? ' idle' : ''}`} ref={root} tabIndex={-1} role="dialog" aria-modal="true" aria-label={`Trình chiếu: ${title}`} onMouseMove={wake}>
+      {limit !== null && left !== null && <div className="tc-time" aria-hidden="true"><i className={left <= 10 ? 'warn' : undefined} style={{ width: `${(left / limit) * 100}%` }} /></div>}
+      <div className="tc-scene" key={i} onClick={(e) => { if ((e.target as HTMLElement).closest('button, a, input')) return; go(i + 1); }}>
+        <div className="tc-fw">
+          {p ? <SlideCard p={p} n={i + 1} raw={items[i].latex} ans={ans} sol={sol} k={zoom / ZOOM_DEFAULT} /> : <p>Bộ này chưa có câu nào.</p>}
         </div>
       </div>
-      <div className="sld-bar" aria-hidden="true"><i style={{ width: n ? `${((i + 1) / n) * 100}%` : 0 }} /></div>
-      {limit !== null && left !== null && <div className="sld-tbar" aria-hidden="true"><i className={left <= 10 ? 'warn' : undefined} style={{ width: `${(left / limit) * 100}%` }} /></div>}
-      <div className="sld-bot">
-        <span className="sld-keys"><kbd>←</kbd><kbd>→</kbd> chuyển câu · <kbd>Space</kbd> đáp án · <kbd>G</kbd> lời giải · <kbd>T</kbd> đồng hồ · <kbd>F</kbd> toàn màn hình · <kbd>Esc</kbd> thoát</span>
-        <span className="sld-acts">
-          <button type="button" onClick={() => go(i - 1)} disabled={i === 0} aria-label="Câu trước">‹</button>
-          <button type="button" onClick={() => setAns((a) => !a)}>{ans ? 'Ẩn đáp án' : 'Đáp án'}</button>
-          {o.allowSolution && <button type="button" onClick={() => setSol((s) => !s)}>{sol ? 'Ẩn lời giải' : 'Lời giải'}</button>}
-          <button type="button" onClick={() => go(i + 1)} disabled={i >= n - 1} aria-label="Câu sau">›</button>
+      <div className="tc-bar">
+        <span aria-live="polite" title="T: đồng hồ, F: toàn màn hình">{n ? i + 1 : 0} / {n}</span>
+        {left !== null && <span className={left <= 10 ? 'warn' : undefined} title="Thời gian còn lại của câu này">Còn {clock(left)}</span>}
+        {timer !== null && <span title="Đồng hồ bấm bằng phím T">{clock((now - timer) / 1000)}</span>}
+        <span className="tc-acts">
+          <button type="button" onClick={() => go(i - 1)} disabled={i === 0}>Trước</button>
+          <button type="button" onClick={() => go(i + 1)} disabled={i >= n - 1}>Sau</button>
+          <button type="button" onClick={() => setAns((a) => !a)}>{ans ? 'Ẩn đáp án' : 'Đáp án'} <kbd>Space</kbd></button>
+          {o.allowSolution && <button type="button" onClick={() => setSol((s) => !s)}>{sol ? 'Ẩn lời giải' : 'Lời giải'} <kbd>G</kbd></button>}
           <button type="button" onClick={() => setZ(zoom - ZOOM_STEP)} aria-label="Chữ nhỏ hơn">A−</button>
           <button type="button" onClick={() => setZ(zoom + ZOOM_STEP)} aria-label="Chữ to hơn">A+</button>
+          <button type="button" onClick={close}>Thoát <kbd>Esc</kbd></button>
         </span>
       </div>
     </div>
