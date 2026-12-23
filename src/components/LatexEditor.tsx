@@ -1,6 +1,7 @@
 // Trình soạn LaTeX nền bảng đen: tô màu cú pháp, số dòng, chèn ký hiệu tại con trỏ.
 // Làm bằng textarea + lớp tô màu phía sau để nhẹ và giữ được Ctrl+Z.
 import { forwardRef, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import { insertAt } from '../lib/snippet';
 
 export interface LatexEditorHandle {
   /** Chèn đoạn mã; ký tự '|' trong đoạn là vị trí đặt con trỏ sau khi chèn */
@@ -112,9 +113,11 @@ export const LatexEditor = forwardRef<LatexEditorHandle, Props>(function LatexEd
     }
   };
 
+  const toBody = (el: HTMLTextAreaElement) => { const p = insertAt(el.value, el.selectionStart); if (p !== el.selectionStart) el.setSelectionRange(p, p); };
+
   useImperativeHandle(ref, () => ({
     focus: () => ta.current?.focus(),
-    insertRaw(text) { insertText(text); requestAnimationFrame(report); },
+    insertRaw(text) { if (ta.current) toBody(ta.current); insertText(text); requestAnimationFrame(report); },
     selectLine(line) {
       const el = ta.current;
       if (!el) return;
@@ -128,6 +131,7 @@ export const LatexEditor = forwardRef<LatexEditorHandle, Props>(function LatexEd
     insert(snippet, opts) {
       const el = ta.current;
       if (!el) return;
+      toBody(el);
       let s = snippet;
       if (opts?.wrapMath !== false && !inMathAt(el.value, el.selectionStart)) s = `$${s}$`;
       const caret = s.indexOf('|');

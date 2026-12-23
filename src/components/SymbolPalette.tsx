@@ -28,6 +28,15 @@ const SYMBOLS: { label: ReactNode; aria: string; snippet: string; raw?: boolean;
   { label: 'BBT', aria: 'Bảng biến thiên', snippet: BBT, raw: true, cls: 'txt' },
 ];
 
+/** Hàng nút chèn nhanh các mẫu hay dùng nhất, luôn thấy trên khung mã. */
+const QUICK: [string, string][] = [
+  ['Phân số', '\\dfrac{|}{}'], ['Căn', '\\sqrt{|}'], ['Mũ', '^{|}'], ['Tích phân', '\\displaystyle\\int_{|}^{} \\,\\mathrm{d}x'],
+  ['Véc-tơ', '\\overrightarrow{|}'], ['Giới hạn', '\\lim\\limits_{x \\to |}'], ['Hệ', '\\heva{&|\\\\&}'],
+];
+export function QuickInsert({ onPick }: { onPick: (snippet: string) => void }) {
+  return <div className="qe-quick" role="group" aria-label="Chèn nhanh">{QUICK.map(([l, s]) => <button key={l} type="button" onClick={() => onPick(s)}>{l}</button>)}</div>;
+}
+
 export function SymbolPalette({ onPick }: { onPick: (snippet: string, raw: boolean) => void }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);

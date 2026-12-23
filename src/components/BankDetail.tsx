@@ -4,13 +4,17 @@ import { useEffect, useMemo, useState } from 'react';
 import { parseExTest } from '../lib/extest';
 import { texTokens } from '../lib/banktriage';
 import { seqLabel } from '../lib/id';
-import { LEVEL_LABEL, TYPE_LABEL, type Question } from '../lib/types';
+import type { Question } from '../lib/types';
+import { QSheet } from './QSheet';
 import { QuestionView } from './QuestionView';
 import type { CardBadge } from './BankCards';
 import { IcCheck, IcCopy, IcEdit, IcTrash } from './Icons';
 
 const VIEW_KEY = 'hedu.bankdetail.view';
 const SOL_KEY = 'hedu.bankprev.sol';
+const FS_KEY = 'hedu.bankdetail.fs';
+const FS = { min: 14, max: 24, def: 17 };
+const readFs = () => { try { const n = Number(localStorage.getItem(FS_KEY)); return n >= FS.min && n <= FS.max ? n : FS.def; } catch { return FS.def; } };
 const readView = (): 'preview' | 'latex' => { try { return localStorage.getItem(VIEW_KEY) === 'latex' ? 'latex' : 'preview'; } catch { return 'preview'; } };
 const readSol = () => { try { return localStorage.getItem(SOL_KEY) !== '0'; } catch { return true; } };
 
@@ -41,6 +45,8 @@ export function BankDetail({ q, code, where, badge, issues, index, total, onPrev
   const setView = (v: 'preview' | 'latex') => { setViewState(v); try { localStorage.setItem(VIEW_KEY, v); } catch { /* tiện lợi */ } };
   const [sol, setSolState] = useState(readSol);
   const setSol = (v: boolean) => { setSolState(v); try { localStorage.setItem(SOL_KEY, v ? '1' : '0'); } catch { /* tiện lợi */ } };
+  const [fs, setFsState] = useState(readFs);
+  const setFs = (n: number) => { const v = Math.min(FS.max, Math.max(FS.min, n)); setFsState(v); try { localStorage.setItem(FS_KEY, String(v)); } catch { /* tiện lợi */ } };
   const [delAsk, setDelAsk] = useState(false);
   useEffect(() => { setDelAsk(false); }, [q.uid]);
   const toks = useMemo(() => (view === 'latex' ? texTokens(q.latex) : []), [view, q.latex]);
@@ -56,12 +62,16 @@ export function BankDetail({ q, code, where, badge, issues, index, total, onPrev
           {code
             ? <button type="button" className="bk2-copyid" title="Sao chép mã ID" onClick={() => { void copy(code, `mã ${code}`); }}>{code}<IcCopy size={13} /></button>
             : <span className="bk2-id none">— chưa có ID —</span>}
-          <span className={`bk2-badge ${badge.tone}`}>{badge.label}</span>
+          {badge.tone !== 'warn' && <span className={`bk2-badge ${badge.tone}`}>{badge.label}</span>}
         </span>
         <span className="seg" role="tablist" aria-label="Chế độ xem">
-          <button type="button" role="tab" aria-selected={view === 'preview'} aria-current={view === 'preview' ? 'page' : undefined} onClick={() => setView('preview')}>Xem trước</button>
+          <button type="button" role="tab" aria-selected={view === 'preview'} aria-current={view === 'preview' ? 'page' : undefined} onClick={() => setView('preview')}>Xem</button>
           <button type="button" role="tab" aria-selected={view === 'latex'} aria-current={view === 'latex' ? 'page' : undefined} onClick={() => setView('latex')}>Mã LaTeX</button>
         </span>
+        {view === 'preview' && <span className="bk2-pager bk2-fs" role="group" aria-label="Cỡ chữ">
+          <button type="button" disabled={fs <= FS.min} onClick={() => setFs(fs - 1)} aria-label="Chữ nhỏ hơn" title="Chữ nhỏ hơn">A−</button>
+          <button type="button" disabled={fs >= FS.max} onClick={() => setFs(fs + 1)} aria-label="Chữ lớn hơn" title="Chữ lớn hơn">A+</button>
+        </span>}
         <span className="bk2-pager">
           <button type="button" disabled={index <= 0} onClick={onPrev} aria-label="Câu trước (↑)" title="Câu trước (↑)">‹</button>
           <span>{index + 1} / {total}</span>
@@ -69,13 +79,9 @@ export function BankDetail({ q, code, where, badge, issues, index, total, onPrev
         </span>
       </div>
       <div className="bk2-dbody">
-        <div className="bk2-tags">
-          <span className={`pill l-${q.level}`}>{LEVEL_LABEL[q.level]}</span>
-          <span className={`pill t-${q.type}`}>{TYPE_LABEL[q.type]}</span>
-          {where && <span className="bk2-path" title={where}>{where}</span>}
-        </div>
+        {issues.length > 0 && !approved && <p className="bk2-todo">Câu này còn: {issues.map((x) => x[0].toLowerCase() + x.slice(1)).join(', ')}</p>}
         {view === 'preview'
-          ? <QuestionView p={p} raw={q.latex} showSolution={sol} />
+          ? <QSheet seq={q.seq} level={q.level} type={q.type} where={where} size={fs}><QuestionView p={p} raw={q.latex} showSolution={sol} /></QSheet>
           : (
             <div className="bk2-code">
               <pre>{toks.map((t, i) => (t.t === 'txt' ? t.s : <span key={i} className={`tk-${t.t}`}>{t.s}</span>))}</pre>
@@ -84,16 +90,15 @@ export function BankDetail({ q, code, where, badge, issues, index, total, onPrev
           )}
       </div>
       <div className="bk2-dfoot">
-        {view === 'preview' && <label className="sw"><input type="checkbox" checked={sol} onChange={(e) => setSol(e.target.checked)} />Lời giải</label>}
-        <button type="button" className="btn btn-sm btn-ghost" onClick={onDuplicate}>Nhân bản</button>
-        {onAddToExam && <button type="button" className="btn btn-sm btn-ghost" onClick={onAddToExam}>Thêm vào đề</button>}
-        <button type="button" className="btn btn-sm btn-ghost" onClick={onSlides}>Trình chiếu</button>
         {delAsk
           ? <button type="button" className="btn btn-sm btn-ghost bk2-danger" autoFocus onClick={() => { setDelAsk(false); onDelete(); }} onBlur={() => setDelAsk(false)}><IcTrash size={14} />Bấm lần nữa để xoá</button>
-          : <button type="button" className="btn btn-sm btn-ghost bk2-danger" onClick={() => setDelAsk(true)} title="Chuyển vào Thùng rác (có hỏi lại)"><IcTrash size={14} />Xoá</button>}
+          : <button type="button" className="btn btn-sm btn-ghost bk2-danger" onClick={() => setDelAsk(true)} aria-label="Chuyển câu vào Thùng rác" title="Chuyển vào Thùng rác (có hỏi lại)"><IcTrash size={17} /></button>}
+        {view === 'preview' && <label className="sw"><input type="checkbox" checked={sol} onChange={(e) => setSol(e.target.checked)} />Lời giải</label>}
+        <button type="button" className="btn btn-sm btn-ghost" onClick={onDuplicate}>Nhân bản</button>
+        <button type="button" className="btn btn-sm btn-ghost" onClick={onSlides}>Trình chiếu</button>
+        <button type="button" className="btn btn-sm btn-ghost" onClick={onBig} title="Mở cửa sổ đầy đủ: kiểm duyệt, xác minh Dạng (Enter)">Xem lớn</button>
         <span className="bk2-sp" />
-        {issues.length > 0 && !approved && <span className="bk2-hint">{issues.join(' · ')}</span>}
-        <button type="button" className="btn btn-sm" onClick={onBig} title="Mở cửa sổ đầy đủ: kiểm duyệt, xác minh Dạng (Enter)">Xem lớn</button>
+        {onAddToExam && <button type="button" className="btn btn-sm" onClick={onAddToExam}>Thêm vào đề</button>}
         <button type="button" className="btn btn-sm" onClick={onEdit} title="Sửa câu (E)"><IcEdit size={14} />Sửa <kbd>E</kbd></button>
         {approved
           ? <button type="button" className="btn btn-sm bk2-ok" onClick={() => onApprove(false)} title="Bấm để đưa về Chưa kiểm tra"><IcCheck size={14} />Đã duyệt</button>
