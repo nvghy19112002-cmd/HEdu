@@ -4,10 +4,13 @@
 .vc-top h1 { flex: none; margin: 0; font: 600 20px/26px var(--f-ui); letter-spacing: -0.018em; }
 .vc-sub { flex: 1 1 auto; min-width: 0; margin-left: 4px; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vc :is(.vc-top, .vc-rh, .vc-tools, .vc-q, .vc-more, .vc-ap) > .btn { flex: none; height: 34px; padding: 0 14px; border-radius: 9px; font-size: 13.5px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
+.vc .btn-outline { border-color: var(--line-2); font-weight: 500; } .vc .btn-outline:hover:not(:disabled) { background: var(--hover); }
+.vc-q > .vc-quiet { border-color: transparent; background: none; box-shadow: none; font-weight: 500; color: var(--ink-2); } .vc-q > .vc-quiet:hover { background: var(--hover); color: var(--ink); }
+.vc :is(.vc-g, .vc-scroll, .ctname, .ctcar):focus-visible { outline: 2px solid var(--pri); outline-offset: -2px; }
 .vc-body { flex: 1 1 auto; min-height: 0; display: flex; gap: 8px; padding: 0 20px 12px 10px; }
 .vc-card { min-width: 0; display: flex; flex-direction: column; border-radius: 14px; background: var(--paper); box-shadow: 0 0 0 1px var(--line-3), 0 1px 2px color-mix(in srgb, var(--ink) 4%, transparent); overflow: hidden; }
 .vc-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; }
-.vc-empty { margin: 0; padding: 64px 24px; text-align: center; color: var(--ink-3); }
+.vc-empty { margin: 0; padding: 64px 24px; text-align: center; color: var(--ink-3); } .vc-empty b { display: block; margin-bottom: 4px; font-weight: 600; color: var(--ink); } .vc-empty .btn { display: flex; margin: 16px auto 0; }
 
 /* ---------- Cần xử lí ---------- */
 .vc-left { flex: 0 1 430px; min-width: 310px; }
@@ -22,11 +25,11 @@
 .vc-g { display: flex; align-items: center; gap: 14px; width: 100%; margin-bottom: 2px; padding: 11px 12px; border: 0; border-radius: 10px; background: none; color: var(--ink); text-align: left; }
 .vc-g:hover { background: var(--hover); }
 .vc-g[aria-current] { background: var(--pri-soft); box-shadow: inset 0 0 0 1.5px var(--pri-line); }
-.vc-g > b { flex: none; min-width: 46px; font: 600 19px/24px var(--f-ui); text-align: right; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.vc-g > b { flex: none; min-width: max(42px, calc(var(--n, 3) * 11.5px)); font: 600 19px/24px var(--f-ui); text-align: right; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .vc-g.loi > b { color: var(--danger); } .vc-g.canh > b { color: var(--warn); }
 .vc-g > span { flex: 1; min-width: 0; } .vc-g strong { display: block; font-weight: 600; } .vc-g small { display: block; font-size: 12.5px; line-height: 18px; color: var(--ink-2); text-wrap: pretty; }
-.vc-g > i { font: 400 20px/20px var(--f-ui); color: var(--ink-3); } .vc-g > svg { flex: none; width: 46px; color: var(--ok); }
-.vc-g-ap { flex: none; width: auto; margin: 8px; }
+.vc-g > i { font: 400 20px/20px var(--f-ui); color: var(--ink-3); } .vc-g > svg { flex: none; width: max(42px, calc(var(--n, 3) * 11.5px)); color: var(--ok); }
+.vc-g-ap { position: relative; flex: none; width: auto; margin: 17px 8px 8px; } .vc-g-ap::before { content: ""; position: absolute; inset: -9px -8px auto; border-top: 1px solid var(--line); }
 .vc-note { margin: 8px 12px; font-size: 12.5px; line-height: 18px; color: var(--ink-3); }
 .vc-rh { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 52px; box-sizing: border-box; padding: 9px 20px; border-bottom: 1px solid var(--line); }
 .vc-rh h2 { flex: 1 1 auto; margin: 0; font: 600 14px/20px var(--f-ui); color: var(--ink); }
@@ -58,7 +61,7 @@
 .vc-t .vc-br > * { height: 34px; font-size: 12.5px; font-weight: 500; color: var(--ink-2); }
 .vc-chapter > td { height: 48px; background: var(--paper-2); font-weight: 600; } .vc-t .vc-chapter .mono { font-weight: 500; color: var(--ink); }
 .vc-t tr:has(.vc-open):hover > td { background: var(--hover); }
-.vc-open, .vc-leaf { display: flex; align-items: center; gap: 8px; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; text-wrap: balance; }
+.vc-open, .vc-leaf { display: flex; align-items: center; gap: 8px; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; text-wrap: balance; overflow-wrap: anywhere; }
 .vc-open::after { content: ""; position: absolute; inset: 0; } .vc-open:focus-visible { outline: none; } .vc-open:focus-visible::after { outline: 2px solid var(--pri); outline-offset: -2px; }
 .vc-open > i { flex: none; width: 10px; font: 400 18px/18px var(--f-ui); color: var(--ink-3); transition: transform .12s; } .vc-open[aria-expanded="true"] > i { transform: rotate(90deg); }
 .vc-lesson :is(.vc-open, .vc-leaf) { padding-left: 18px; } .vc-lesson .vc-leaf { padding-left: 36px; }

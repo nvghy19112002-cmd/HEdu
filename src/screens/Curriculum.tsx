@@ -2,7 +2,7 @@
 // Cây nằm trong dữ liệu của bạn, nên đổi sách giáo khoa chỉ cần sửa ở đây hoặc nạp file cây khác.
 import { Fragment, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useApp } from '../app-context';
-import { IcCheck, IcEdit, IcTrash, IcX } from '../components/Icons';
+import { IcCheck, IcEdit, IcImport, IcTrash, IcX } from '../components/Icons';
 import { taxMaps } from '../lib/bankfilter';
 import { fullTree, nodeStats, type TreeNode } from '../lib/banktree';
 import { useTaxonomy } from '../lib/curriculum';
@@ -45,6 +45,7 @@ export function CurriculumScreen() {
   const [renaming, setRenaming] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
   const [confirmDel, setConfirmDel] = useState<string | null>(null);
+  const back = useRef<string | null>(null); // đóng ô đổi tên hay hộp xoá thì trả con trỏ về đúng mục đó
   const [confirmReset, setConfirmReset] = useState(false);
   const file = useRef<HTMLInputElement>(null);
 
@@ -109,7 +110,7 @@ export function CurriculumScreen() {
           <td>{x.children.length ? <button type="button" className="vc-open" aria-expanded={on} onClick={() => flip(id)}><i aria-hidden="true">›</i>{name}</button> : <span className="vc-leaf">{name}</span>}</td>
           <td>{x.count > 0 && <div className="vc-dist" role="img" aria-label={LEVELS.map((l, i) => `${LEVEL_LABEL[l]} ${lv[i]}`).join(', ')} title={LEVELS.map((l, i) => `${LEVEL_LABEL[l]}: ${lv[i]}`).join(' · ')}
             style={{ width: max ? `${Math.max(8, (x.count / max) * 100)}%` : undefined }}>{LEVELS.map((l, i) => lv[i] > 0 && <i key={l} className={`lvm-${l}`} style={{ flexGrow: lv[i] }} />)}</div>}</td>
-          <td>{lack && <span className="vc-lack">{lack.replace(/ còn /g, '\u00a0còn\u00a0')}</span>}</td>
+          <td>{lack && <span className="vc-lack" title={LEVELS.map((l, i) => `${LEVEL_LABEL[l]}: ${nf.format(lv[i])} câu`).join(' · ')}>{lack.replace(/ còn /g, '\u00a0còn\u00a0')}</span>}</td>
           <td>{nf.format(x.count)}</td>
         </tr>
         {on && x.children.map((k) => viewRow(k, kidMax))}
@@ -133,13 +134,13 @@ export function CurriculumScreen() {
           <input className="ctcode" value={node.code} maxLength={1} aria-label={`Mã ${KIND_LABEL[kind]}`}
             onChange={(e) => changeCode(setNodeCode(tax, node.id, e.target.value))} />
           {isRenaming ? (
-            <form className="ctname-form" onSubmit={(e) => { e.preventDefault(); change(renameNode(tax, node.id, draft)); setRenaming(null); }}>
+            <form className="ctname-form" onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); back.current = node.id; setRenaming(null); } }} onSubmit={(e) => { e.preventDefault(); back.current = node.id; change(renameNode(tax, node.id, draft)); setRenaming(null); }}>
               <input autoFocus value={draft} onChange={(e) => setDraft(e.target.value)} aria-label="Tên mới" />
               <button type="submit" className="ico" aria-label="Lưu tên"><IcCheck /></button>
-              <button type="button" className="ico" aria-label="Huỷ" onClick={() => setRenaming(null)}><IcX /></button>
+              <button type="button" className="ico" aria-label="Huỷ" onClick={() => { back.current = node.id; setRenaming(null); }}><IcX /></button>
             </form>
           ) : (
-            <button type="button" className="ctname" onClick={() => { setRenaming(node.id); setDraft(node.name); }}>
+            <button type="button" className="ctname" ref={(el) => { if (el && back.current === node.id) { back.current = null; el.focus(); } }} onClick={() => { setRenaming(node.id); setDraft(node.name); }}>
               {kind === 'form' || kind === 'lesson' ? shortName(node.name) : node.name}
             </button>
           )}
@@ -150,11 +151,11 @@ export function CurriculumScreen() {
             <button type="button" className="ico" aria-label="Xuống" title="Xuống" onClick={() => change(moveNode(tax, node.id, 1))}>↓</button>
             {ck && <button type="button" className="ico" aria-label={`Thêm ${KIND_LABEL[ck]}`} title={`Thêm ${KIND_LABEL[ck]}`} onClick={() => { change(addChild(tax, node.id, `${KIND_LABEL[ck]} mới`)); setOpen((s) => new Set(s).add(node.id)); }}>+</button>}
             {confirmDel === node.id ? (
-              <button type="button" className="btn btn-sm btn-accent" onClick={() => { change(removeNode(tax, node.id), 'Đã xoá.'); setConfirmDel(null); }} onBlur={() => setConfirmDel(null)} autoFocus>
+              <button key="hoi" type="button" className="btn btn-sm btn-danger" onClick={() => { change(removeNode(tax, node.id), 'Đã xoá.'); setConfirmDel(null); }} onBlur={() => setConfirmDel(null)} onKeyDown={(e) => { if (e.key === 'Escape') { back.current = node.id; setConfirmDel(null); } }} autoFocus>
                 Xoá{count > 0 ? ` (${count} câu mất vị trí)` : ''}?
               </button>
             ) : (
-              <button type="button" className="ico danger" aria-label="Xoá" title="Xoá" onClick={() => setConfirmDel(node.id)}><IcTrash /></button>
+              <button key="xoa" type="button" className="ico danger" aria-label="Xoá" title="Xoá" onClick={() => setConfirmDel(node.id)}><IcTrash /></button>
             )}
           </span>
         </div>
@@ -172,7 +173,7 @@ export function CurriculumScreen() {
       <header className="vc-top">
         <h1>Chương trình</h1>
         <span className="vc-sub">{tax.name}, {n.grades} lớp, {n.chapters} chương, {n.lessons} bài, {n.forms} dạng</span>
-        <button type="button" className="btn btn-outline" onClick={() => showFile({ title: 'Cây mục lục', name: 'cay-muc-luc.json', text: toJson(tax), mime: 'application/json' })}>Xuất khung</button>
+        <button type="button" className="btn btn-outline" onClick={() => showFile({ title: 'Cây mục lục', name: 'cay-muc-luc.json', text: toJson(tax), mime: 'application/json' })}><IcImport size={16} />Xuất khung</button>
         <button type="button" className={edit ? 'btn btn-accent' : 'btn btn-outline'} aria-pressed={edit} onClick={startEdit}>{edit ? <IcCheck /> : <IcEdit size={16} />}{edit ? 'Xong' : 'Sửa cây'}</button>
       </header>
 
@@ -203,7 +204,7 @@ export function CurriculumScreen() {
             </div>
           )}
           {codeAsk && (
-            <div className="qe-confirm vc-ask" role="alertdialog" aria-label="Đổi mã">
+            <div className="qe-confirm vc-ask" role="alertdialog" aria-label="Đổi mã" onKeyDown={(e) => { if (e.key === 'Escape') setCodeAsk(null); }}>
               <span><b>Đổi mã này làm ID6 của {codeAsk.n} câu thay đổi.</b> HEdu sẽ đổi cây và cập nhật ID trong LaTeX của các câu đang khớp ID trong cùng một lần lưu; câu có ID đang lệch/lỗi giữ nguyên để thầy/cô xử lý. Đổi tên không làm đổi ID.</span>
               <span className="head-actions">
                 <button type="button" className="btn btn-sm btn-accent" autoFocus onClick={() => { const k = applyTaxonomyKeepIds(codeAsk.next); setCodeAsk(null); toast(`Đã đổi mã; cập nhật ID trong LaTeX cho ${k} câu.`); }}>Đổi mã</button>
@@ -221,7 +222,7 @@ export function CurriculumScreen() {
             {edit ? <ul className="cttree vc-tree">{tax.grades.map((g) => editRow(g, 'grade', 0))}</ul>
               : gradeNode?.children.length ? (
                 <table className="vc-t">
-                  <thead><tr><th scope="col">Mã</th><th scope="col">Chương, bài</th><th scope="col">Mức độ</th><th scope="col">Cần bổ sung</th><th scope="col">Số câu</th></tr></thead>
+                  <thead><tr><th scope="col">Mã</th><th scope="col">Chương, bài</th><th scope="col">Mức độ</th><th scope="col" title={`Chương có mức độ dưới ${THIN} câu, bài có mức độ dưới ${THIN_LESSON} câu`}>Cần bổ sung</th><th scope="col">Số câu</th></tr></thead>
                   <tbody>{gradeNode.children.map((x) => viewRow(x, 0))}</tbody>
                 </table>
               ) : <p className="vc-empty">Lớp này chưa có chương nào. Bấm Sửa cây để thêm.</p>}

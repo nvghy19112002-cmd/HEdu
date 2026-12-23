@@ -1,6 +1,6 @@
 // Màn "Cần xử lí": quét mọi câu theo từng đợt nhỏ (không treo giao diện), bên trái là các nhóm việc, bên phải là câu của nhóm đang chọn.
 // Bảng quét CHỈ ĐỌC; chỉ "Duyệt hàng loạt" (sau khi xác nhận) và các hộp nhờ Claude / xác minh mới ghi.
-import { memo, useEffect, useMemo, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useApp } from '../app-context';
 import { ClaudeIdDialog } from '../components/ClaudeIdDialog';
 import { ClaudeReviewDialog } from '../components/ClaudeReviewDialog';
@@ -43,7 +43,7 @@ const Row = memo(function Row({ q, onOpen, onEdit }: { q: Question; onOpen(uid: 
         {html ? <div className="vc-stem" dangerouslySetInnerHTML={{ __html: html }} /> : <div className="vc-stem">(đề bài trống)</div>}
         <div className="vc-meta"><LevelMark level={q.level} /><span>{TYPE_LABEL[q.type]}</span><span>{seqLabel(q.seq)}</span></div>
       </div>
-      <button type="button" className="btn btn-outline" aria-label={`Xem câu ${seqLabel(q.seq)}`} onClick={() => onOpen(q.uid)}>Xem</button>
+      <button type="button" className="btn vc-quiet" aria-label={`Xem câu ${seqLabel(q.seq)}`} onClick={() => onOpen(q.uid)}>Xem</button>
       <button type="button" className="btn btn-outline" aria-label={`Sửa câu ${seqLabel(q.seq)}`} onClick={() => onEdit(q.uid)}><IcEdit size={15} />Sửa</button>
     </li>
   );
@@ -59,6 +59,8 @@ export function HealthScreen() {
   const tri = useTriage(questions);
   const effOf = useMemo(() => (q: Question) => effectiveOf(q, getRec(q.uid), { ix, taxRev: rev }), [ix, rev, reviewVer]); // eslint-disable-line react-hooks/exhaustive-deps
   const [rep, setRep] = useState<HealthReport>(() => emptyReport(questions.length));
+  const [scanned, setScanned] = useState(0);
+  const everDone = useRef(false);
   const [running, setRunning] = useState(questions.length > 0);
   const [doneAt, setDoneAt] = useState<Date | null>(null);
   const [again, setAgain] = useState(0);
@@ -74,7 +76,7 @@ export function HealthScreen() {
   const planN = useMemo(() => new Set([...plan.review, ...plan.verify]).size, [plan]);
   const doApprove = async () => {
     setAsk(false); setApBusy(true); setApMsg(null);
-    try { setApMsg(await approveRun(plan, rev, effOf)); } finally { setApBusy(false); }
+    try { setApMsg(await approveRun(plan, rev, effOf)); } catch (e) { setApMsg({ ok: false, text: `Chưa duyệt xong: ${e instanceof Error ? e.message : String(e)}. Bấm lại để làm nốt.` }); } finally { setApBusy(false); }
   };
   const byUid = useMemo(() => new Map(questions.map((q) => [q.uid, q] as const)), [questions]);
 
@@ -84,14 +86,24 @@ export function HealthScreen() {
     if (dlgOpen) return; // đang mở hộp nhờ Claude / xác minh thì đợi đóng rồi quét một lần
     let stop = false;
     const r = emptyReport(questions.length);
-    setRep(r); setRunning(questions.length > 0);
+    // quét lại thì giữ kết quả cũ trên màn tới khi xong, để danh sách đang xem không biến mất rồi hiện lại
+    if (!everDone.current) setRep(r);
+    setScanned(0); setRunning(questions.length > 0);
     let i = 0;
     const step = () => {
       if (stop) return;
       const until = Math.min(i + 60, questions.length);
-      for (; i < until; i++) addToReport(r, questions[i].uid, healthFlags(questions[i], effOf(questions[i])));
-      setRep({ ...r, counts: { ...r.counts } });
-      if (i < questions.length) setTimeout(step, 0); else { setRunning(false); setDoneAt(new Date()); }
+      for (; i < until; i++) {
+        const q = questions[i];
+        let flags: HealthKey[];
+        // một câu hỏng tới mức không đọc nổi thì xếp vào nhóm lỗi, không để cả lượt quét dừng giữa chừng
+        try { flags = healthFlags(q, effOf(q)); } catch { flags = ['loi-xem-truoc']; }
+        addToReport(r, q.uid, flags);
+      }
+      const end = i >= questions.length;
+      setScanned(i);
+      if (end || !everDone.current) setRep({ ...r, counts: { ...r.counts } });
+      if (!end) setTimeout(step, 0); else { everDone.current = true; setRunning(false); setDoneAt(new Date()); }
     };
     const t = setTimeout(step, 0);
     return () => { stop = true; clearTimeout(t); };
@@ -104,16 +116,22 @@ export function HealthScreen() {
     return out;
   }, [rep, tri]);
   const has = groups.filter((g) => g.uids.length > 0);
+  const digits = Math.max(1, ...has.map((g) => nf.format(g.uids.length).length));
+  const first = running && !doneAt; // lượt quét đầu: chưa có kết quả để hiện
   const none = groups.filter((g) => !g.uids.length);
   // chưa bấm nhóm nào thì mở nhóm nặng nhất, nhưng đợi quét xong để khung bên phải không nhảy
-  const cur = pick === 'duyet' ? null : groups.find((g) => g.key === pick) ?? (running ? null : has[0] ?? null);
+  const cur = pick === 'duyet' ? null : groups.find((g) => g.key === pick) ?? (first ? null : has[0] ?? null);
   const curQs = useMemo(() => (cur?.uids ?? []).flatMap((u) => byUid.get(u) ?? []), [cur?.uids, cur?.uids.length, byUid]); // eslint-disable-line react-hooks/exhaustive-deps
   const choose = (k: Key | 'duyet') => { setPick(k); setShown(PAGE); };
 
   const openDlg = (kind: 'id' | 'review' | 'queue') => { if (cur) { setPick(cur.key); setDlg({ kind, uids: [...cur.uids] }); } };
+  // đóng hộp thì trả con trỏ về nhóm đang chọn (nút vừa bấm đang tắt trong lúc quét lại)
+  const left = useRef<HTMLElement>(null);
+  const refocus = () => { window.setTimeout(() => left.current?.querySelector<HTMLElement>('[aria-current]')?.focus(), 0); };
+  const closeDlg = () => { setDlg(null); refocus(); };
   const dlgQs = useMemo(() => (dlg?.uids ?? []).flatMap((u) => byUid.get(u) ?? []), [dlg?.uids, byUid]);
 
-  const pctDone = rep.total ? Math.round((rep.scanned / rep.total) * 100) : 100;
+  const pctDone = questions.length ? Math.round((scanned / questions.length) * 100) : 100;
   // làm tròn xuống: còn dù một câu cần xem cũng không ghi 100%
   const score = rep.total ? Math.floor((rep.clean / rep.total) * 100) : 0;
   const view = useMemo(() => (uid: string) => go({ screen: 'bank', openUid: uid }), [go]);
@@ -131,15 +149,15 @@ export function HealthScreen() {
       <header className="vc-top">
         <h1>Cần xử lí</h1>
         <span className="vc-sub" role="status">
-          {running ? `Đang kiểm ${nf.format(rep.scanned)} trên ${nf.format(rep.total)} câu (${pctDone}%)` : doneAt && rep.total > 0 ? `Kiểm lúc ${doneAt.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}` : ''}
+          {running ? `Đang kiểm ${nf.format(scanned)} trên ${nf.format(questions.length)} câu (${pctDone}%)` : doneAt && rep.total > 0 ? `Kiểm lúc ${doneAt.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}` : ''}
         </span>
         <button type="button" className="btn btn-outline" disabled={running || !questions.length} onClick={() => setAgain((n) => n + 1)}><IcRefresh />Kiểm tra lại</button>
       </header>
       <div className="vc-body">
-        <section className="vc-card vc-left" aria-label="Các nhóm việc">
+        <section ref={left} className="vc-card vc-left" style={{ '--n': digits } as CSSProperties} aria-label="Các nhóm việc">
           <div className="vc-score">
-            <div><b>{running ? '…' : nf.format(rep.clean)}</b><span title="Đã có mã ID, đọc được đáp án, không có lỗi hay cảnh báo nào">câu sẵn sàng ra đề</span>{!running && rep.total > 0 && <strong>{score}%</strong>}</div>
-            <div className="vc-bar" aria-hidden="true"><i style={{ width: `${running ? pctDone : score}%` }} className={running ? 'run' : undefined} /></div>
+            <div><b>{first ? '…' : nf.format(rep.clean)}</b><span title="Đã có mã ID, đọc được đáp án, không có lỗi hay cảnh báo nào">câu sẵn sàng ra đề</span>{!first && rep.total > 0 && <strong>{score}%</strong>}</div>
+            <div className="vc-bar" aria-hidden="true"><i style={{ width: `${first ? pctDone : score}%` }} className={first ? 'run' : undefined} /></div>
           </div>
           <div className="vc-groups">
             {has.map((g) => (
@@ -147,11 +165,11 @@ export function HealthScreen() {
                 <b>{nf.format(g.uids.length)}</b><span><strong>{g.label}</strong><small>{g.hint}</small></span><i aria-hidden="true">›</i>
               </button>
             ))}
-            {!running && rep.total > 0 && !has.length && <p className="vc-note">Kho sạch: không có câu nào cần xem lại.</p>}
-            {!running && rep.total > 0 && has.length > 0 && none.length > 0 && <p className="vc-note">Không có câu nào: {none.map((g) => g.label.toLowerCase()).join(', ')}.</p>}
+            {!first && rep.total > 0 && !has.length && <p className="vc-note">Kho sạch: không có câu nào cần xem lại.</p>}
+            {!first && rep.total > 0 && has.length > 0 && none.length > 0 && <p className="vc-note">Không có câu nào: {none.map((g) => g.label.toLowerCase()).join(', ')}.</p>}
           </div>
           <button type="button" className="vc-g vc-g-ap" aria-current={pick === 'duyet' ? 'true' : undefined} onClick={() => choose('duyet')}>
-            <IcCheck size={20} /><span><strong>Duyệt hàng loạt</strong><small>{planN ? `${nf.format(planN)} câu đã có ID đang chờ duyệt hoặc xác minh` : 'Mọi câu đã có ID đều duyệt xong'}</small></span><i aria-hidden="true">›</i>
+            <IcCheck size={20} /><span><strong>Duyệt hàng loạt</strong><small>{planN ? `${nf.format(planN)} câu đã có ID đang chờ duyệt hoặc xác minh` : !plan.eligible.length ? 'Chưa có câu nào đủ điều kiện' : 'Mọi câu đã có ID đều duyệt xong'}</small></span><i aria-hidden="true">›</i>
           </button>
         </section>
 
@@ -187,22 +205,22 @@ export function HealthScreen() {
               </div>
               <div className="vc-scroll" key={cur.key}>
                 {curQs.length ? <ol className="vc-qs">{curQs.slice(0, shown).map((q) => <Row key={q.uid} q={q} onOpen={view} onEdit={editQ} />)}</ol>
-                  : <p className="vc-empty">{running ? 'Đang kiểm…' : 'Nhóm này không còn câu nào.'}</p>}
+                  : <p className="vc-empty">{first ? 'Đang kiểm…' : 'Nhóm này không còn câu nào. Chọn nhóm khác ở bên trái.'}</p>}
                 {curQs.length > shown && <div className="vc-more"><button type="button" className="btn btn-outline" onClick={() => setShown((n) => n + PAGE)}>Hiện thêm</button><span>Đang hiện {nf.format(shown)} trên {nf.format(curQs.length)} câu</span></div>}
               </div>
-            </> : <p className="vc-empty">{running ? 'Đang kiểm từng câu, xong sẽ hiện danh sách ở đây.' : rep.total ? 'Không có câu nào cần xem lại.' : 'Ngân hàng chưa có câu nào.'}</p>}
+            </> : <div className="vc-empty">{first ? 'Đang kiểm từng câu, xong sẽ hiện danh sách ở đây.' : questions.length ? <><b>Không có câu nào cần xem lại</b>Mọi câu trong kho đều sẵn sàng ra đề.</> : <><b>Ngân hàng chưa có câu nào</b>Đưa đề vào rồi quay lại đây để kiểm.<button type="button" className="btn btn-accent" onClick={() => go({ screen: 'import' })}>Nhập đề</button></>}</div>}
           </section>
         )}
       </div>
 
       {ask && (
-        <ConfirmDialog title={`Duyệt ${nf.format(planN)} câu đã có ID?`} confirmLabel="Duyệt" onCancel={() => setAsk(false)} onConfirm={() => { void doApprove(); }}>
+        <ConfirmDialog title={`Duyệt ${nf.format(planN)} câu đã có ID?`} confirmLabel="Duyệt" onCancel={() => { setAsk(false); refocus(); }} onConfirm={() => { void doApprove(); }}>
           Sẽ đặt “Đã duyệt” cho {nf.format(plan.review.length)} câu và xác minh Dạng, mức độ cho {nf.format(plan.verify.length)} câu. HEdu tạo điểm khôi phục trước khi ghi.
         </ConfirmDialog>
       )}
-      {dlg?.kind === 'id' && <ClaudeIdDialog pool={dlgQs} all={questions} tax={tax} effOf={effOf} toast={toast} onClose={() => setDlg(null)} onOpenQueue={() => setDlg({ kind: 'queue', uids: dlg.uids })} />}
-      {dlg?.kind === 'review' && <ClaudeReviewDialog pool={dlgQs} whereOf={whereOf} toast={toast} onOpen={view} onClose={() => setDlg(null)} />}
-      {dlg?.kind === 'queue' && <VerifyQueue pool={dlgQs} onClose={() => setDlg(null)} />}
+      {dlg?.kind === 'id' && <ClaudeIdDialog pool={dlgQs} all={questions} tax={tax} effOf={effOf} toast={toast} onClose={closeDlg} onOpenQueue={() => setDlg({ kind: 'queue', uids: dlg.uids })} />}
+      {dlg?.kind === 'review' && <ClaudeReviewDialog pool={dlgQs} whereOf={whereOf} toast={toast} onOpen={view} onClose={closeDlg} />}
+      {dlg?.kind === 'queue' && <VerifyQueue pool={dlgQs} onClose={closeDlg} />}
     </div>
   );
 }
