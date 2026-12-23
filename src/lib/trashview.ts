@@ -5,7 +5,7 @@ import { questionCode, seqLabel } from './id';
 import { plainSnippet } from './snippet';
 import { parseExTest } from './extest';
 import type { TrashRec } from './dupdecisions';
-import type { QType, Question } from './types';
+import { LEVEL_LABEL, TYPE_LABEL, type QType, type Question } from './types';
 
 export type DateFilter = 'all' | 'today' | '7d' | '30d';
 export type StatusFilter = 'all' | 'restorable' | 'conflict';
@@ -141,8 +141,8 @@ export function infoLines(r: Pick<TrashRow, 'q' | 'at' | 'id6' | 'inBank' | 'seq
     { label: 'ID', value: r.id6 },
     { label: 'Mã nội bộ (uid)', value: q.uid },
     { label: 'Lớp', value: `Lớp ${q.grade}` },
-    { label: 'Loại câu', value: q.type },
-    { label: 'Mức độ', value: q.level },
+    { label: 'Loại câu', value: TYPE_LABEL[q.type] },
+    { label: 'Mức độ', value: LEVEL_LABEL[q.level] },
     { label: 'Kiểm duyệt (lúc xoá)', value: q.review === 'approved' ? 'Đã duyệt' : q.review === 'needs_fix' ? 'Cần sửa' : 'Chưa kiểm tra' },
     { label: 'Nhãn', value: q.tags.length ? q.tags.join(', ') : '—' },
     { label: 'Ngày xoá', value: new Date(r.at).toLocaleString('vi-VN') },

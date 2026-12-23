@@ -181,7 +181,7 @@ export function TrashScreen() {
       <header className="page-head dt-head elb-head">
         <div className="te-title">
           <h1>Thùng rác</h1>
-          <span className="te-sub"><span aria-live="polite">{nf.format(total)} / {nf.format(TRASH_CAP)} câu</span><span className="ht2-hide">, giữ tới khi bạn chủ động xoá hẳn</span></span>
+          <span className="te-sub">{load === 'loading' ? 'Đang đọc…' : load === 'error' && total === 0 ? 'Chưa đọc được' : <><span aria-live="polite">{nf.format(total)} / {nf.format(TRASH_CAP)} câu</span><span className="ht2-hide">, giữ tới khi bạn chủ động xoá hẳn</span></>}</span>
         </div>
         {total > 0 && (
           <>
@@ -195,7 +195,7 @@ export function TrashScreen() {
           <>
           <div className="ht2-card ht2-tr">
             {note && <div className={`note ht2-note ${note.level === 'full' ? 'bad' : 'warn'}`} role="status"><div className="note-body"><span>{note.text}</span></div></div>}
-            {load === 'loading' && <p className="aid-wait" role="status">Đang đọc Thùng rác…</p>}
+            {load === 'loading' && <div className="ht2-none" role="status"><b>Đang đọc Thùng rác…</b></div>}
             {load === 'error' && <div className="note ht2-note bad" role="alert"><div className="note-body"><b>Chưa đọc được Thùng rác</b><span>{loadErr} Các nút khôi phục và xoá hẳn đang tắt. Hãy tạo file sao lưu rồi kiểm tra tệp dữ liệu.</span></div></div>}
 
             {load !== 'loading' && total === 0 && !readOnly && (

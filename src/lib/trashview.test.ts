@@ -100,6 +100,7 @@ console.log('Điều hướng trong khung xem + thông tin câu');
   ok(neighbours(rows, 'u9').index === -1 && neighbours(rows, null).next === null && neighbours([], 'u1').total === 0, 'câu không còn trong danh sách ⇒ không có trước/sau');
   ok(afterRemoval(rows, 'u2') === 'u3' && afterRemoval(rows, 'u4') === 'u3' && afterRemoval([rows[0]], 'u1') === null && afterRemoval(rows, 'zz') === null, 'sau khi câu rời Thùng rác: xem câu liền sau, không có thì liền trước, hết thì không chọn');
   const val = (i: number, label: string) => infoLines(rows[i]).find((l) => l.label === label)?.value;
+  ok(!/^(tn|ds|tln|tl)$/.test(val(0, 'Loại câu') ?? 'tn') && !/^[A-Z]{2,3}$/.test(val(0, 'Mức độ') ?? 'NB'), 'loại câu và mức độ ghi bằng chữ, không ghi mã');
   ok(val(0, 'Kiểm duyệt (lúc xoá)') === 'Đã duyệt' && val(1, 'Kiểm duyệt (lúc xoá)') === 'Chưa kiểm tra' && val(1, 'Nhãn') === 'ôn thi, HK1' && val(0, 'Nhãn') === '—', 'hiện trạng thái kiểm duyệt và nhãn đúng như snapshot');
   ok(val(0, 'Nguồn xoá') === 'Không rõ', 'nguồn xoá: "Không rõ" (bản snapshot không lưu, không suy đoán)');
   ok(infoLines(rows[2]).some((l) => /đã có câu cùng mã/i.test(l.value)) && infoLines(rows[3]).some((l) => /Vị trí cũ không còn/.test(l.value)), 'ghi rõ khi đã có trong Ngân hàng / vị trí không còn');

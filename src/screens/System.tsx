@@ -135,6 +135,8 @@ export function SystemScreen() {
   // ---- khung danh mục (PR-5): chỉ đổi cách SẮP XẾP; mọi trạng thái/giá trị cài đặt ở trên giữ nguyên khi chuyển mục
   const [pane, setPane] = useState<PaneId>(() => takePane() ?? 'overview');
   const [q, setQ] = useState('');
+  /** tăng mỗi lần bấm, để tìm một khung ngay trong mục đang mở vẫn nhảy tới */
+  const [hop, setHop] = useState(0);
   /** số cấu hình AI đã có khoá / đang dùng (null = chưa rõ) */
   const [aiInfo, setAiInfo] = useState<{ saved: number; total: number; active: string | null } | null>(null);
   const found = searchSettings(q);
@@ -155,8 +157,8 @@ export function SystemScreen() {
     jump.current = null;
     const el = [...document.querySelectorAll<HTMLElement>('section[aria-label]')].find((e) => e.getAttribute('aria-label') === t);
     if (el) { el.scrollIntoView({ block: 'start' }); setTimeout(() => el.scrollIntoView({ block: 'start' }), 350); /* các khung phía trên nạp xong mới đủ cao */ const f = el.querySelector<HTMLElement>('button, input, select, textarea, summary'); f?.focus({ preventScroll: true }); }
-  }, [pane]);
-  const open = (id: PaneId, target = '') => { jump.current = target || null; setPane(id); setQ(''); };
+  }, [pane, hop]);
+  const open = (id: PaneId, target = '') => { jump.current = target || null; setHop((n) => n + 1); setPane(id); setQ(''); };
   const aiPrefs = loadAiPrefs();
   const diag = () => [
     `HEdu ${up.info ? `v${up.info.version}` : 'bản xem thử trên trình duyệt'} (kênh ${up.channel})`,
@@ -498,7 +500,7 @@ export function SystemScreen() {
           {texMsg && <div className={`note ${texOk ? 'ok' : 'bad'}`}>{texOk ? <IcCheckCircle /> : <IcAlert />}<div className="note-body"><b>{texOk ? 'TeX Live chạy được' : 'Chưa dịch được hình'}</b><span>{texMsg}</span>{texLog && <code className="fig-log">{texLog}</code>}</div></div>}
           <details>
             <summary style={{ cursor: 'pointer', fontSize: 13, color: 'var(--ink-2)' }}>Đầu file khi dịch hình (chỉ sửa khi thiếu gói)</summary>
-            <textarea style={{ marginTop: 8, minHeight: 150 }} spellCheck={false} value={tikz.preamble} placeholder={defPre} onChange={(e) => saveTikz({ ...tikz, preamble: e.target.value })} aria-label="Đầu file LaTeX" />
+            <textarea className="ht2-code" spellCheck={false} value={tikz.preamble} placeholder={defPre} onChange={(e) => saveTikz({ ...tikz, preamble: e.target.value })} aria-label="Đầu file LaTeX" />
             <div className="head-actions">
               <button type="button" className="btn btn-sm" onClick={() => saveTikz({ ...tikz, preamble: '' })}>Dùng lại mặc định</button>
               <button type="button" className="btn btn-sm" onClick={() => saveTikz({ ...tikz, preamble: defPre })}>Chép mặc định ra để sửa</button>
