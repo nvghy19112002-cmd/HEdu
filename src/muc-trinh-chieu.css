@@ -33,7 +33,7 @@
 .tc-card .sol { margin-top: 24px; padding: 18px 0 0; border: 0; border-top: 1px dashed var(--tc-line); border-radius: 0; background: none; font-size: 27px; line-height: 1.6; } .tc-card .sol-t { display: none; }
 .tc-card .q-warn { margin-top: 20px; font-size: 15px; } .tc-card .q-tail { margin-top: 20px; }
 /* hình vẽ mực đen luôn nằm trên giấy trắng, ở cả hai nền */
-.tc-card .fig-svg { zoom: 1.7; padding: 8px; border-radius: 4px; background: var(--tc-paper); color: var(--tc-paper-ink); line-height: 0; box-sizing: border-box; }
+.tc-card .fig-svg { zoom: calc(1.7 * var(--tc-fig, 1)); padding: 8px; border-radius: 4px; background: var(--tc-paper); color: var(--tc-paper-ink); line-height: 0; box-sizing: border-box; }
 .tc-card .fig-svg svg { background: none; }
 .tc-card .q-fig .fig-svg { zoom: 1; display: block; padding: 13px; border-radius: 6px; } .tc-card .q-fig .fig-svg svg { width: 100%; height: auto; max-height: 420px; }
 

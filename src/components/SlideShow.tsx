@@ -12,6 +12,18 @@ const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 /** Bề rộng quy ước của một slide (px). Slide luôn dựng ở cỡ này rồi phóng/thu theo khung, nên lúc xem trước và lúc chiếu giống hệt nhau. */
 const SLIDE_W = 1000;
+/** Thu hình vẽ (biến --tc-fig) vừa đủ để đề và đáp án nằm trọn trong khung; không dưới 45% cỡ gốc, còn dài nữa thì cuộn. Lời giải không tính. */
+function fitFigures(card: HTMLElement) {
+  const frame = card.closest('.tc-scene, .tc-slide'), pad = card.parentElement;
+  if (!frame || !pad || !card.querySelector('.fig-svg')) return;
+  const cs = getComputedStyle(pad), px = pad.getBoundingClientRect().width / (pad.offsetWidth || 1);
+  const room = frame.getBoundingClientRect().height - (parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom)) * px;
+  for (let s = 100; s >= 45; s -= 5) {
+    card.style.setProperty('--tc-fig', String(s / 100));
+    const r = card.getBoundingClientRect(), q = card.querySelector('.sol')?.previousElementSibling;
+    if ((q ? q.getBoundingClientRect().bottom : r.bottom) - r.top <= room + 1) return;
+  }
+}
 /** Một slide: "Câu n", đề, đáp án, lời giải. `k` là hệ số cỡ chữ (nút A−/A+). Màu lấy từ lớp .tc-nen bao ngoài. */
 export function SlideCard({ p, n, raw, ans = false, sol = false, k = 1 }: { p: ParsedQuestion; n: number; raw: string; ans?: boolean; sol?: boolean; k?: number }) {
   const box = useRef<HTMLDivElement>(null);
@@ -19,10 +31,12 @@ export function SlideCard({ p, n, raw, ans = false, sol = false, k = 1 }: { p: P
   useLayoutEffect(() => {
     const el = box.current;
     if (!el) return;
-    const read = () => { if (el.clientWidth) setW(el.clientWidth); };
+    const read = () => { if (el.clientWidth) setW(el.clientWidth); fitFigures(el); };
     read();
     const ro = new ResizeObserver(read);
-    ro.observe(el);
+    ro.observe(el); // hình dịch xong hay chữ đổi cỡ đều làm khung đổi chiều cao
+    const frame = el.closest('.tc-scene, .tc-slide');
+    if (frame) ro.observe(frame);
     return () => ro.disconnect();
   }, []);
   return (
