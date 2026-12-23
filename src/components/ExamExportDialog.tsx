@@ -1,5 +1,11 @@
 // Hộp Xuất đề (thiết kế giai đoạn 3, màn 19) cho một đề đã lưu trong Thư viện đề: PDF từng mã + ZIP, Word, Excel đáp án, Excel nền tảng, QR, phiếu tô.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { QuestionView } from './QuestionView';
+import { fileRead } from '../lib/examfiles';
+import { variantFile } from '../lib/examgen';
+import { parseExTest } from '../lib/extest';
+import { firstQuestions } from '../lib/home';
+import { TYPE_LABEL } from '../lib/types';
 import { examDuplicate, chooseProjectFolder } from '../lib/examlib';
 import { answerSheetTex } from '../lib/answersheet';
 import { getSettings } from '../lib/tikz';
@@ -8,6 +14,30 @@ import { listen } from '../lib/platform';
 import { exportWordCode, type WordOut } from '../lib/examword';
 import { DEFAULT_WORD_MODES, WORD_MODES, wordModeById } from '../lib/wordmodes';
 import { loadDefaultInfo, loadThemeId } from '../lib/examtheme';
+
+/** Xem trước một mã đề: đọc đúng tệp đề của mã đó nên thứ tự câu và phương án là bản sẽ in. */
+const CodePreview = memo(function CodePreview({ id, name, code }: { id: string; name: string; code: string }) {
+  const [qs, setQs] = useState<{ code: string; items: ReturnType<typeof parseExTest>[]; err?: string } | null>(null);
+  useEffect(() => {
+    let off = false;
+    fileRead(id, variantFile(code)).then((f) => { if (!off) setQs({ code, items: firstQuestions(f.text, Infinity).map((x) => parseExTest(x)) }); })
+      .catch((e) => { if (!off) setQs({ code, items: [], err: e instanceof Error ? e.message : String(e) }); });
+    return () => { off = true; };
+  }, [id, code]);
+  if (qs?.code !== code) return <p className="xl-meta" role="status">Đang đọc mã {code}…</p>;
+  if (!qs.items.length) return <p className="xl-meta">Không xem trước được mã {code}{qs.err ? `: ${qs.err}` : ''}. Việc xuất không bị ảnh hưởng.</p>;
+  let n = 0;
+  return (
+    <div className="sheet">
+      <div className="xp-sh"><b>{name}</b><span>Mã đề <b>{code}</b></span></div>
+      {qs.items.map((p, i) => {
+        const head = p.type !== qs.items[i - 1]?.type;
+        n = head ? 1 : n + 1;
+        return <div key={i}>{head && <h4>{TYPE_LABEL[p.type]}</h4>}<QuestionView p={p} number={n} variant="exam" showAnswer={false} showSolution={false} /></div>;
+      })}
+    </div>
+  );
+});
 
 export function ExamExportDialog({ id, name, onClose, onToast }: { id: string; name: string; onClose(): void; onToast(m: string): void }) {
   const [info, setInfo] = useState<CodesInfo | null>(null);
@@ -25,6 +55,8 @@ export function ExamExportDialog({ id, name, onClose, onToast }: { id: string; n
   const [wProg, setWProg] = useState('');
   const [tile, setTile] = useState<'pdf' | 'word' | 'xlsx' | 'plat' | 'qr' | 'phieu'>('pdf');
   const [plat, setPlat] = useState<string>('tnmaker');
+  /** mã đang xem trước */
+  const [seen, setSeen] = useState<string | null>(null);
   // nơi lưu nhớ lần trước (chỉ là tiện lợi theo máy)
   useEffect(() => { try { const d = localStorage.getItem('hedu.exportdir'); if (d) setDest(d); } catch { /* bỏ qua */ } }, []);
   useEffect(() => { try { if (dest) localStorage.setItem('hedu.exportdir', dest); } catch { /* bỏ qua */ } }, [dest]);
@@ -135,14 +167,16 @@ export function ExamExportDialog({ id, name, onClose, onToast }: { id: string; n
 
   // ——— bố cục mới (thiết kế giai đoạn 3, màn 19): mã đề + nơi lưu · 6 ô kiểu xuất · tuỳ chọn của ô đang chọn · nút làm đúng việc ———
   type Tile = 'pdf' | 'word' | 'xlsx' | 'plat' | 'qr' | 'phieu';
-  const TILES: { id: Tile; tag: string; name: string; note: string }[] = [
-    { id: 'pdf', tag: 'PDF', name: 'Đề + đáp án', note: 'PDF từng mã; gói giáo viên (có đáp án) hoặc học sinh, nén ZIP.' },
-    { id: 'word', tag: 'DOCX', name: 'Word', note: '6 kiểu: học sinh, in đen trắng, lời giải, tô đáp án…' },
-    { id: 'xlsx', tag: 'XLSX', name: 'Excel đáp án', note: 'Một tệp: theo mã đề và theo câu, mọi mã.' },
-    { id: 'plat', tag: 'XLSX', name: 'Nền tảng thi', note: 'TNMaker, SmartTest, AZOTA, OLM, YoungMix.' },
-    { id: 'qr', tag: 'QR', name: 'Mã QR đáp án', note: 'Ảnh PNG cho TNMaker, SmartTest, YoungMix.' },
-    { id: 'phieu', tag: 'PHIẾU', name: 'Phiếu tô A4', note: 'Đúng số câu của đề: SBD, mã đề, Phần I–III.' },
+  const TILES: { id: Tile; name: string; note: string }[] = [
+    { id: 'pdf', name: 'PDF', note: 'Đề và đáp án, in ngay' },
+    { id: 'word', name: 'Word', note: 'Để sửa thêm' },
+    { id: 'xlsx', name: 'Excel đáp án', note: 'Mọi mã đề' },
+    { id: 'plat', name: 'Nền tảng thi', note: 'TNMaker, AZOTA, OLM…' },
+    { id: 'qr', name: 'Mã QR đáp án', note: 'Quét vào app chấm' },
+    { id: 'phieu', name: 'Phiếu tô A4', note: 'Đúng số câu của đề' },
   ];
+  const readable = info?.codes.filter((c) => c.hasDe) ?? [];
+  const shownCode = readable.find((c) => c.code === seen)?.code ?? readable[0]?.code ?? null;
   const n = chosen.length;
   const qrList = PLATFORM_XLSX.filter((p) => (QR_PLATFORMS as readonly string[]).includes(p.id));
   const platOf = (list: readonly (typeof PLATFORM_XLSX)[number][]) => list.find((p) => p.id === plat) ?? list[0];
@@ -161,8 +195,10 @@ export function ExamExportDialog({ id, name, onClose, onToast }: { id: string; n
   return (
     <>
       <div className="cfm-scrim" onClick={() => { if (!busy) onClose(); }} />
-      <div className="cfm xp-dlg" role="dialog" aria-modal="true" aria-label="Xuất đề">
-        <h3>Xuất đề “{name}”{info ? <span className="xl-meta"> · {info.codes.length} mã</span> : null}</h3>
+      <div className={`cfm xp-dlg${shownCode ? ' xp-two' : ''}`} role="dialog" aria-modal="true" aria-label="Xuất đề">
+       <div className="xp-l">
+        <h3>Xuất đề</h3>
+        <p className="xp-name">{name}{info ? `, ${info.codes.length} mã đề` : ''}</p>
         <div className="cfm-body">
           {err && <p className="te-bad" role="alert">{err}</p>}
           {!info && !err && <p>Đang đọc dữ liệu mã đề…</p>}
@@ -201,7 +237,7 @@ export function ExamExportDialog({ id, name, onClose, onToast }: { id: string; n
               <div className="xp-tiles" role="radiogroup" aria-label="Kiểu xuất">
                 {TILES.map((t) => (
                   <button key={t.id} type="button" role="radio" aria-checked={tile === t.id} className={`xp-tile${tile === t.id ? ' on' : ''}`} disabled={busy} onClick={() => setTile(t.id)}>
-                    <span className="xp-tag">{t.tag}</span><b>{t.name}</b><span className="xp-note">{t.note}</span>
+                    <b>{t.name}</b><span className="xp-note">{t.note}</span>
                   </button>
                 ))}
               </div>
@@ -253,8 +289,17 @@ export function ExamExportDialog({ id, name, onClose, onToast }: { id: string; n
         </div>
         <div className="cfm-acts">
           {busy && tile === 'pdf' ? <button type="button" className="btn btn-outline" onClick={() => { void codesExportCancel(id); }}>Dừng</button> : <button type="button" className="btn btn-outline" disabled={busy} onClick={onClose}>Đóng</button>}
-          <button type="button" className="btn btn-accent" disabled={busy || !info?.hasSpec || !act.ok} title={act.why} onClick={act.run}>{act.label}</button>
+          <button type="button" className="btn btn-accent" disabled={busy || !info?.hasSpec || !act.ok} title={act.why} onClick={act.run}>{act.ok ? act.label : act.why ?? act.label}</button>
         </div>
+       </div>
+       {shownCode && (
+        <div className="xp-r">
+          <div className="xl-seg dt-view" role="group" aria-label="Mã đề xem trước">
+            {readable.map((c) => <button key={c.code} type="button" className={c.code === shownCode ? 'on' : ''} aria-pressed={c.code === shownCode} onClick={() => setSeen(c.code)}>Mã {c.code}</button>)}
+          </div>
+          <div className="xp-prev mk-print" tabIndex={0} role="region" aria-label={`Xem trước mã đề ${shownCode}`}><CodePreview id={id} name={name} code={shownCode} /></div>
+        </div>
+       )}
       </div>
     </>
   );

@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../app-context';
 import { useEffectiveOf } from '../components/IdReviewControl';
 import { IcExam, IcImport, IcPlus } from '../components/Icons';
-import { QuestionView } from '../components/QuestionView';
+import { Mini, peekExam } from '../components/ExamMini';
 import { chapterBranchMap, emptyFilters, taxMaps, type BankFilters } from '../lib/bankfilter';
 import { saveSession } from '../lib/banksession';
 import { nodeStats } from '../lib/banktree';
@@ -11,13 +11,11 @@ import { loadSort } from '../lib/bankview';
 import type { TriageKind } from '../lib/banktriage';
 import { useTaxonomy } from '../lib/curriculum';
 import { draftCount, effectiveRows, isBlank, loadDraft, switchDraft } from '../lib/examdraft';
-import { fileList, fileRead } from '../lib/examfiles';
 import { allocate, collect } from '../lib/examgen';
 import { examList, STATUS_LABEL, type ExamSummary } from '../lib/examlib';
 import { loadTabs, openTab, saveTabs } from '../lib/examtabs';
-import { parseExTest } from '../lib/extest';
 import { featureOn } from '../lib/features';
-import { draftCells, firstQuestions, heatRows, THIN, topGrade } from '../lib/home';
+import { draftCells, heatRows, THIN, topGrade } from '../lib/home';
 import { getRec } from '../lib/idreview';
 import { isDesktop } from '../lib/platform';
 import { stemSnippet } from '../lib/snippet';
@@ -27,30 +25,7 @@ import { LEVELS, LEVEL_LABEL, REVIEW_LABEL, type Level, type Question } from '..
 import { useNoIdOf, useTriage } from '../lib/usetriage';
 
 const nf = (n: number) => n.toLocaleString('vi-VN');
-const dm = (d: string) => new Date(d).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' });
-
-/** Tờ đề thu nhỏ: vài câu đầu, đúng chữ và công thức như bản in. Chỉ để nhận ra đề nên ẩn với trình đọc màn hình. */
-function Mini({ title, sub, qs, className = '' }: { title: string; sub?: string; qs: readonly string[]; className?: string }) {
-  return (
-    <span className={`mini ${className}`} aria-hidden="true">
-      <span className="mini-in">
-        <span className="mini-t"><b>{title}</b>{sub && <span>{sub}</span>}</span>
-        {qs.map((x, i) => <QuestionView key={i} p={parseExTest(x)} number={i + 1} variant="exam" showAnswer={false} showSolution={false} />)}
-      </span>
-    </span>
-  );
-}
-
-/** Vài câu đầu của một đề trong Thư viện: đọc tệp chính, không có câu thì tìm tiếp trong các tệp .tex khác. */
-async function peekExam(e: ExamSummary): Promise<string[]> {
-  const { files } = await fileList(e.id);
-  const tex = files.map((f) => f.rel).filter((r) => /\.tex$/i.test(r));
-  for (const rel of [...new Set([...(e.mainFile ? [e.mainFile] : []), ...tex])].slice(0, 6)) {
-    const qs = firstQuestions((await fileRead(e.id, rel)).text);
-    if (qs.length) return qs;
-  }
-  return [];
-}
+const dm = (d: string) => new Date(d).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' }).replace('-', '/');
 
 function RecentExams() {
   const { go, toast } = useApp();

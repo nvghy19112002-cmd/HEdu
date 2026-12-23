@@ -20,6 +20,8 @@ t('đủ câu trong ngân hàng: đếm theo câu thật, hình chỉ tính tron
   const o = overviewFromSpec(spec, tax, (u) => bank.get(u));
   assert.deepEqual([o.source, o.n, o.codes, o.points, o.lost], ['de', 3, 2, 1.5, 0]);
   assert.deepEqual(o.levels, { NB: 1, TH: 1, VD: 1, VDC: 0, any: 0 });
+  assert.equal(o.cells.length, o.n);
+  assert.equal(o.cells.filter((c) => c.type === 'ds').length, o.types.ds);
   assert.deepEqual([o.withFigure, o.withSolution, o.types.ds], [1, 2, 1]);
   assert.equal(o.places.length, 1); assert.equal(o.places[0].lesson, l.name);
 });
