@@ -13,6 +13,8 @@ export interface Draft {
   seed: number;
   /** câu giáo viên đã khóa theo mã dòng */
   locked: Record<string, string[]>;
+  /** câu máy đã bốc cho từng dòng, giữ yên khi giáo viên khoá/đổi câu khác; bốc lại thì bỏ */
+  held?: Record<string, string>;
   /** câu giáo viên loại khỏi đề (không chọn lại) */
   rejected: string[];
   /** ngoại lệ so với chính sách lấy câu, do giáo viên xác nhận rõ (vd chọn tay câu chưa duyệt): uid → lúc xác nhận */
@@ -75,6 +77,7 @@ export function parseDraft(raw: string | null): Draft {
   }
   if (j.policy === 'duyet' || j.policy === 'xac-minh' || j.policy === 'tat-ca') d.policy = j.policy;
   d.seed = num(j.seed, d.seed, 0, 2 ** 31);
+  if (isObj(j.held)) d.held = Object.fromEntries(Object.entries(j.held).filter((x): x is [string, string] => typeof x[1] === 'string'));
   if (isObj(j.locked)) for (const [k, v] of Object.entries(j.locked)) if (Array.isArray(v)) d.locked[k] = v.filter((x): x is string => typeof x === 'string');
   if (isObj(j.exceptions)) for (const [k, v] of Object.entries(j.exceptions)) if (isObj(v) && typeof v.at === 'number') d.exceptions[k] = { at: v.at, why: typeof v.why === 'string' ? v.why.slice(0, 200) : 'chon-tay' };
   if (Array.isArray(j.rejected)) d.rejected = j.rejected.filter((x): x is string => typeof x === 'string');
@@ -123,7 +126,7 @@ export interface Parked { id: string; /** lúc cất */ at: number; draft: Draft
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
 
 /** Chữ ký nội dung đề (không gồm thứ chỉ thuộc giao diện). */
-export const draftSig = (d: Draft): string => JSON.stringify([d.rows, d.seed, d.policy, d.count, d.firstCode, d.shuffleQuestions, d.shuffleOptions, d.info, d.locked, d.rejected, d.exceptions, d.scoring, d.withKeys, d.usage, d.reuse, d.pins, d.fixedOpts, d.balanceKeys, d.groups]);
+export const draftSig = (d: Draft): string => JSON.stringify([d.rows, d.seed, d.policy, d.count, d.firstCode, d.shuffleQuestions, d.shuffleOptions, d.info, d.locked, d.rejected, d.exceptions, d.scoring, d.withKeys, d.usage, d.reuse, d.pins, d.fixedOpts, d.balanceKeys, d.groups, ...(d.held ? [d.held] : [])]);
 /** Đề chưa ai động vào: trống, hoặc đúng 22 ô mặc định mà màn Tạo đề tự điền khi mở. */
 export function isBlank(d: Draft): boolean {
   if (!d.rows.length) return true;

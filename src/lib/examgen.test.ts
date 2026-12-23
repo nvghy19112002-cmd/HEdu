@@ -287,6 +287,23 @@ console.log('Điểm');
 ok(totalCenti({ p1: 12, p2: 4, p3: 6, p4: 0 }, SCORING_2025) === 1000 && fmtScore(1000) === '10', 'cấu trúc 2025 đủ 10 điểm, không sai số thực');
 ok(fmtScore(25) === '0,25' && fmtScore(1075) === '10,75', 'định dạng điểm kiểu Việt Nam');
 
+console.log('Khoá, đổi một câu thì câu khác đứng yên');
+{
+  const bank = Array.from({ length: 30 }, () => mk({ review: 'approved' }));
+  const rows = Array.from({ length: 10 }, (_, i) => row(`h${i}`, {}));
+  const o = { policy: 'duyet' as const, eff, seed: 7 };
+  const a = allocate(bank, rows, o).picks;
+  const prefer = Object.fromEntries(rows.map((r) => [r.id, a[r.id][0]]));
+  const lock = allocate(bank, rows, { ...o, prefer, locked: { h3: [a.h3[0]] } }).picks;
+  ok(rows.every((r) => lock[r.id][0] === a[r.id][0]), 'khoá một câu: cả 10 câu giữ nguyên');
+  const out = allocate(bank, rows, { ...o, prefer, exclude: new Set([a.h3[0]]) }).picks;
+  ok(rows.every((r) => (out[r.id][0] === a[r.id][0]) === (r.id !== 'h3')), 'loại một câu: chỉ dòng đó đổi');
+  const x = mk({ review: 'approved', chapterId: 'c1' }), y = mk({ review: 'approved', chapterId: 'c1', formId: 'hiem' });
+  const two = [row('g', {}), row('f', { scope: { kind: 'form', id: 'hiem' } })];
+  const z = allocate([x, y], two, { ...o, prefer: { g: y.uid } });
+  ok(z.picks.g[0] === x.uid && z.picks.f[0] === y.uid, 'giữ câu cũ mà làm dòng khác thiếu câu thì nhường, không báo thiếu oan');
+}
+
 function LETTERS(k: number) { return 'ABCD'[k] ?? '?'; }
 if (fail) process.exit(1);
 console.log('examgen: đạt hết.');
