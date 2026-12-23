@@ -176,7 +176,7 @@ function SlideDialog({ source, items, onPlay }: { source: string; items: DeckIte
           {note && <p className="okmark" role="status">{note}</p>}
           {err && <p className="te-bad" role="alert">{err}</p>}
           <b className="sld-h">Bộ đã lưu</b>
-          {decks.length === 0 ? <p className="sys-hint">Chưa có bộ nào. Chọn câu ở Ngân hàng, Thư viện đề hoặc Xử lí TeX rồi bấm Trình chiếu để lưu.</p> : (
+          {decks.length === 0 ? <p className="sys-hint">Chưa có bộ nào. Chọn câu ở Ngân hàng, Thư viện đề hoặc Soạn TeX rồi bấm Trình chiếu để lưu.</p> : (
             <ul className="sld-list">
               {decks.map((d) => (
                 <li key={d.id}>
