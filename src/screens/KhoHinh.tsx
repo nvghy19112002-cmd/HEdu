@@ -11,7 +11,7 @@ import { KhoHinhGiong, KhoQuetNen } from '../components/KhoCongCu';
 import { FigureBuilder } from '../components/FigureBuilder';
 import { startDrag } from '../lib/examdrag';
 import { NO_SELECTION, clickSelect, pruneSelection, runBatch, selectAll, type Selection } from '../lib/examselect';
-import { IcPlus } from '../components/Icons';
+import { IcPlus, IcSearch, IcTree } from '../components/Icons';
 import {
   KHO_LOAI, khoCay, khoDatTrangThai, khoLay, khoNutDoiTen, khoNutThem, khoNutXoa, khoSua, khoThem, khoTim, khoTrangThai, khoXoa, loaiText,
   type KhoHinh, type KhoKetQua, type KhoMuc, type KhoNut, type KhoTrangThai,
@@ -23,6 +23,8 @@ const nf = new Intl.NumberFormat('vi-VN');
 const msg = (e: unknown) => (e instanceof Error ? e.message : typeof e === 'string' ? e : JSON.stringify(e));
 const PER_PAGE = 48;
 const LOP = ['10', '11', '12'];
+/** nhãn ngắn cho dãy lọc và thẻ hình; hộp sửa vẫn dùng tên đầy đủ */
+const LOAI_NGAN: Record<string, string> = { ...KHO_LOAI, '3d': 'Không gian', 'tkz-euclide': 'Hình học' };
 const STATUS_TEXT: Record<string, string> = { chua: 'Chưa dịch', ok: 'Dịch được', loi: 'Dịch lỗi' };
 
 /** Cây phẳng từ Rust → cây hiển thị. Gốc duy nhất (tên thư viện) được bỏ qua; mục sâu từ cấp 3 coi như "bài". */
@@ -37,6 +39,8 @@ function buildTree(ns: readonly KhoNut[]): { tree: ExamNode[]; rootId: string | 
   if (roots.length === 1) return { tree: (kids.get(roots[0].id) ?? []).map((c) => build(c, 0)), rootId: roots[0].id };
   return { tree: roots.map((r) => build(r, 0)), rootId: null };
 }
+
+const chua = (n: ExamNode, key: string): boolean => n.key === key || n.children.some((c) => chua(c, key));
 
 /** Danh sách mục dạng phẳng có thụt đầu dòng (cho ô chọn mục). */
 function flat(tree: readonly ExamNode[], depth = 0): { id: string; label: string }[] {
@@ -202,6 +206,12 @@ export function KhoHinhScreen() {
   const [nutDlg, setNutDlg] = useState<null | 'them' | 'ten'>(null);
   const [askNut, setAskNut] = useState(false);
   const [menu, setMenu] = useState(false);
+  const menuRef = useRef<HTMLSpanElement>(null);
+  /** lớp đang mở ở mục lục; ngăn mục lục khi cửa sổ hẹp; đang gõ ô tìm mục thì hiện cây đủ mọi lớp */
+  const [tab, setTab] = useState<string | null>(null);
+  const [treeOpen, setTreeOpen] = useState(false);
+  const [treeQ, setTreeQ] = useState('');
+  const paneRef = useRef<HTMLDivElement>(null);
   const [tool, setTool] = useState<null | 'quet' | 'giong' | 've'>(null);
   /** hình đang chọn (Ctrl/Shift+bấm), để chuyển mục / bỏ vào thùng rác hàng loạt hoặc kéo cả nhóm vào mục ở cây */
   const [selection, setSelection] = useState<Selection>(NO_SELECTION);
@@ -213,6 +223,27 @@ export function KhoHinhScreen() {
   const nodes = useMemo(() => flat(tree), [tree]);
   const nodeName = useMemo(() => cay.find((n) => n.id === node)?.name ?? null, [cay, node]);
 
+  // Vài mục ngoài cùng (Lớp 10/11/12) thì thành nút chuyển; một mục hay quá nhiều mục thì giữ cây đầy đủ.
+  const root = tree.length >= 2 && tree.length <= 5
+    ? (node && tree.find((r) => chua(r, node))) || tree.find((r) => r.key === tab) || tree.find((r) => /12/.test(r.label)) || tree[0]
+    : null;
+  const shownTree = useMemo<ExamNode[]>(() => (!root || treeQ.trim() ? tree : [{ ...root, label: `Toàn bộ ${root.label}`, kind: 'group', children: [] }, ...root.children]), [root, tree, treeQ]);
+  const pickNode = (k: string | null) => { if (root) setTab(root.key); setNode(k); setTreeOpen(false); };
+
+  useEffect(() => {
+    if (!menu) return;
+    const m = (e: MouseEvent) => { if (!menuRef.current?.contains(e.target as Node)) setMenu(false); };
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') setMenu(false); };
+    document.addEventListener('mousedown', m); document.addEventListener('keydown', k);
+    return () => { document.removeEventListener('mousedown', m); document.removeEventListener('keydown', k); };
+  }, [menu]);
+  useEffect(() => {
+    if (!treeOpen) return;
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') setTreeOpen(false); };
+    document.addEventListener('keydown', k);
+    return () => document.removeEventListener('keydown', k);
+  }, [treeOpen]);
+
   const reloadMeta = useCallback(() => {
     khoTrangThai().then(setSt).catch((e) => setErr(msg(e)));
     khoCay().then(setCay).catch((e) => setErr(msg(e)));
@@ -221,6 +252,7 @@ export function KhoHinhScreen() {
   // ô tìm: chờ ngừng gõ 250 ms
   useEffect(() => { const t = window.setTimeout(() => setQ(text), 250); return () => window.clearTimeout(t); }, [text]);
   useEffect(() => { setPage(0); }, [q, node, kind, lop, status, trash]);
+  useEffect(() => { if (paneRef.current) paneRef.current.scrollTop = 0; }, [page, q, node, kind, lop, status, trash]);
 
   const seq = useRef(0);
   const load = useCallback(() => {
@@ -296,89 +328,85 @@ export function KhoHinhScreen() {
 
   return (
     <>
-      <header className="page-head bank-head g3-head">
-        <h1>Hình TikZ</h1>
-        <div className="head-actions">
-          <button type="button" className={`btn btn-outline${trash ? ' on' : ''}`} aria-pressed={trash} disabled={!desktop || !st || (st.thung_rac === 0 && !trash)} onClick={() => setTrash(!trash)}>
+      <div className="kh2">
+        <header className="page-head kh2-head">
+          <h1>Hình TikZ</h1>
+          {desktop && st?.co && <span className="kh2-sub">{nf.format(st.hinh)} hình</span>}
+          <span className="kh2-sp" />
+          {desktop && st?.co && <button type="button" className="btn kh2-tree-b" aria-expanded={treeOpen} onClick={() => setTreeOpen(!treeOpen)}><IcTree size={16} /> Mục lục</button>}
+          <button type="button" className="btn" aria-pressed={trash} disabled={!desktop || !st || (st.thung_rac === 0 && !trash)} onClick={() => setTrash(!trash)}>
             {trash ? '← Về kho hình' : `Thùng rác${st && st.thung_rac ? ` (${nf.format(st.thung_rac)})` : ''}`}
           </button>
-          <span className="xl-menu">
-            <button type="button" className="btn btn-outline" disabled={!desktop || !st?.co} aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu(!menu)}>Mục ▾</button>
+          <span className="xl-menu" ref={menuRef}>
+            <button type="button" className="btn" disabled={!desktop || !st?.co} aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu(!menu)}>Công cụ ▾</button>
             {menu && (
               <span className="more-menu xl-pop" role="menu">
-                <button type="button" role="menuitem" onClick={() => { setMenu(false); setNutDlg('them'); }}><b>Thêm mục{nodeName ? ' con' : ''}</b><small>{nodeName ? `Trong “${nodeName}”` : 'Ở cấp ngoài cùng'}</small></button>
-                <button type="button" role="menuitem" disabled={!node} onClick={() => { setMenu(false); setNutDlg('ten'); }}><b>Đổi tên mục đang chọn</b></button>
-                <button type="button" role="menuitem" disabled={!node} onClick={() => { setMenu(false); setAskNut(true); }}><b>Xoá mục đang chọn</b><small>Chỉ xoá được mục trống</small></button>
-                <hr />
                 <button type="button" role="menuitem" onClick={() => { setMenu(false); setTool('ve'); }}><b>Vẽ bằng công cụ…</b><small>Bảng biến thiên, bảng xét dấu, đồ thị hàm số</small></button>
                 <button type="button" role="menuitem" onClick={() => { setMenu(false); setTool('quet'); }}><b>Quét nền: dịch thử cả kho</b><small>Ghi Dịch được / Dịch lỗi cho mọi hình chưa dịch</small></button>
                 <button type="button" role="menuitem" onClick={() => { setMenu(false); setTool('giong'); }}><b>Tìm hình giống nhau</b><small>Chỉ khác số liệu, khoảng trắng, chú thích</small></button>
               </span>
             )}
           </span>
-          <button type="button" className="btn btn-accent" disabled={!desktop || !st?.co || nodes.length === 0} onClick={() => setOpen({ id: null })}><IcPlus /> Thêm hình</button>
-        </div>
-      </header>
+          <button type="button" className="btn btn-accent" disabled={!desktop || !st?.co || nodes.length === 0} onClick={() => setOpen({ id: null })}><IcPlus size={16} /> Thêm hình</button>
+        </header>
 
-      {!desktop && <div className="note warn xl-note" role="status"><div className="note-body"><b>Chỉ có trên app Windows</b><span>Kho hình lưu tệp riêng trên máy và dịch hình bằng TeX Live nên không dùng được ở bản xem thử trên trình duyệt.</span></div></div>}
-      {err && <div className="note bad xl-note" role="alert"><div className="note-body"><b>Chưa đọc được kho hình</b><span>{err}</span></div></div>}
+        {!desktop && <div className="note warn xl-note" role="status"><div className="note-body"><b>Chỉ có trên app Windows</b><span>Kho hình lưu tệp riêng trên máy và dịch hình bằng TeX Live nên không dùng được ở bản xem thử trên trình duyệt.</span></div></div>}
+        {err && <div className="note bad xl-note" role="alert"><div className="note-body"><b>Chưa đọc được kho hình</b><span>{err}</span></div></div>}
 
-      {desktop && empty && (
-        <div className="body-row"><div style={{ flex: 1, maxWidth: 760 }}>
-          <div className="empty" role="status"><b>Kho hình chưa có hình nào.</b><span>Nạp kho hình MathHub (tệp .db) một lần là có đủ để tìm và dùng. Tệp gốc chỉ được đọc, không bị sửa.</span></div>
-          <KhoHinhPanel />
-        </div></div>
-      )}
+        {desktop && empty && (
+          <div className="kh2-first">
+            <div className="empty" role="status"><b>Kho hình chưa có hình nào.</b><span>Nạp kho hình MathHub (tệp .db) một lần là có đủ để tìm và dùng. Tệp gốc chỉ được đọc, không bị sửa.</span></div>
+            <KhoHinhPanel />
+          </div>
+        )}
 
-      {desktop && st?.co && (
-        <div className="body-row">
-          <aside className="fside" aria-label="Mục lục kho hình">
-            <div className="fs-top"><h2>Mục lục</h2></div>
-            <div className="fs-scroll">
-              <ExamTree tree={tree} total={st.hinh} sel={node} showEmpty onShowEmpty={() => undefined} onPick={setNode} allLabel="Tất cả hình" emptySwitch={false} treeLabel="Cây kho hình" />
-            </div>
-          </aside>
+        {desktop && st?.co && (
+          <div className="kh2-body">
+            {treeOpen && <div className="kh2-scrim" onClick={() => setTreeOpen(false)} />}
+            <aside className={`kh2-box kh2-side${treeOpen ? ' open' : ''}`} aria-label="Mục lục kho hình">
+              {root && (
+                <div className="seg kh2-tabs" role="group" aria-label="Lớp">
+                  {tree.map((r) => <button key={r.key} type="button" data-node={r.key} title={r.label} aria-pressed={r.key === root.key} onClick={() => { setTab(r.key); setNode(r.key); }}>{r.label}</button>)}
+                </div>
+              )}
+              <div className="kh2-tree">
+                <ExamTree tree={shownTree} total={st.hinh} sel={node} showEmpty onShowEmpty={() => undefined} onPick={pickNode} onQuery={setTreeQ} allLabel="Tất cả hình" emptySwitch={false} treeLabel="Cây kho hình" />
+              </div>
+              <div className="kh2-acts" role="group" aria-label="Sửa mục lục">
+                <button type="button" title={nodeName ? `Thêm mục con trong “${nodeName}”` : 'Thêm mục ở cấp ngoài cùng'} onClick={() => setNutDlg('them')}>+ Thêm mục</button>
+                <button type="button" disabled={!node} title="Đổi tên mục đang chọn" onClick={() => setNutDlg('ten')}>Đổi tên</button>
+                <button type="button" disabled={!node} title="Xoá mục đang chọn (chỉ xoá được mục trống)" onClick={() => setAskNut(true)}>Xoá</button>
+              </div>
+            </aside>
 
-          <section className="qlist" aria-label="Danh sách hình">
-            <div className="qbar">
-              <label className="search sm">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
-                <span className="sr-only">Tìm hình</span>
-                <input type="search" value={text} onChange={(e) => setText(e.target.value)} placeholder="Tìm theo tên, chủ đề, chương (không cần gõ dấu)…" />
-              </label>
-              <label className="qsel" title="Lớp">
-                <select value={lop ?? ''} onChange={(e) => setLop(e.target.value || null)} aria-label="Lớp">
+            <section className="kh2-box kh2-main" aria-label="Danh sách hình">
+              <div className="kh2-bar">
+                <label className="kh2-find">
+                  <IcSearch size={16} />
+                  <span className="sr-only">Tìm hình</span>
+                  <input type="search" value={text} onChange={(e) => setText(e.target.value)} placeholder="Tìm theo tên, không cần gõ dấu" title="Tìm theo tên, chủ đề, chương" />
+                </label>
+                <div className="seg kh2-kinds" role="group" aria-label="Loại hình">
+                  <button type="button" aria-pressed={kind === null} onClick={() => setKind(null)}>Tất cả</button>
+                  {['do-thi', 'tkz-euclide', '3d', 'bbt', 'khac'].map((k) => <button key={k} type="button" title={loaiText(k)} aria-pressed={kind === k} onClick={() => setKind(kind === k ? null : k)}>{LOAI_NGAN[k]}</button>)}
+                </div>
+              </div>
+              <div className="kh2-crumb">
+                <b>{trash ? 'Thùng rác của kho hình' : nodeName ?? 'Tất cả hình'}</b>
+                <span role="status">{loading ? 'Đang tìm…' : `${nf.format(res.tong)} hình`}</span>
+                <span className="kh2-sp" />
+                {(nFilters > 0 || !!text) && <button type="button" className="linkbtn" onClick={clearAll}>Xoá bộ lọc</button>}
+                <select value={lop ?? ''} onChange={(e) => setLop(e.target.value || null)} aria-label="Lớp ghi trên hình">
                   <option value="">Mọi lớp</option>{LOP.map((l) => <option key={l} value={l}>Lớp {l}</option>)}
                 </select>
-              </label>
-              <label className="qsel" title="Trạng thái dịch (kết quả ghi nhận khi hình được vẽ)">
-                <select value={status ?? ''} onChange={(e) => setStatus(e.target.value || null)} aria-label="Trạng thái dịch">
+                <select value={status ?? ''} onChange={(e) => setStatus(e.target.value || null)} aria-label="Trạng thái dịch" title="Kết quả ghi nhận khi hình được vẽ">
                   <option value="">Mọi trạng thái</option>{Object.entries(STATUS_TEXT).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                 </select>
-              </label>
-            </div>
-
-            <div className="kh-kinds" role="group" aria-label="Loại hình">
-              <button type="button" className={kind === null ? 'on' : ''} aria-pressed={kind === null} onClick={() => setKind(null)}>Tất cả</button>
-              {Object.entries(KHO_LOAI).map(([k, v]) => <button key={k} type="button" className={kind === k ? 'on' : ''} aria-pressed={kind === k} onClick={() => setKind(kind === k ? null : k)}>{v}</button>)}
-            </div>
-
-            <div className="xl-crumb">
-              <b>{trash ? 'Thùng rác của kho hình' : nodeName ?? 'Tất cả hình'}</b>
-              <span className="xl-meta" role="status">{loading ? 'Đang tìm…' : `${nf.format(res.tong)} hình`}</span>
-            </div>
-
-            {!loading && res.tong === 0 && (
-              <div className="empty" role="status">
-                <b>{trash ? 'Thùng rác trống.' : nFilters || q || node ? 'Không có hình nào khớp.' : 'Chưa có hình nào.'}</b>
-                {(nFilters > 0 || !!q || !!node) && <button type="button" className="btn btn-sm" onClick={clearAll}>Xoá bộ lọc</button>}
               </div>
-            )}
-            {res.muc.length > 0 && (<>
               {!trash && selection.picked.size > 0 && (
-                <div className="kh-selbar" role="toolbar" aria-label="Hình đang chọn">
+                <div className="kh2-picked" role="toolbar" aria-label="Hình đang chọn">
                   <b>{selection.picked.size} hình đã chọn</b>
-                  <select className="xl-in" value={moveTo} onChange={(e) => setMoveTo(e.target.value)} aria-label="Chuyển tới mục">
+                  <select value={moveTo} onChange={(e) => setMoveTo(e.target.value)} aria-label="Chuyển tới mục">
                     <option value="">Chuyển tới mục…</option>{nodes.map((n) => <option key={n.id} value={n.id}>{n.label}</option>)}
                   </select>
                   <button type="button" className="btn btn-sm" disabled={!moveTo} onClick={() => { void moveHinh([...selection.picked], moveTo); }}>Chuyển</button>
@@ -387,41 +415,47 @@ export function KhoHinhScreen() {
                   <button type="button" className="btn btn-sm" onClick={() => setSelection(NO_SELECTION)}>Bỏ chọn</button>
                 </div>
               )}
-              <div className="kh-grid">
-                {res.muc.map((m: KhoMuc) => {
-                  const c = codes.get(m.id);
-                  return (
-                    <button key={m.id} type="button" className={`kh-card${selection.picked.has(m.id) ? ' sel' : ''}`} aria-pressed={selection.picked.has(m.id)} title={`${m.title} · Ctrl+bấm: chọn nhiều · kéo vào mục ở cây để chuyển`}
-                      onClick={(ev) => { if (ev.ctrlKey || ev.metaKey || ev.shiftKey) { setSelection((s) => clickSelect(s, m.id, resIds, { ctrl: ev.ctrlKey || ev.metaKey, shift: ev.shiftKey })); return; } setSelection(NO_SELECTION); setOpen({ id: m.id }); }}
-                      onPointerDown={(ev) => {
-                        if (!desktop || trash || ev.button !== 0 || ev.ctrlKey || ev.metaKey || ev.shiftKey) return;
-                        const group = selection.picked.has(m.id) && selection.picked.size > 1 ? [...selection.picked] : [m.id];
-                        startDrag(ev.nativeEvent, group.length > 1 ? `${group.length} hình` : m.title, (k) => nodeIds.has(k), (k) => { void moveHinh(group, k); });
-                      }}>
-                      {c ? <KhoThumb id={m.id} code={c.code} defs={c.defs} onResult={trash ? undefined : onThumb} /> : <div className="kh-thumb"><span className="kh-thumb-wait" /></div>}
-                      <span className="kh-card-b">
-                        <span className="kh-title">{m.title}</span>
-                        <span className="kh-meta">
-                          <span className="kh-chip">{loaiText(m.kind)}</span>
-                          {m.grades && <span className="kh-chip">Lớp {m.grades.replace(/\s+/g, '')}</span>}
-                          {m.status === 'loi' && <span className="kh-chip bad">Dịch lỗi</span>}
-                        </span>
-                      </span>
-                    </button>
-                  );
-                })}
+              <div className="kh2-pane" ref={paneRef}>
+                {!loading && res.tong === 0 && (
+                  <div className="empty" role="status">
+                    <b>{trash ? 'Thùng rác trống.' : nFilters || q || node ? 'Không có hình nào khớp.' : 'Chưa có hình nào.'}</b>
+                    {(nFilters > 0 || !!q || !!node) && <button type="button" className="btn btn-sm" onClick={clearAll}>Xoá bộ lọc</button>}
+                  </div>
+                )}
+                {res.muc.length > 0 && (
+                  <div className="kh2-grid">
+                    {res.muc.map((m: KhoMuc) => {
+                      const c = codes.get(m.id);
+                      return (
+                        <button key={m.id} type="button" className={`kh2-card${selection.picked.has(m.id) ? ' sel' : ''}`} aria-pressed={selection.picked.has(m.id)} title={`${m.title} · Ctrl+bấm: chọn nhiều · kéo vào mục ở cây để chuyển`}
+                          onClick={(ev) => { if (ev.ctrlKey || ev.metaKey || ev.shiftKey) { setSelection((s) => clickSelect(s, m.id, resIds, { ctrl: ev.ctrlKey || ev.metaKey, shift: ev.shiftKey })); return; } setSelection(NO_SELECTION); setOpen({ id: m.id }); }}
+                          onPointerDown={(ev) => {
+                            if (!desktop || trash || ev.button !== 0 || ev.ctrlKey || ev.metaKey || ev.shiftKey) return;
+                            const group = selection.picked.has(m.id) && selection.picked.size > 1 ? [...selection.picked] : [m.id];
+                            startDrag(ev.nativeEvent, group.length > 1 ? `${group.length} hình` : m.title, (k) => nodeIds.has(k), (k) => { void moveHinh(group, k); });
+                          }}>
+                          {c ? <KhoThumb id={m.id} code={c.code} defs={c.defs} onResult={trash ? undefined : onThumb} /> : <div className="kh-thumb"><span className="kh-thumb-wait" /></div>}
+                          <span className="kh2-nm">
+                            <b>{m.title}</b>
+                            <small>{m.kind === '3d' ? loaiText(m.kind) : LOAI_NGAN[m.kind] ?? m.kind}{m.grades && ` · Lớp ${m.grades.split(',').map((x) => x.trim()).join(', ')}`}{m.status === 'loi' && <em> · Dịch lỗi</em>}</small>
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
-            </>)}
-            {pages > 1 && (
-              <nav className="pager" aria-label="Phân trang">
-                <button type="button" className="btn btn-sm" disabled={cur === 0} onClick={() => setPage(cur - 1)}>‹ Trước</button>
-                <span>Trang <b>{cur + 1}</b> / {nf.format(pages)}</span>
-                <button type="button" className="btn btn-sm" disabled={cur >= pages - 1} onClick={() => setPage(cur + 1)}>Sau ›</button>
-              </nav>
-            )}
-          </section>
-        </div>
-      )}
+              {pages > 1 && (
+                <nav className="pager" aria-label="Phân trang">
+                  <button type="button" className="btn btn-sm" disabled={cur === 0} onClick={() => setPage(cur - 1)}>‹ Trước</button>
+                  <span>Trang <b>{cur + 1}</b> / {nf.format(pages)}</span>
+                  <button type="button" className="btn btn-sm" disabled={cur >= pages - 1} onClick={() => setPage(cur + 1)}>Sau ›</button>
+                </nav>
+              )}
+            </section>
+          </div>
+        )}
+      </div>
 
       {open && <HinhDialog id={open.id} nodes={nodes} defaultNode={node && nodes.some((n) => n.id === node) ? node : null} onClose={() => setOpen(null)} onChanged={changed} />}
       {nutDlg === 'them' && <NutDialog mode="them" name="" onClose={() => setNutDlg(null)} onSave={addNode} />}
