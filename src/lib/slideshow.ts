@@ -1,5 +1,6 @@
 // Mở hộp "Trình chiếu" từ bất kỳ màn nào (Ngân hàng, Thư viện đề, Xử lí TeX). SlideHost (gắn ở App) vẽ hộp và màn chiếu.
 import { useSyncExternalStore } from 'react';
+import type { ParsedQuestion } from './extest';
 import type { DeckItem } from './slidedeck';
 
 export interface SlideRequest { source: string; items: DeckItem[] }
@@ -67,3 +68,15 @@ export function shuffled<T>(xs: readonly T[], rnd: () => number = Math.random): 
 }
 /** ước tính tổng thời gian (giây) của một bộ theo loại từng câu */
 export const estimateSecs = (types: readonly ('tn' | 'ds' | 'tln' | 'tl')[], o: PlayOpts): number => types.reduce((s, t) => s + o.secs[t], 0);
+
+/** Đáp án viết gọn cho ghi chú của giáo viên: "A", "Đ S Đ Đ", "12,5"; null nếu câu không có đáp án. */
+export function answerText(p: Pick<ParsedQuestion, 'type' | 'options' | 'shortAnswer'>): string | null {
+  if (p.type === 'tn') return p.options.flatMap((o, i) => (o.correct ? ['ABCD'[i] ?? String(i + 1)] : [])).join(', ') || null;
+  if (p.type === 'ds') return p.options.map((o) => (o.correct ? 'Đ' : 'S')).join(' ') || null;
+  return p.type === 'tln' ? p.shortAnswer?.trim() || null : null;
+}
+/** Hệ số cỡ chữ của slide theo độ dài câu: câu ngắn giữ cỡ to (1), câu dài thu dần, không dưới 0,55; dài hơn nữa thì cuộn. */
+export function slideFit(p: Pick<ParsedQuestion, 'stem' | 'options'>): number {
+  const len = [p.stem, ...p.options.map((o) => o.text)].join(' ').replace(/\\begin\{(tikzpicture|tabvar)\}[\s\S]*?\\end\{\1\}/g, '').replace(/\\[a-zA-Z]+|[{}$\\]/g, '').replace(/\s+/g, ' ').length;
+  return Math.round(Math.max(0.55, Math.min(1, Math.sqrt(300 / Math.max(1, len)))) * 100) / 100;
+}

@@ -10,6 +10,7 @@ import { isDesktop } from './lib/platform';
 import { detectStorage } from './lib/storage';
 import { initStore } from './lib/store';
 import { startTheme } from './lib/theme';
+import './muc-trinh-chieu.css'; // để riêng cuối: các màn khác cũng thêm CSS sau muc.css
 
 // Chọn nơi lưu (SQLite / JSON cũ), hỏi nâng cấp nếu cần, đọc dữ liệu đã lưu, rồi mới vẽ giao diện.
 async function start() {

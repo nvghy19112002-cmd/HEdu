@@ -66,7 +66,7 @@ function Choices({ items, defs, rightIdx, ring }: { items: { text: string; lette
       const avail = el.clientWidth;
       if (!avail) return;
       let max = 0;
-      m.querySelectorAll<HTMLElement>('.opt-m').forEach((n) => { max = Math.max(max, n.getBoundingClientRect().width); });
+      m.querySelectorAll<HTMLElement>('.opt-m').forEach((n) => { max = Math.max(max, n.offsetWidth + 1); }); // offsetWidth: cùng đơn vị với clientWidth kể cả khi khung bị zoom
       max += PAD;
       const next = max * 4 + GAP * 3 <= avail ? 4 : max * 2 + GAP <= avail ? 2 : 1;
       setCols((c) => (c === next ? c : next));
