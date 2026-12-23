@@ -13,6 +13,7 @@ export function plainSnippet(src: string, max = 110): string {
   let s = src
     .replace(/%.*$/gm, ' ')                                   // chú thích
     .replace(/\\begin\{(?:tikzpicture|tabular|tabularx|array)\}[\s\S]*?\\end\{(?:tikzpicture|tabular|tabularx|array)\}/g, ' [hình] ')
+    .replace(/\\(?:begin|end)\{[^{}]*\}/g, ' ')                    // tên môi trường còn lại (center…) không phải chữ của đề
     .replace(/\\(?:hspace|vspace)\*?\s*\{[^{}]*\}/g, ' ')
     .replace(/\\(?:immini|resizebox|scalebox)\b(\[[^\]]*\])?/g, ' ')
     .replace(TEXT_CMDS, '$1')
@@ -63,7 +64,7 @@ function mathText(m: string): string {
     .replace(/\\infty/g, '∞').replace(/\\cup/g, '∪').replace(/\\cap/g, '∩').replace(/\\setminus/g, '\\')
     .replace(/\\(?:le|leq|leqslant)\b/g, '≤').replace(/\\(?:ge|geq|geqslant)\b/g, '≥').replace(/\\neq?\b/g, '≠')
     .replace(/\\(?:to|rightarrow)\b/g, '→').replace(/\\pi\b/g, 'π').replace(/\\cdot\b/g, '·').replace(/\\times\b/g, '×')
-    .replace(/\\in\b/g, '∈').replace(/\\(?:Rightarrow|implies)\b/g, '⇒').replace(/\\pm\b/g, '±').replace(/\\alpha\b/g, 'α').replace(/\\gamma\b/g, 'γ').replace(/\\theta\b/g, 'θ').replace(/\\lambda\b/g, 'λ').replace(/\\mu\b/g, 'μ').replace(/\\(?:varphi|phi)\b/g, 'φ').replace(/\\omega\b/g, 'ω').replace(/\\(?:varepsilon|epsilon)\b/g, 'ε').replace(/\\circ\b/g, '°').replace(/\\perp\b/g, '⊥').replace(/\\parallel\b/g, '∥').replace(/\\forall\b/g, '∀').replace(/\\exists\b/g, '∃').replace(/\\beta\b/g, 'β').replace(/\\Delta\b/g, 'Δ').replace(/\\int\b/g, '∫').replace(/\\sum\b/g, '∑')
+    .replace(/\\in\b/g, '∈').replace(/\\mid\b/g, '|').replace(/\\(?:Rightarrow|implies)\b/g, '⇒').replace(/\\pm\b/g, '±').replace(/\\alpha\b/g, 'α').replace(/\\gamma\b/g, 'γ').replace(/\\theta\b/g, 'θ').replace(/\\lambda\b/g, 'λ').replace(/\\mu\b/g, 'μ').replace(/\\(?:varphi|phi)\b/g, 'φ').replace(/\\omega\b/g, 'ω').replace(/\\(?:varepsilon|epsilon)\b/g, 'ε').replace(/\\circ\b/g, '°').replace(/\\perp\b/g, '⊥').replace(/\\parallel\b/g, '∥').replace(/\\forall\b/g, '∀').replace(/\\exists\b/g, '∃').replace(/\\beta\b/g, 'β').replace(/\\Delta\b/g, 'Δ').replace(/\\int\b/g, '∫').replace(/\\sum\b/g, '∑')
     .replace(/\\[a-zA-Z]+/g, '')
     .replace(/[{}]/g, '')
     .replace(/\s+/g, ' ')

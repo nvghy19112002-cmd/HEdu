@@ -6,7 +6,7 @@ export type PaneId = 'overview' | 'source' | 'display' | 'latex' | 'exam' | 'ai'
 export const PANES: { id: PaneId; label: string; hint: string }[] = [
   { id: 'overview', label: 'Tổng quan', hint: 'Tình trạng chung của HEdu' },
   { id: 'source', label: 'Nguồn dữ liệu', hint: 'Ngân hàng đang dùng và nơi lưu' },
-  { id: 'display', label: 'Giao diện & hiển thị', hint: 'Phóng to chữ, cỡ hình' },
+  { id: 'display', label: 'Giao diện & hiển thị', hint: 'Nền tối, màu app, cỡ chữ' },
   { id: 'latex', label: 'LaTeX & TikZ', hint: 'TeX Live, bộ dịch, đầu file' },
   { id: 'exam', label: 'Đề thi', hint: 'Mẫu in, thông tin mặc định' },
   { id: 'ai', label: 'AI Gemini', hint: 'Khoá, mô hình, đồng ý gửi' },
@@ -22,6 +22,7 @@ export const ENTRIES: SettingEntry[] = [
   { pane: 'overview', label: 'Tổng quan', target: '', words: 'tình trạng phiên bản thùng rác tex gemini sao lưu' },
   { pane: 'source', label: 'Nguồn dữ liệu đang dùng', target: 'Nguồn dữ liệu', words: 'ngân hàng đường dẫn thư mục json lưu ở đâu nguồn' },
   { pane: 'source', label: 'Dữ liệu mẫu', target: 'Dữ liệu', words: 'nạp câu mẫu đặt lại mẫu' },
+  { pane: 'display', label: 'Nền sáng, nền tối và màu app', target: 'Nền và màu app', words: 'nền tối sáng dark mode theme màu xanh mực xanh bảng tím mực theo windows' },
   { pane: 'display', label: 'Phóng to / thu nhỏ giao diện', target: 'Cỡ hiển thị', words: 'zoom cỡ chữ phóng to thu nhỏ 80 150' },
   { pane: 'display', label: 'Cỡ hình trong xem trước', target: 'Cỡ hình trong xem trước', words: 'hình tỉ lệ cân bằng giữ nguyên figscale' },
   { pane: 'latex', label: 'Vẽ hình TikZ bằng TeX Live', target: 'Vẽ hình TikZ', words: 'tex live texlive pdflatex xelatex lualatex engine bộ dịch đường dẫn kiểm tra tikz hình cache đầu file preamble gói' },

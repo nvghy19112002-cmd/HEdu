@@ -72,15 +72,16 @@ try {
       metrics.screens.push({ size: `${w}x${h}`, name, ...m });
     };
     await page.goto(base); await page.waitForTimeout(1200);
+    await page.locator('.rail .nv', { hasText: 'Câu hỏi' }).first().click();
     await snap('ngan-hang-the', 'article.card:not(.card-detail)');
     await page.getByRole('button', { name: 'Danh sách', exact: true }).click().catch(() => {});
     await snap('ngan-hang-danh-sach', 'article.card-detail');
     await page.getByRole('button', { name: 'Thẻ', exact: true }).click().catch(() => {});
-    for (const [label, name] of [['Nhập liệu', 'nhap-lieu'], ['Chương trình', 'khung-ct'], ['Cài đặt', 'he-thong']]) {
-      await page.locator('.rail .rb', { hasText: label }).first().click(); await snap(name);
+    for (const [label, name] of [['Nhập đề', 'nhap-lieu'], ['Chương trình', 'khung-ct'], ['Cài đặt', 'he-thong']]) {
+      await page.locator('.rail .nv', { hasText: label }).first().click(); await snap(name);
     }
     // Trình sửa: mở câu có TikZ/\\immini (câu thứ 8 trong dữ liệu giả lập) ở 3 chế độ xem
-    await page.locator('.rail .rb', { hasText: 'Ngân hàng' }).first().click();
+    await page.locator('.rail .nv', { hasText: 'Câu hỏi' }).first().click();
     await page.getByRole('button', { name: 'Sửa', exact: false }).first().click().catch(() => {});
     await page.waitForSelector('.qe', { timeout: 8000 }).catch(() => {});
     await snap('trinh-sua', '.qe-panes');
@@ -91,13 +92,13 @@ try {
     await page.locator('.qe-vmode button', { hasText: 'Mã + Xem trước' }).click().catch(() => {});
     await page.keyboard.press('Escape'); await page.waitForTimeout(300);
     // Nhập liệu với 3 câu dán vào: kết quả rà soát phải thấy ngay, không phải cuộn
-    await page.locator('.rail .rb', { hasText: 'Nhập liệu' }).first().click();
+    await page.locator('.rail .nv', { hasText: 'Nhập đề' }).first().click();
     const ex = (n) => `\\begin{ex}\n  Cho hàm số $y=x^2+${n}x$. Tìm giá trị nhỏ nhất của hàm số.\n  \\choice\n  {\\True $${n}$}{$1$}{$2$}{$3$}\n\\end{ex}\n`;
     await page.locator('textarea[aria-label="Mã LaTeX cần nhập"]').fill(ex(1) + ex(2) + ex(3)).catch(() => {});
     await page.waitForSelector('.chk-row', { timeout: 20000 }).catch(() => {});
     await page.waitForTimeout(1500);
     await snap('nhap-lieu-3cau', '.chk-row');
-    await page.locator('.rail .rb', { hasText: 'Ngân hàng' }).first().click();
+    await page.locator('.rail .nv', { hasText: 'Câu hỏi' }).first().click();
     const dup = page.getByRole('button', { name: 'Kiểm tra trùng' });
     if (await dup.count()) {
       await dup.first().click();

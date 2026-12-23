@@ -9,6 +9,7 @@ import { TYPE_LABEL } from '../lib/types';
 
 const SCREENS: { s: Screen; name: string }[] = [
   { s: 'editor', name: 'Soạn câu hỏi mới' }, // không ở thanh bên nhưng vẫn gọi được từ đây
+  { s: 'home', name: 'Về Trang chính' },
   { s: 'bank', name: 'Mở ngân hàng câu hỏi' },
   { s: 'examlib', name: 'Mở Thư viện đề thi' },
   { s: 'exam', name: 'Tạo đề theo ma trận' },
@@ -18,7 +19,7 @@ const SCREENS: { s: Screen; name: string }[] = [
   { s: 'khohinh', name: 'Mở Kho hình TikZ: tìm và quản lý hình vẽ' },
   { s: 'slides', name: 'Trình chiếu: các bộ câu hỏi để chiếu lên lớp' },
   { s: 'trash', name: 'Mở Thùng rác' },
-  { s: 'health', name: 'Sức khoẻ ngân hàng: đếm câu cần xem lại' },
+  { s: 'health', name: 'Cần xử lí: sức khoẻ ngân hàng, câu cần xem lại' },
   { s: 'system', name: 'Cài đặt: cập nhật, sao lưu và khôi phục' },
 ];
 

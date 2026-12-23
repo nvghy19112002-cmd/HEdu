@@ -1,5 +1,6 @@
 // Màn hình Hệ thống: phiên bản, cập nhật (kênh chính thức / beta), quay lại bản trước,
 // sao lưu tự động trước cập nhật, sao lưu thủ công, dữ liệu mẫu.
+import { LookPanel } from '../components/LookPanel';
 import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../app-context';
 import { dataSig, FREQ_LABEL, loadPrefs, runAutoBackup, savePrefs, type BackupFreq } from '../lib/autobackup';
@@ -493,6 +494,7 @@ export function SystemScreen() {
         {is('exam') && <ExamThemePanel toast={toast} />}
 
         {is('display') && (<>
+          <LookPanel />
           <ZoomPanel />
           <FigScalePanel />
         </>)}
