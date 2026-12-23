@@ -95,6 +95,7 @@ try {
     await page.locator('.rail .nv', { hasText: 'Nhập đề' }).first().click();
     const ex = (n) => `\\begin{ex}\n  Cho hàm số $y=x^2+${n}x$. Tìm giá trị nhỏ nhất của hàm số.\n  \\choice\n  {\\True $${n}$}{$1$}{$2$}{$3$}\n\\end{ex}\n`;
     await page.locator('textarea[aria-label="Mã LaTeX cần nhập"]').fill(ex(1) + ex(2) + ex(3)).catch(() => {});
+    await page.getByRole('button', { name: 'Rà soát 3 câu' }).click({ timeout: 8000 }).catch(() => {});
     await page.waitForSelector('.chk-row', { timeout: 20000 }).catch(() => {});
     await page.waitForTimeout(1500);
     await snap('nhap-lieu-3cau', '.chk-row');
