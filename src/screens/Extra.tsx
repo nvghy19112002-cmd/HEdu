@@ -1,4 +1,5 @@
 // Màn Nhập liệu: dán hoặc mở file LaTeX, xem trước rồi nhập hàng loạt vào ngân hàng.
+import { ask } from '../components/Ask';
 import { collectImages, dirOf } from '../lib/qimages';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { CompiledView, FailureBox } from '../components/CompiledView';
@@ -451,11 +452,11 @@ export function ImportScreen() {
     rows.forEach((_, i) => { if (decOf(i) !== 'import') return; const b = trustOf(i); if (b) by.set(b, (by.get(b) ?? 0) + 1); else ok.push(i); });
     return { ok, by };
   })();
-  const askTrust = (on: boolean) => {
+  const askTrust = async (on: boolean) => {
     if (!on) { setTrust(null); return; }
     if (!trustReady) return;
     const tag = trustTag(info.name, new Date());
-    if (window.confirm(`Xác nhận lô này lấy từ NGUỒN ĐÃ KIỂM (đề Sở, sách, bộ đề đã rà)?\n\nHEdu sẽ đánh dấu “Đã duyệt” cho ${trustSum.ok.length} câu đủ điều kiện: câu mới (không trùng), mã không lỗi, xem trước dựng chuẩn, đọc chắc được đáp án, ID hợp lệ và không bất đồng. Các câu còn lại giữ “Chưa kiểm tra”.\n\nMọi câu được duyệt mang nhãn “${tag}”: lọc theo nhãn này trong Ngân hàng để xem lại hoặc đưa cả lô về “Chưa kiểm tra”.`)) setTrust(new Set(trustSum.ok));
+    if (await ask({ title: 'Lô này lấy từ nguồn đã kiểm?', ok: 'Đúng, đánh dấu đã duyệt', text: `Chỉ chọn khi đề lấy từ nguồn tin được: đề Sở, sách, bộ đề đã rà.\n\nHEdu sẽ đánh dấu “Đã duyệt” cho ${trustSum.ok.length} câu đủ điều kiện: câu mới (không trùng), mã không lỗi, xem trước dựng chuẩn, đọc chắc được đáp án, ID hợp lệ và không bất đồng. Các câu còn lại giữ “Chưa kiểm tra”.\n\nMọi câu được duyệt mang nhãn “${tag}”: lọc theo nhãn này trong Ngân hàng để xem lại hoặc đưa cả lô về “Chưa kiểm tra”.` })) setTrust(new Set(trustSum.ok));
   };
   // ---- Hiển thị: ô mã LaTeX hay danh sách rà soát ----
   const [srcOpen, setSrcOpen] = useState(false); // đang gõ trong ô mã thì ở lại đó; dán cả đề hay mở tệp thì sang rà soát

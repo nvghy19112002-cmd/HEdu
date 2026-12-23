@@ -34,7 +34,7 @@ export function ExportChoiceDialog({ qs, onFileOnly, onClose, onToast }: {
         try { shared = await invoke<string>('tikz_default_preamble'); } catch { /* chỉ để liệt kê gói */ }
         const files = buildProject(qs, shared, safeFolderName(name));
         const s = await createFromFiles(name.trim() || 'Đề từ ngân hàng', files, 'main.tex', 'cauhoi.tex', qs.map(toSource));
-        onToast(`Đã lưu vào Thư viện đề: “${s.name}”. Mở mục Đề thi để biên tập và biên dịch. Câu được chép nguyên văn, có ghi nguồn UID.`);
+        onToast(`Đã lưu vào Thư viện đề: “${s.name}”. Mở Thư viện đề để sửa và biên dịch. Câu được chép nguyên văn, có ghi nguồn UID.`);
         onClose();
       } catch (e) {
         onToast(`Không lưu được vào Thư viện đề (${e instanceof Error ? e.message : String(e)}).`);
@@ -75,7 +75,7 @@ export function ExportChoiceDialog({ qs, onFileOnly, onClose, onToast }: {
           </label>
           <label style={{ display: 'flex', gap: 10, alignItems: 'flex-start', marginTop: 12, opacity: desktop ? 1 : 0.55 }}>
             <input type="radio" name="exk" disabled={!desktop} checked={kind === 'library'} onChange={() => setKind('library')} />
-            <span><b>Lưu vào Thư viện đề</b><br /><span style={{ color: 'var(--ink-3)' }}>Tạo một đề mới trong mục Đề thi (main.tex, khaibaochung.tex, cauhoi.tex) để biên tập và biên dịch PDF ngay trong HEdu. Câu được chép nguyên văn, HEdu ghi UID nguồn; ngân hàng đổi sau này không làm đề tự đổi.{!desktop && ' (Chỉ có trong bản cài trên Windows.)'}</span></span>
+            <span><b>Lưu vào Thư viện đề</b><br /><span style={{ color: 'var(--ink-3)' }}>Tạo một đề mới trong Thư viện đề (main.tex, khaibaochung.tex, cauhoi.tex) để biên tập và biên dịch PDF ngay trong HEdu. Câu được chép nguyên văn, HEdu ghi UID nguồn; ngân hàng đổi sau này không làm đề tự đổi.{!desktop && ' (Chỉ có trong bản cài trên Windows.)'}</span></span>
           </label>
           {(kind === 'folder' || kind === 'library') && (
             <label style={{ display: 'block', marginTop: 12 }}>

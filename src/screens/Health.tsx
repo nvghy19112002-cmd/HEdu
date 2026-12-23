@@ -166,7 +166,7 @@ export function HealthScreen() {
               </button>
             ))}
             {!first && rep.total > 0 && !has.length && <p className="vc-note">Kho sạch: không có câu nào cần xem lại.</p>}
-            {!first && rep.total > 0 && has.length > 0 && none.length > 0 && <p className="vc-note">Không có câu nào: {none.map((g) => g.label.toLowerCase()).join(', ')}.</p>}
+            {!first && rep.total > 0 && has.length > 0 && none.length > 0 && <p className="vc-note">Không có câu nào: {none.map((g) => g.label[0].toLowerCase() + g.label.slice(1)).join(', ')}.</p>}
           </div>
           <button type="button" className="vc-g vc-g-ap" aria-current={pick === 'duyet' ? 'true' : undefined} onClick={() => choose('duyet')}>
             <IcCheck size={20} /><span><strong>Duyệt hàng loạt</strong><small>{planN ? `${nf.format(planN)} câu đã có ID đang chờ duyệt hoặc xác minh` : !plan.eligible.length ? 'Chưa có câu nào đủ điều kiện' : 'Mọi câu đã có ID đều duyệt xong'}</small></span><i aria-hidden="true">›</i>

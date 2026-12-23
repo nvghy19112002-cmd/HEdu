@@ -165,9 +165,10 @@ export function HomeScreen() {
           </> : (
             <div className="hero-in">
               <h2>Chưa có đề nào đang soạn</h2>
-              <p className="hero-s">Chọn cấu trúc, HEdu bốc câu từ {nf(questions.length)} câu trong kho, bạn đổi và khoá từng câu.</p>
+              <p className="hero-s">{questions.length ? <>Chọn cấu trúc, HEdu bốc câu từ {nf(questions.length)} câu trong kho, bạn đổi và khoá từng câu.</> : 'Kho đang trống. Đưa vài đề .tex hoặc Word vào trước, rồi HEdu bốc câu soạn đề cho bạn.'}</p>
               <div className="hero-a">
-                <button type="button" className="btn hero-p" onClick={newExam}>Soạn đề mới</button>
+                {questions.length > 0 && <button type="button" className="btn hero-p" onClick={newExam}>Soạn đề mới</button>}
+                {!questions.length && <button type="button" className="btn hero-p" onClick={() => go({ screen: 'import' })}>Nhập đề</button>}
                 <button type="button" className="btn hero-g" onClick={() => go({ screen: 'examlib' })}>Mở Thư viện đề</button>
               </div>
             </div>
@@ -181,7 +182,7 @@ export function HomeScreen() {
               <b className={`hjob-n ${j.tone}`}>{nf(j.n)}</b>
               <span className="grow"><b>{j.t}</b><small>{j.s}</small></span>
             </button>
-          )) : <p className="hempty">Kho sạch: không có câu cần sửa, trùng, thiếu mã hay thiếu lời giải.</p>}
+          )) : <p className="hempty">{questions.length ? 'Kho sạch: không có câu cần sửa, trùng, thiếu mã hay thiếu lời giải.' : 'Có câu trong kho thì việc cần làm sẽ hiện ở đây.'}</p>}
         </section>
 
         <section className="hcard hcard-heat" aria-label="Ngân hàng theo chương và mức độ">

@@ -869,7 +869,7 @@ export function ExamLibraryScreen() {
             {load === 'ok' && desktop && items.length === 0 && (
               <div className="empty" role="status">
                 <b>Thư viện đề chưa có đề nào.</b>
-                <span>Tạo đề từ ngân hàng ở mục “Tạo đề” phía trên; tạo đề trống hoặc nhập file .tex / thư mục / gói đề có sẵn bằng nút “+ Thêm đề”. Hoặc kéo tệp .tex / thư mục vào đây.</span>
+                <span>Tạo đề từ ngân hàng ở màn Soạn đề; tạo đề trống hoặc nhập file .tex / thư mục / gói đề có sẵn bằng nút “+ Thêm đề”. Hoặc kéo tệp .tex / thư mục vào đây.</span>
               </div>
             )}
             {items.length > 0 && list.length === 0 && (

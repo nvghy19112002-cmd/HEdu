@@ -10,7 +10,7 @@ import { SetRow } from './SetRow';
 const nf = new Intl.NumberFormat('vi-VN');
 const when = (s: number) => new Date(s * 1000).toLocaleString('vi-VN');
 
-export function SqlitePanel() {
+export function SqlitePanel({ stamp }: { /** đổi khi vừa có bản sao lưu mới, để đọc lại danh sách */ stamp?: number | null }) {
   const { toast } = useApp();
   const { questions } = useBank();
   const [points, setPoints] = useState<RestorePoint[]>([]);
@@ -21,7 +21,7 @@ export function SqlitePanel() {
   const dlg = typeof window !== 'undefined' ? window.__TAURI__?.dialog : undefined;
 
   const refresh = () => { listRestorePoints().then(setPoints).catch(() => setPoints([])); };
-  useEffect(refresh, []);
+  useEffect(refresh, [stamp]);
 
   const guard = async (fn: () => Promise<void>) => {
     if (busy) return;

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { AppCtx, type FileOut, type Nav, type NavGuard, type Screen, useApp } from './app-context';
 import { BootGate } from './components/BootGate';
+import { AskHost } from './components/Ask';
 import { CommandPalette } from './components/CommandPalette';
 import { ZoomIndicator } from './components/ZoomControl';
 import { startZoom } from './lib/zoom';
@@ -127,6 +128,7 @@ function Shell({ recovered }: { recovered: boolean }) {
         <SlideHost />
         {file && <FileDialog file={file} onClose={() => setFile(null)} onToast={toast} />}
         {msg && <div className="toast" role="status">{msg.text}{msg.action && <button type="button" className="toast-act" onClick={() => { const a = msg.action; setMsg(null); a?.run(); }}>{msg.action.label}</button>}</div>}
+        <AskHost />
         <ZoomIndicator />
       </UpdateProvider>
     </AppCtx.Provider>

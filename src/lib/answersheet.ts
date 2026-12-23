@@ -52,7 +52,7 @@ export function answerSheetTex(o: SheetOpts): string {
   A(String.raw`\node[anchor=west](f4) at (13,46) {Phòng thi:};\draw[dotted] (f4.south east) -- (f4.south -| 50,0);`);
   A(String.raw`\node[anchor=west](f5) at (53,46) {Môn thi: ${subj}};\draw[dotted] (f5.south east) -- (f5.south -| 108,0);`);
   A(String.raw`\node[anchor=west](f6) at (13,55) {Chữ ký thí sinh:};\draw[dotted] (f6.south east) -- (f6.south -| 108,0);`);
-  A(String.raw`\node[anchor=west,font=\footnotesize\itshape] at (13,65) {Dùng bút chì đen tô kín ô tròn; tô đúng một ô cho mỗi lựa chọn.};`);
+  A(String.raw`\node[anchor=west,font=\footnotesize\itshape] at (13,65) {Tô kín ô bằng bút chì đen, mỗi lựa chọn chỉ một ô.};`);
   A(String.raw`\node[anchor=west,font=\footnotesize\itshape] at (13,71) {Muốn bỏ chọn thì tẩy sạch, không gạch chéo.};`);
   // số báo danh: 6 cột × 10 hàng; mã đề: 3 cột × 10 hàng
   A(String.raw`\node[font=\small\bfseries] at (131,24.5) {Số báo danh};`);
