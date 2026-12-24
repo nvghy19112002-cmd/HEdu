@@ -518,6 +518,18 @@ export function SystemScreen() {
                 <SetRow t="Trang chính thức và ghi chú phát hành" d={<><span className="ht2-path">github.com/nvghy19112002-cmd/HEdu</span> (mục Releases)</>} />
               </div>
             </section>
+            <section className="panel" aria-label="Bắt đầu từ đâu">
+              <h2>Bắt đầu từ đâu</h2>
+              <ol className="set-help">
+                <li><b>Đưa câu vào kho:</b> mở Nhập đề, chọn tệp Word hoặc LaTeX, rà lại từng câu rồi mới lưu.</li>
+                <li><b>Phân loại:</b> mở Câu hỏi, chọn Dạng và mức độ cho câu chưa có mã. Câu còn trùng, thiếu mã hay thiếu lời giải nằm ở Cần xử lí.</li>
+                <li><b>Duyệt câu:</b> đọc xong thì bấm Duyệt câu này. Soạn đề mặc định chỉ lấy câu Đã duyệt; có thể đổi ngay trong màn Soạn đề.</li>
+                <li><b>Soạn đề:</b> chọn số câu theo Dạng và mức độ, xem trước, rồi Lưu vào Thư viện.</li>
+                <li><b>In và gửi:</b> mở đề trong Thư viện đề, bấm Xuất đề. Muốn chiếu lên lớp thì mở Trình chiếu.</li>
+                <li><b>Hình:</b> vẽ ở Vẽ hình, cất và dùng lại ở Hình TikZ.</li>
+                <li><b>Nhìn tên kho:</b> góc trên bên trái ghi Kho chính là ngân hàng thật; thanh bên màu nâu là kho thử.</li>
+              </ol>
+            </section>
             <section className="panel" aria-label="Hướng dẫn ngắn">
               <h2>Hướng dẫn ngắn</h2>
               <ul className="set-help">

@@ -53,7 +53,7 @@
 .tc-list { flex: 0 0 206px; margin: 0; padding: 8px 10px 8px 4px; box-sizing: border-box; overflow: auto; list-style: none; border-radius: 14px; background: var(--paper); box-shadow: 0 0 0 1px var(--line-3), 0 1px 2px #14234a0a; }
 .tc-list li { padding: 5px; content-visibility: auto; contain-intrinsic-size: auto 98px; }
 .tc-th { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 8px; width: 100%; padding: 0; border: 0; background: none; color: var(--ink-3); font: 400 12.5px/18px var(--f-ui); text-align: right; cursor: pointer; }
-.tc-th .tc-nen { aspect-ratio: 16 / 9; padding: 9px 10px; box-sizing: border-box; overflow: hidden; border-radius: 7px; box-shadow: 0 0 0 1px var(--line); font: 400 9.5px/14px var(--f-math); text-align: left; }
+.tc-th .tc-nen { aspect-ratio: 16 / 9; padding: 9px 10px; box-sizing: border-box; overflow: hidden; border-radius: 7px; box-shadow: 0 0 0 1px var(--line); font: 400 12px/16px var(--f-math); text-align: left; }
 .tc-th:hover .tc-nen { box-shadow: 0 0 0 2px var(--pri-line); }
 .tc-th[aria-current] { color: var(--ink); font-weight: 600; } .tc-th:focus-visible { outline: none; }
 .tc-th[aria-current] .tc-nen, .tc-th:focus-visible .tc-nen { outline: 2px solid var(--pri); outline-offset: 2px; }
@@ -88,7 +88,7 @@
 .tc-acts { margin-left: auto; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; transition: opacity .3s; }
 .tc-acts button { height: 36px; padding: 0 14px; border: 1px solid var(--tc-line); border-radius: 9px; background: none; color: var(--tc-ink); font: 500 13.5px/1 var(--f-ui); cursor: pointer; }
 .tc-acts button:hover:not(:disabled) { background: var(--tc-hov); } .tc-acts button:disabled { opacity: .4; cursor: default; } .tc-acts button:focus-visible { outline: 2px solid var(--tc-acc); outline-offset: 2px; }
-.tc-acts kbd { margin-left: 5px; padding: 1px 5px; border: 1px solid var(--tc-line); border-radius: 5px; font: 500 11px/1.4 var(--f-ui); }
+.tc-acts kbd { margin-left: 5px; padding: 1px 5px; border: 1px solid var(--tc-line); border-radius: 5px; font: 500 12px/1.4 var(--f-ui); }
 .tc-full.idle, .tc-full.idle .tc-scene { cursor: none; } .tc-full.idle .tc-acts:not(:has(:focus-visible)) { opacity: 0; }
 .tc-time { position: absolute; z-index: 1; top: 0; left: 0; right: 0; height: 4px; } .tc-time i { display: block; height: 100%; background: var(--tc-ok); transition: width .5s linear; } .tc-time i.warn { background: var(--tc-bad); }
 @media (prefers-reduced-motion: reduce) { .tc-acts, .tc-time i { transition: none; } }

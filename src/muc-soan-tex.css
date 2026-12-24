@@ -6,7 +6,7 @@
 .stx-title .tsx-more { min-width: 0; } .stx-title .tsx-more .more-menu { left: 0; right: auto; min-width: 220px; } .stx-title .more-menu button.on { font-weight: 600; }
 .stx-title .tsx-draft { display: block; box-sizing: border-box; max-width: 100%; padding: 5px 8px; border-radius: 8px; font: 400 13px/20px var(--f-ui); color: var(--ink-2); }
 .stx-title .tsx-draft:hover, .stx-title .tsx-draft[aria-expanded="true"] { background: var(--hover); color: var(--ink); } .stx-title .tsx-draft:focus-visible { outline: 2px solid var(--pri); }
-.stx-title .tsx-draft small { font-size: 11px; color: inherit; }
+.stx-title .tsx-draft small { font-size: 12px; color: inherit; }
 .stx-title .tsx-saved { flex: none; padding: 0; background: none; font: 400 13px/20px var(--f-ui); color: var(--ink-3); }
 .stx-title .tsx-saved.bad { padding: 1px 8px; background: var(--danger-soft); color: var(--danger); } button.tsx-saved:hover { text-decoration: underline; }
 .stx-acts { flex: none; flex-wrap: nowrap; align-items: center; gap: 8px; margin: 0; }
