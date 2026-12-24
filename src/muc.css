@@ -390,7 +390,7 @@
 .page-head.bk2-head { justify-content: center; }
 .page-head h1, .qe-title h1 { font-family: var(--f-ui); }
 /* Phông mã tự ghép ">=" thành "≥", "->" thành mũi tên: tắt hẳn, mã LaTeX phải hiện đúng từng ký tự đã gõ */
-:is(textarea, input, pre, code, kbd, .cm-editor, .cm-content, .mono) { font-variant-ligatures: none; }
+:is(textarea, input, pre, code, kbd, .cm-editor, .cm-content, .mono) { font-variant-ligatures: none !important; } /* !important: khai báo `font:` ở từng màn tự đặt lại thuộc tính này */
 .sl2-add textarea.xl-in { height: auto; padding: 10px 12px; }
 .qlist .fm-btn, .mf-pop .fm-btn { border-color: var(--line-2); border-radius: 8px; }
 .fx-h, .fx-star { min-height: 24px; }
