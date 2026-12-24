@@ -8,13 +8,16 @@ export const HANDOFF_SOURCE = 'bàn nháp Xử lí TeX';
 export type HandoffFrom = 'tex' | 'ocr';
 let pending: string | null = null;
 let pendingFrom: HandoffFrom = 'tex';
+let pendingDir: string | null = null;
 
 /** đặt nội dung chờ chuyển; chuỗi trống thì bỏ */
-export function setImportHandoff(text: string, from: HandoffFrom = 'tex'): void { pending = text.trim() ? text : null; pendingFrom = from; }
+export function setImportHandoff(text: string, from: HandoffFrom = 'tex', dir: string | null = null): void { pending = text.trim() ? text : null; pendingFrom = from; pendingDir = dir; }
+/** thư mục chứa ảnh mà các câu gửi sang nhắc tới (không có ảnh thì null) */
+export function peekImportHandoffDir(): string | null { return pendingDir; }
 /** xem nội dung đang chờ (không xoá) */
 export function peekImportHandoff(): string | null { return pending; }
 export function peekImportHandoffFrom(): HandoffFrom { return pendingFrom; }
-export function clearImportHandoff(): void { pending = null; pendingFrom = 'tex'; }
+export function clearImportHandoff(): void { pending = null; pendingFrom = 'tex'; pendingDir = null; }
 
 // Chuyển một văn bản sang màn Xử lí TeX thành một bàn nháp MỚI (vd tệp đề OCR thô từ hộp thoại Thiết lập đề).
 let scratchPending: { name: string; text: string } | null = null;

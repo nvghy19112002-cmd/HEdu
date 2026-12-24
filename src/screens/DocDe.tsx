@@ -1,408 +1,190 @@
-// Màn "Đọc đề" (Đợt A): dự án lưu trên đĩa · bước 1 Nguồn · bước 2 Bố cục (khoanh + duyệt khung) · bước 3 Chép chữ theo lô.
-// Bước 4–7 (gắn khoá riêng, dựng hình, soát, xuất) làm ở các đợt sau; tạm thời xuất qua Nhập liệu hoặc Soạn TeX.
+// Màn "Đọc đề": PDF hoặc ảnh ⇒ câu ex_test, bảy bước, lưu thành dự án trên máy.
+// Bước 1 Nguồn nằm ở danh sách dự án; các bước sau ở components/docde. Gọi AI ở lib/docde/chay.ts, lần nào cũng hỏi trước.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../app-context';
 import { AiConsentDialog, type AiSendPlan } from '../components/AiConsentDialog';
-import { LatexEditor } from '../components/LatexEditor';
-import { loadLib } from '../components/PdfViewer';
-import { QuestionView } from '../components/QuestionView';
+import { ask } from '../components/Ask';
+import { BoCuc } from '../components/docde/BoCuc';
+import { Chep } from '../components/docde/Chep';
+import { DungHinh } from '../components/docde/DungHinh';
+import { Khoa } from '../components/docde/Khoa';
+import { Xuat } from '../components/docde/Xuat';
 import { aiKeyStatus, getCurrentProfile } from '../lib/ai/client';
-import { loadAiPrefs, thinkingFor } from '../lib/ai/prefs';
-import { BO_CUC_SCHEMA, BO_CUC_SYSTEM, BO_CUC_USER, parseBoCuc } from '../lib/ai/tasks/bocuc';
-import { checkCau, OCR_LO_SYSTEM, OCR_TRANG_SCHEMA, parsePageRange, parseTrang } from '../lib/ai/tasks/ocrtrang';
-import { chiaLoNoi, demTheoPhan, gop, loiNhanLo, newProject, nudge, parseProject, STEPS, tach, type Cau, type Khung, type Loai, type Phan, type Project, type Trang } from '../lib/docde/project';
-import { parseExTest } from '../lib/extest';
-import { setImportHandoff, setScratchHandoff } from '../lib/importhandoff';
-import { normalizeOcr } from '../lib/ocrnorm';
-import { canvasShrink } from '../lib/pdfview';
-import { channel, invoke, isDesktop } from '../lib/platform';
+import { loadAiPrefs } from '../lib/ai/prefs';
+import { parsePageRange } from '../lib/ai/tasks/ocrtrang';
+import { useCtxHidden } from '../lib/ctxcol';
+import { anhJpeg, docTrang, trangPdf } from '../lib/docde/anh';
+import { cacLo, chayBoCuc, chayChep, chayHinh, chayKhoa, chayLuotHai, loDaDoi, modelHai, nguonKhoa } from '../lib/docde/chay';
+import { canXem, type Muc } from '../lib/docde/ghep';
+import { dong, dungChay, mo, sua, useKho } from '../lib/docde/kho';
+import { newProject, parseProject, STEPS, type Project } from '../lib/docde/project';
+import { invoke, isDesktop, listen } from '../lib/platform';
 
-const DPI = 200;
-const LOAI_TEN: Record<Loai, string> = { cau: 'Câu', hinh: 'Hình', bbt: 'BBT', dapan: 'Bảng đáp án' };
-type Ev = { type: 'started' | 'waiting' | 'done' | 'failed' | 'finished'; pageId?: string; secs?: number; reply?: { text: string }; error?: { message: string }; done?: number; failed?: number; stoppedReason?: string | null };
-
-const uid = () => Math.random().toString(36).slice(2, 9);
-const toB64 = (buf: ArrayBuffer): string => { const b = new Uint8Array(buf); let s = ''; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000)); return btoa(s); };
-
-/** Dựng ảnh JPEG các trang chọn của một PDF (≈200 dpi). */
-async function renderPdf(buf: ArrayBuffer, nos: number[]): Promise<string[]> {
-  const lib = await loadLib();
-  const d = await lib.getDocument({ data: new Uint8Array(buf.slice(0)), isEvalSupported: false, useWorkerFetch: false, disableFontFace: true, verbosity: 0 }).promise;
-  try {
-    const out: string[] = [];
-    for (const no of nos) {
-      const pg = await d.getPage(no);
-      const base = pg.getViewport({ scale: DPI / 72 });
-      const vp = pg.getViewport({ scale: (DPI / 72) * canvasShrink(base.width, base.height, 4000, 12_000_000) });
-      const c = document.createElement('canvas'); c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height);
-      const ctx = c.getContext('2d')!; ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
-      await pg.render({ canvasContext: ctx, viewport: vp }).promise;
-      out.push(c.toDataURL('image/jpeg', 0.88).split(',')[1]);
-    }
-    return out;
-  } finally { void d.destroy(); }
-}
-async function imgToJpegB64(file: File): Promise<string> {
-  const bmp = await createImageBitmap(file);
-  const k = canvasShrink(bmp.width, bmp.height, 4000, 12_000_000);
-  const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
-  const ctx = c.getContext('2d')!; ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); ctx.drawImage(bmp, 0, 0, c.width, c.height);
-  return c.toDataURL('image/jpeg', 0.88).split(',')[1];
-}
-
-/** Gọi hàng đợi ocr_run; trả về khi xong cả lượt. */
-function runOcr(job: object, onEvent: (e: Ev) => void): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const ch = channel<Ev>((e) => { onEvent(e); if (e.type === 'finished') resolve(); });
-    invoke('ocr_run', { job, onEvent: ch }).catch((e) => reject(e instanceof Error ? e : new Error(String(e))));
-  });
-}
+const chu = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export function DocDeScreen() {
-  const { toast } = useApp();
-  const [list, setList] = useState<Project[] | null>(null);
-  const [p, setP] = useState<Project | null>(null);
-  const reload = useCallback(() => {
-    if (!isDesktop()) { setList([]); return; }
-    invoke<{ id: string; state: string }[]>('ocr_proj_list').then((l) => setList(l.map((x) => parseProject(x.state)).filter((x): x is Project => !!x)), (e) => { setList([]); toast(String(e)); });
-  }, [toast]);
-  useEffect(reload, [reload]);
-  if (p) return <ProjectView key={p.id} init={p} onClose={() => { setP(null); reload(); }} />;
-  return <ProjectList list={list} onOpen={setP} onCreated={setP} onDeleted={reload} />;
+  const { p } = useKho();
+  return p ? <DuAn key={p.id} p={p} /> : <DanhSach />;
 }
 
-// ---------------- danh sách dự án + tạo mới (bước 1 Nguồn) ----------------
-function ProjectList({ list, onOpen, onCreated, onDeleted }: { list: Project[] | null; onOpen(p: Project): void; onCreated(p: Project): void; onDeleted(): void }) {
+// ---------------- danh sách dự án, bước 1 Nguồn ----------------
+type Tep = { name: string; lay(): Promise<ArrayBuffer> };
+const LOAI = /\.(pdf|png|jpe?g|webp)$/i;
+
+function DanhSach() {
   const { toast } = useApp();
   const input = useRef<HTMLInputElement>(null);
-  const [busy, setBusy] = useState('');
-  const [range, setRange] = useState('');
+  const [list, setList] = useState<Project[] | null>(null);
+  const [busy, setBusy] = useState(''), [range, setRange] = useState(''), [over, setOver] = useState(false);
+  const reload = useCallback(() => {
+    if (!isDesktop()) { setList([]); return; }
+    invoke<{ id: string; state: string }[]>('ocr_proj_list').then((l) => setList(l.map((x) => parseProject(x.state)).filter((x): x is Project => !!x)), (e) => { setList([]); toast(chu(e)); });
+  }, [toast]);
+  useEffect(reload, [reload]);
 
-  async function create(files: File[]) {
-    if (!files.length || busy) return;
+  async function tao(tep: Tep[]) {
+    const ds = tep.filter((f) => LOAI.test(f.name));
+    if (busy) return;
     if (!isDesktop()) { toast('Chỉ có trong bản cài trên Windows.'); return; }
-    const p = newProject(files[0].name.replace(/\.[^.]+$/, ''), loadAiPrefs().model);
-    let n = 0;
+    if (!ds.length) { toast('Không thấy tệp PDF hoặc ảnh (PNG, JPG, WebP) nào.'); return; }
+    const p = newProject(ds[0].name.replace(/\.[^.]+$/, ''), loadAiPrefs().model);
+    const them = async (file: string, no: number, b64: string) => { const n = p.pages.length + 1; await invoke('ocr_proj_save_page', { id: p.id, page: String(n), b64 }); p.pages.push({ n, file, no, kieu: 'de', trangThai: 'cho' }); };
     try {
-      for (const f of files) {
-        if (/\.pdf$/i.test(f.name)) {
-          const buf = await f.arrayBuffer();
-          const lib = await loadLib();
-          const doc = await lib.getDocument({ data: new Uint8Array(buf.slice(0)), isEvalSupported: false, useWorkerFetch: false, disableFontFace: true, verbosity: 0 }).promise;
-          const total = doc.numPages; void doc.destroy();
-          const nos = (files.length === 1 ? parsePageRange(range, total) : null) ?? Array.from({ length: total }, (_, i) => i + 1);
-          for (let i = 0; i < nos.length; i += 4) {
-            setBusy(`Dựng ảnh ${f.name}: trang ${nos[i]}/${total}…`);
-            const imgs = await renderPdf(buf, nos.slice(i, i + 4));
-            for (let j = 0; j < imgs.length; j++) { n++; await invoke('ocr_proj_save_page', { id: p.id, page: String(n), b64: imgs[j] }); p.pages.push({ n, file: f.name, no: nos[i + j], kieu: 'de', trangThai: 'cho' }); }
-          }
-          p.files.push({ name: f.name, pages: nos.length });
-        } else if (/^image\/(png|jpeg|webp)$/.test(f.type)) {
-          setBusy(`Lưu ảnh ${f.name}…`);
-          n++; await invoke('ocr_proj_save_page', { id: p.id, page: String(n), b64: await imgToJpegB64(f) });
-          p.pages.push({ n, file: f.name, no: 1, kieu: 'de', trangThai: 'cho' });
-          p.files.push({ name: f.name, pages: 1 });
-        } else toast(`Bỏ qua ${f.name}: chỉ nhận PDF, PNG, JPG, WebP.`);
+      for (const f of ds) {
+        let name = f.name;
+        for (let i = 2; p.files.some((x) => x.name === name); i++) name = f.name.replace(/(\.[^.]+)$/, ` (${i})$1`);
+        setBusy(`Đang mở ${name}…`);
+        const buf = await f.lay(), truoc = p.pages.length;
+        if (/\.pdf$/i.test(name)) await trangPdf(buf, (total) => {
+          const nos = parsePageRange(ds.length === 1 ? range : '', total);
+          if (!nos) throw new Error(`Ô Trang ghi "${range}" không hợp với tệp có ${total} trang. Ví dụ đúng: 1-3, 5.`);
+          return nos;
+        }, async (no, b64, i, n) => { setBusy(`${name}: trang ${i + 1}/${n}`); await them(name, no, b64); });
+        else await them(name, 1, await anhJpeg(new Blob([buf])));
+        p.files.push({ name, pages: p.pages.length - truoc });
       }
-      if (!p.pages.length) { setBusy(''); return; }
-      p.step = 1;
+      p.step = p.xa = 1;
       await invoke('ocr_proj_save', { id: p.id, json: JSON.stringify(p) });
-      setBusy(''); onCreated(p);
-    } catch (e) { setBusy(''); toast(`Không tạo được dự án: ${e instanceof Error ? e.message : String(e)}`); }
+      mo(p);
+    } catch (e) { void invoke('ocr_proj_delete', { id: p.id }).catch(() => undefined); toast(`Không tạo được dự án: ${chu(e)}`); } finally { setBusy(''); }
   }
-
-  // Ctrl+V dán ảnh chụp màn hình
+  const tuDuong = async (paths: string[]) => { try { const l = await invoke<string[]>('ocr_src_list', { paths }); await tao(l.map((x) => ({ name: x.split(/[\\/]/).pop()!, lay: () => invoke<ArrayBuffer>('ocr_src_read', { path: x }) }))); } catch (e) { toast(chu(e)); } };
+  const thuMuc = async () => { const d = await window.__TAURI__?.dialog?.open?.({ title: 'Chọn thư mục có tệp PDF hoặc ảnh đề', directory: true, multiple: false }); if (typeof d === 'string') await tuDuong([d]); };
+  const tuFile = (fs: File[]) => tao(fs.map((f, i) => ({ name: LOAI.test(f.name) ? f.name : `anh-dan-${i + 1}.png`, lay: () => f.arrayBuffer() })));
+  const nhan = useRef(tuDuong); nhan.current = tuDuong;
+  useEffect(() => { // cửa sổ Tauri nhận tệp kéo thả thay cho trang, nên phải nghe sự kiện của nó
+    if (!isDesktop()) return;
+    const offs = [listen('tauri://drag-enter', () => setOver(true)), listen('tauri://drag-leave', () => setOver(false)), listen<{ paths?: string[] }>('tauri://drag-drop', (x) => { setOver(false); if (x?.paths?.length) void nhan.current(x.paths); })];
+    return () => { for (const o of offs) void o.then((f) => f()).catch(() => undefined); };
+  }, []);
   useEffect(() => {
-    const h = (e: ClipboardEvent) => { const fs = Array.from(e.clipboardData?.files ?? []).filter((f) => f.type.startsWith('image/')); if (fs.length) { e.preventDefault(); void create(fs); } };
+    const h = (e: ClipboardEvent) => { const fs = [...(e.clipboardData?.files ?? [])].filter((f) => f.type.startsWith('image/')); if (fs.length) { e.preventDefault(); void tuFile(fs); } };
     window.addEventListener('paste', h); return () => window.removeEventListener('paste', h);
   });
-
-  return (
-    <>
-      <header className="page-head g3-head"><h1>Đọc đề</h1><div className="head-actions"><button type="button" className="btn btn-sm btn-primary" disabled={!!busy} onClick={() => input.current?.click()}>+ Dự án đọc đề mới</button></div></header>
-      <div className="simple dd-list">
-        <div className="ocr-drop" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void create(Array.from(e.dataTransfer.files)); }}>
-          <div><b>{busy || 'Kéo thả PDF hoặc ảnh vào đây · hoặc Ctrl+V để dán ảnh chụp'}</b><span>Mỗi lần thả là một dự án, lưu trên máy (tắt app vẫn làm tiếp được). Nhiều tệp một lượt được.</span></div>
-          <label className="dd-range"><span>Trang (một tệp PDF)</span><input value={range} onChange={(e) => setRange(e.target.value)} placeholder="vd 1-3, 5" /></label>
-          <button type="button" className="btn" disabled={!!busy} onClick={() => input.current?.click()}>Chọn tệp…</button>
-          <input ref={input} type="file" hidden multiple accept=".pdf,image/png,image/jpeg,image/webp" onChange={(e) => { void create(Array.from(e.target.files ?? [])); e.target.value = ''; }} />
-        </div>
-        {list === null ? <p className="ocr-empty">Đang tải…</p> : list.length === 0 ? <p className="ocr-empty">Chưa có dự án nào.</p> : (
-          <table className="dd-table"><thead><tr><th>Dự án</th><th>Tệp · trang</th><th>Tiến độ</th><th>Câu</th><th>Sửa lần cuối</th><th /></tr></thead><tbody>
-            {list.map((x) => (
-              <tr key={x.id}>
-                <td><b>{x.name}</b></td><td>{x.files.length} tệp · {x.pages.length} trang</td>
-                <td><span className="dd-mini" aria-label={`Bước ${x.step + 1}/7: ${STEPS[x.step]}`}>{STEPS.map((s, i) => <i key={s} className={i < x.step ? 'ok' : i === x.step ? 'run' : ''} />)}</span> {STEPS[x.step]}</td>
-                <td>{x.chep.cau.length}</td><td>{new Date(x.updatedAt).toLocaleString('vi-VN')}</td>
-                <td className="dd-act"><button type="button" className="btn btn-sm" onClick={() => onOpen(x)}>Mở tiếp</button><button type="button" className="btn btn-sm" aria-label={`Xoá dự án ${x.name}`} onClick={() => { if (confirm(`Xoá dự án "${x.name}" và ảnh trang của nó?`)) void invoke('ocr_proj_delete', { id: x.id }).then(onDeleted); }}>Xoá</button></td>
-              </tr>
-            ))}
-          </tbody></table>
-        )}
-        <p className="dd-tip">Đọc bảng đáp án ở trang nào cũng gắn đúng câu · không bao giờ tự bịa đáp án (câu không có khoá in ⇒ Cần xác minh).</p>
-      </div>
-    </>
-  );
-}
-
-// ---------------- một dự án ----------------
-function ProjectView({ init, onClose }: { init: Project; onClose(): void }) {
-  const { go, toast } = useApp();
-  const [p, setP] = useState(init);
-  const [urls, setUrls] = useState<Record<number, string>>({});
-  const [plan, setPlan] = useState<{ ai: AiSendPlan; run(): void } | null>(null);
-  const [run, setRun] = useState<{ id: string; text: string } | null>(null);
-  const [hasKey, setHasKey] = useState(false);
-  const profile = getCurrentProfile();
-  const prefs = useMemo(() => loadAiPrefs(), []);
-
-  // lưu tự động
-  const saveT = useRef<number | undefined>(undefined);
-  const update = useCallback((f: (p: Project) => Project) => setP((cur) => { const nx = { ...f(cur), updatedAt: Date.now() }; window.clearTimeout(saveT.current); saveT.current = window.setTimeout(() => void invoke('ocr_proj_save', { id: nx.id, json: JSON.stringify(nx) }).catch((e) => toast(`Chưa lưu được dự án: ${String(e)}`)), 500); return nx; }), [toast]);
-
-  useEffect(() => { if (profile) aiKeyStatus(profile).then((s) => setHasKey(s.hasKey), () => setHasKey(false)); }, [profile]);
-  useEffect(() => {
-    let live = true; const made: string[] = [];
-    (async () => { for (const pg of init.pages) { const buf = await invoke<ArrayBuffer>('ocr_proj_read_page', { id: init.id, page: String(pg.n) }); if (!live) return; const u = URL.createObjectURL(new Blob([buf], { type: 'image/jpeg' })); made.push(u); setUrls((m) => ({ ...m, [pg.n]: u })); } })().catch((e) => toast(String(e)));
-    return () => { live = false; made.forEach(URL.revokeObjectURL); };
-  }, [init.id, init.pages, toast]);
-
-  const b64 = (n: number) => invoke<ArrayBuffer>('ocr_proj_read_page', { id: p.id, page: String(n) }).then(toB64);
-  const ready = hasKey && prefs.consent && !run;
-  const why = !hasKey ? 'Chưa có khoá Gemini (Cài đặt › AI).' : !prefs.consent ? 'Bật "Cho phép gửi tới AI" trong Cài đặt › AI.' : '';
-
-  function ask(task: string, calls: number, pages: number, go2: () => void) {
-    setPlan({ ai: { task, model: p.model, questions: 0, calls, sends: [`${pages} ảnh trang đề của dự án "${p.name}"`, 'Hướng dẫn theo quy tắc ex_test của HEdu'] }, run: go2 });
-  }
-
-  // bước 2: khoanh bố cục
-  async function runBoCuc(only?: number) {
-    const pages = p.pages.filter((x) => only == null || x.n === only);
-    const id = `bc-${Date.now()}`;
-    setRun({ id, text: 'Đang khoanh bố cục…' });
-    try {
-      const imgs = await Promise.all(pages.map(async (x) => ({ id: String(x.n), mime: 'image/jpeg', dataB64: await b64(x.n) })));
-      let done = 0;
-      await runOcr({ jobId: id, model: p.model, system: BO_CUC_SYSTEM, user: BO_CUC_USER, schema: BO_CUC_SCHEMA, pages: imgs, thinkingLevel: thinkingFor(p.model), profileId: profile ?? undefined, parallel: 2, minGapMs: 3000 }, (e) => {
-        if (e.type === 'waiting') setRun((r) => r && { ...r, text: `Google báo chậm lại — thử lại sau ${e.secs} giây` });
-        if (e.type === 'failed') update((q) => ({ ...q, pages: q.pages.map((x) => String(x.n) === e.pageId ? { ...x, trangThai: 'loi' } : x) }));
-        if (e.type === 'done' && e.reply) {
-          done++; setRun((r) => r && { ...r, text: `Khoanh ${done}/${pages.length} trang` });
-          const n = Number(e.pageId);
-          try {
-            const r = parseBoCuc(e.reply.text, n, uid);
-            update((q) => ({ ...q, pages: q.pages.map((x) => x.n === n ? { ...x, kieu: r.kieu, trangThai: 'xong' } : x), boCuc: { chot: false, khung: [...q.boCuc.khung.filter((k) => k.page !== n), ...r.khung] } }));
-          } catch { update((q) => ({ ...q, pages: q.pages.map((x) => x.n === n ? { ...x, trangThai: 'loi' } : x) })); }
-        }
-        if (e.type === 'finished') toast(e.stoppedReason ? `Đã dừng: ${e.stoppedReason}` : `Khoanh xong ${e.done} trang${e.failed ? `, ${e.failed} trang lỗi (bấm "Khoanh lại trang này")` : ''}.`);
-      });
-    } catch (e) { toast(e instanceof Error ? e.message : String(e)); }
-    setRun(null);
-  }
-
-  // bước 3: chép theo lô
-  async function runChep(onlyLo?: number) {
-    const los = chiaLoNoi(p.pages, p.boCuc.khung, 3);
-    const todo = los.map((pages, i) => ({ pages, i })).filter((x) => onlyLo == null || x.i === onlyLo);
-    const id = `ch-${Date.now()}`;
-    setRun({ id, text: 'Đang chuẩn bị lô…' });
-    update((q) => ({ ...q, step: Math.max(q.step, 2), chep: { ...q.chep, lo: los.map((pages, i) => q.chep.lo[i] && String(q.chep.lo[i].pages) === String(pages) && onlyLo !== i ? q.chep.lo[i] : { pages, trangThai: 'cho' }) } }));
-    try {
-      const jobPages = await Promise.all(todo.map(async ({ pages, i }) => {
-        const [first, ...rest] = await Promise.all(pages.map(b64));
-        const prevTail = p.chep.cau.filter((c) => c.lo === i - 1).map((c) => c.tex).join('\n');
-        return { id: String(i), mime: 'image/jpeg', dataB64: first, more: rest.map((d) => ({ mime: 'image/jpeg', dataB64: d })), user: loiNhanLo(p, pages, prevTail) };
-      }));
-      let done = 0;
-      await runOcr({ jobId: id, model: p.model, system: OCR_LO_SYSTEM, user: '', schema: OCR_TRANG_SCHEMA, pages: jobPages, thinkingLevel: thinkingFor(p.model), profileId: profile ?? undefined, parallel: 2, minGapMs: 4000 }, (e) => {
-        const i = Number(e.pageId);
-        const setLo = (st: Project['chep']['lo'][number]['trangThai'], loi?: string) => update((q) => ({ ...q, chep: { ...q.chep, lo: q.chep.lo.map((l, j) => j === i ? { ...l, trangThai: st, loi } : l) } }));
-        if (e.type === 'started') setLo('doc');
-        if (e.type === 'waiting') setRun((r) => r && { ...r, text: `Google báo chậm lại — thử lại sau ${e.secs} giây` });
-        if (e.type === 'failed') setLo('loi', e.error?.message);
-        if (e.type === 'done' && e.reply) {
-          done++; setRun((r) => r && { ...r, text: `Chép ${done}/${todo.length} lô` });
-          try {
-            const t = parseTrang(e.reply.text);
-            const cau: Cau[] = t.cau.map((c) => { const nm = normalizeOcr(c.tex); return { id: uid(), lo: i, soNguon: c.soNguon, phan: c.phan, dang: c.dang, tex: nm.tex, orig: c.tex, canXacMinh: c.canXacMinh, ok: [], loi: checkCau(nm.tex, c.dang) }; });
-            update((q) => ({ ...q, chep: { lo: q.chep.lo.map((l, j) => j === i ? { ...l, trangThai: 'xong', loi: undefined } : l), cau: [...q.chep.cau.filter((c) => c.lo !== i), ...cau].sort((a, b) => a.lo - b.lo) } }));
-          } catch { setLo('loi', 'AI trả kết quả sai khuôn — bấm Chép lại lô này.'); }
-        }
-        if (e.type === 'finished') toast(e.stoppedReason ? `Đã dừng: ${e.stoppedReason}` : `Chép xong ${e.done} lô${e.failed ? `, ${e.failed} lô lỗi` : ''}.`);
-      });
-    } catch (e) { toast(e instanceof Error ? e.message : String(e)); }
-    setRun(null);
-  }
-
-  const toImport = () => { setImportHandoff(p.chep.cau.map((c) => c.tex.trim()).join('\n'), 'ocr'); go({ screen: 'import' }); };
-  const toTex = () => { setScratchHandoff(p.name, p.chep.cau.map((c) => c.tex.trim()).join('\n\n')); go({ screen: 'tex' }); };
+  const xoa = async (x: Project) => { if (await ask({ title: `Xoá dự án “${x.name}”?`, text: 'Ảnh trang, bố cục và các câu đã chép của dự án này sẽ mất hẳn. Câu đã nhập vào Ngân hàng và đề đã lưu ở Thư viện không bị ảnh hưởng.', ok: 'Xoá dự án', danger: true })) invoke('ocr_proj_delete', { id: x.id }).then(reload, (e) => toast(chu(e))); };
 
   return (
     <div className="dd-wrap">
-      <header className="page-head g3-head dd-head">
-        <h1><button type="button" className="dd-back" onClick={onClose} aria-label="Về danh sách dự án">Đọc đề</button> <span className="dd-sep">/</span> {p.name}</h1>
-        <div className="head-actions">
-          {run && <span className="ocr-run" role="status">{run.text}</span>}
-          {run && <button type="button" className="btn btn-sm" onClick={() => void invoke('ocr_cancel', { jobId: run.id })}>Dừng</button>}
-          {!run && why && <span className="dd-why">{why}</span>}
+      <header className="page-head te-head dt-head"><div className="te-title"><h1>Đọc đề</h1></div></header>
+      <div className="dd-list">
+        <div className={`ocr-drop${over ? ' over' : ''}`}>
+          <div><b>{busy || 'Kéo thả PDF, ảnh hoặc cả thư mục đề vào đây, hoặc bấm Ctrl+V để dán ảnh chụp'}</b><span>Mỗi lần thả là một dự án lưu trên máy, tắt app vẫn làm tiếp được. Thả nhiều tệp thì mỗi PDF là một đề.</span></div>
+          <label className="dd-range"><span>Trang (khi chọn một PDF)</span><input value={range} onChange={(e) => setRange(e.target.value)} placeholder="Tất cả, hoặc 1-3, 5" /></label>
+          <button type="button" className="btn" disabled={!!busy} onClick={() => void thuMuc()}>Chọn thư mục…</button>
+          <button type="button" className="btn btn-accent" disabled={!!busy} onClick={() => input.current?.click()}>Chọn tệp…</button>
+          <input ref={input} type="file" hidden multiple accept=".pdf,.png,.jpg,.jpeg,.webp" onChange={(e) => { void tuFile([...(e.target.files ?? [])]); e.target.value = ''; }} />
         </div>
-      </header>
-      <div className="dd-split">
-        <aside className="dd-rail" aria-label="Dự án đọc đề">
-          <div className="dd-proj"><small>DỰ ÁN</small><b>{p.name}</b><span>{p.files.length} tệp · {p.pages.length} trang · lưu tự động</span></div>
-          <div className="dd-files">{p.files.map((f) => <div key={f.name} className="dd-file"><b className={/\.pdf$/i.test(f.name) ? 'pdf' : 'img'}>{/\.pdf$/i.test(f.name) ? 'PDF' : 'ẢNH'}</b><span>{f.name}<small>{f.pages} trang</small></span></div>)}</div>
-          <ol className="dd-steps">{STEPS.map((s, i) => (
-            <li key={s} className={i < p.step ? 'ok' : i === p.step ? 'cur' : i > 2 ? 'later' : ''}>
-              <button type="button" disabled={i === 0 || i > 2 || i > p.step} onClick={() => update((q) => ({ ...q, step: i }))}><b>{i < p.step ? '✓' : i + 1}</b>{s}{i > 2 && <small>đợt sau</small>}</button>
-            </li>))}
-          </ol>
-          <div className="dd-cost"><span>Model</span><input className="mono" value={p.model} onChange={(e) => update((q) => ({ ...q, model: e.target.value.trim() }))} aria-label="Model dùng cho dự án" /></div>
-        </aside>
-        {p.step === 1 && <BoCuc p={p} urls={urls} update={update} busy={!!run} canRun={ready} onRun={(only) => ask(only ? 'Khoanh lại bố cục một trang' : 'Khoanh bố cục trang đề', only ? 1 : p.pages.length, only ? 1 : p.pages.length, () => void runBoCuc(only))} />}
-        {p.step >= 2 && <Chep p={p} urls={urls} update={update} busy={!!run} canRun={ready} onRun={(lo) => { const los = chiaLoNoi(p.pages, p.boCuc.khung, 3); ask('Chép đề theo lô (chỉ chép, không giải)', lo == null ? los.length : 1, lo == null ? los.flat().length : los[lo].length, () => void runChep(lo)); }} onImport={toImport} onTex={toTex} />}
+        {list === null ? <p className="ocr-empty">Đang tải…</p> : list.length > 0 && (
+          <table className="dd-table"><thead><tr><th>Dự án</th><th>Tệp, trang</th><th>Tiến độ</th><th>Cần xác minh</th><th>Sửa lần cuối</th><th aria-label="Thao tác" /></tr></thead><tbody>
+            {list.map((x) => { const n = canXem(x).length; return (
+              <tr key={x.id}>
+                <td><b>{x.name}</b></td><td>{x.files.length} tệp, {x.pages.length} trang</td>
+                <td><span className="dd-mini" aria-hidden="true">{STEPS.map((s, i) => <i key={s} className={i < x.xa || x.xuat.length ? 'ok' : i === x.xa ? 'run' : ''} />)}</span> {x.xuat.length ? `Đã xuất (${x.chep.cau.length} câu)` : STEPS[x.xa]}</td>
+                <td>{n > 0 ? <span className="dd-so">{n}</span> : 0}</td><td>{new Date(x.updatedAt).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' })}</td>
+                <td className="dd-act"><button type="button" className="btn btn-sm" onClick={() => mo(x)}>Mở</button><button type="button" className="btn btn-sm" aria-label={`Xoá dự án ${x.name}`} onClick={() => void xoa(x)}>Xoá</button></td>
+              </tr>); })}
+          </tbody></table>
+        )}
+        <p className="dd-tip">HEdu chỉ chép đúng những gì in trên đề. Đề có bảng đáp án thì gắn theo bảng; không có thì để trống và nhắc ở Cần xác minh, không tự giải.</p>
       </div>
-      {plan && <AiConsentDialog plan={plan.ai} onSend={() => { const r = plan.run; setPlan(null); r(); }} onCancel={() => setPlan(null)} />}
     </div>
   );
 }
 
-// ---------------- bước 2: Bố cục ----------------
-function BoCuc({ p, urls, update, busy, canRun, onRun }: { p: Project; urls: Record<number, string>; update(f: (p: Project) => Project): void; busy: boolean; canRun: boolean; onRun(only?: number): void }) {
-  const [sel, setSel] = useState<string[]>([]);
-  const [draw, setDraw] = useState<{ page: number; y0: number; x0: number; y1: number; x1: number } | null>(null);
-  const k1 = p.boCuc.khung.find((k) => k.id === sel[sel.length - 1]);
-  const setK = (id: string, f: (k: Khung) => Khung) => update((q) => ({ ...q, boCuc: { chot: false, khung: q.boCuc.khung.map((k) => k.id === id ? f(k) : k) } }));
-  const dem = demTheoPhan(p.boCuc.khung);
-  const hinhNo = new Map(p.boCuc.khung.filter((k) => k.loai === 'hinh' || k.loai === 'bbt').map((k, i) => [k.id, i + 1]));
-  const daKhoanh = p.pages.some((x) => x.trangThai === 'xong');
+// ---------------- một dự án ----------------
+const CXM_KEY = 'hedu.docde.cxm';
+function DuAn({ p }: { p: Project }) {
+  const { toast, go } = useApp();
+  const { chay, loiLuu } = useKho();
+  const [urls, setUrls] = useState<Record<number, string>>({});
+  const [plan, setPlan] = useState<{ ai: AiSendPlan; run(): Promise<string> } | null>(null);
+  const [hasKey, setHasKey] = useState<boolean | null>(null);
+  const [toi, setToi] = useState<Muc | null>(null);
+  const [cxm, setCxm] = useState(() => { try { return (localStorage.getItem(CXM_KEY) ?? (window.innerWidth >= 1500 ? 'mo' : '')) === 'mo'; } catch { return false; } });
+  const anRail = useCtxHidden(), profile = getCurrentProfile(), prefs = useMemo(() => loadAiPrefs(), []);
+  const [modelHinh, setModelHinh] = useState(prefs.proModel), hai = modelHai(p.model);
+  const muc = useMemo(() => canXem(p), [p]);
 
+  useEffect(() => { if (profile) aiKeyStatus(profile).then((s) => setHasKey(s.hasKey), () => setHasKey(false)); else setHasKey(false); }, [profile]);
   useEffect(() => {
-    const h = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement)?.closest('input,select,textarea') || !sel.length) return;
-      const step = e.altKey ? 2 : 10;
-      const d: Record<string, [number, number]> = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
-      if (d[e.key]) { e.preventDefault(); sel.forEach((id) => setK(id, (k) => ({ ...k, box: nudge(k.box, d[e.key][0], d[e.key][1], e.shiftKey) }))); }
-      if (e.key === 'Delete') { update((q) => ({ ...q, boCuc: { chot: false, khung: q.boCuc.khung.filter((k) => !sel.includes(k.id)) } })); setSel([]); }
-      if (e.key === 'g' || e.key === 'G') { const ks = p.boCuc.khung.filter((k) => sel.includes(k.id)); const g = gop(ks); if (g) { update((q) => ({ ...q, boCuc: { chot: false, khung: [...q.boCuc.khung.filter((k) => !sel.includes(k.id)), g] } })); setSel([g.id]); } }
-      if ((e.key === 't' || e.key === 'T') && k1) { const [a, b] = tach(k1, uid()); update((q) => ({ ...q, boCuc: { chot: false, khung: [...q.boCuc.khung.filter((k) => k.id !== k1.id), a, b] } })); setSel([b.id]); }
-      if (e.key === 'Escape') setSel([]);
-    };
-    window.addEventListener('keydown', h); return () => window.removeEventListener('keydown', h);
-  });
+    let live = true; const made: string[] = [];
+    void (async () => { for (const pg of p.pages) { const buf = await docTrang(p.id, pg.n); if (!live) return; const u = URL.createObjectURL(new Blob([buf], { type: 'image/jpeg' })); made.push(u); setUrls((m) => ({ ...m, [pg.n]: u })); } })().catch((e) => toast(`Không đọc được ảnh trang: ${chu(e)}`));
+    return () => { live = false; made.forEach((u) => URL.revokeObjectURL(u)); };
+  }, [p.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const pt = (e: React.MouseEvent, el: HTMLElement) => { const r = el.getBoundingClientRect(); return [Math.round(((e.clientY - r.top) / r.height) * 1000), Math.round(((e.clientX - r.left) / r.width) * 1000)]; };
+  const busy = !!chay, canRun = hasKey === true && prefs.consent && !busy;
+  const why = hasKey === false ? 'Chưa có khoá Gemini.' : hasKey && !prefs.consent ? 'Chưa bật cho phép gửi tới AI.' : '';
+  const buoc = (i: number) => sua((q) => ({ ...q, step: i, xa: Math.max(q.xa, i) }));
+  const den = (m: Muc) => { buoc(m.buoc); setToi({ ...m }); };
+  const datCxm = (v: boolean) => { setCxm(v); try { localStorage.setItem(CXM_KEY, v ? 'mo' : 'an'); } catch { /* chỉ mất cách nhìn */ } };
+  const hoi = (task: string, model: string, calls: number, gui: string, run: () => Promise<string>) => setPlan({ run, ai: { task, model, questions: 0, calls, hoi: `Gửi ${gui} tới AI?`, nut: 'Gửi', sends: [`${gui} của dự án “${p.name}”`, 'Hướng dẫn chép theo quy tắc ex_test của HEdu'] } });
+  const khoanh = async (only?: number) => {
+    const co = p.boCuc.khung.filter((k) => only == null || k.page === only).length, n = only ? 1 : p.pages.length;
+    if (co && !(await ask({ title: only ? `Khoanh lại trang ${only}?` : 'Khoanh lại tất cả các trang?', text: `${co} khung đang có, kể cả khung đã kéo tay, sẽ được thay bằng khung mới.${p.hinh.length ? ' Hình đã dựng cho các khung đó phải dựng lại.' : ''}`, ok: 'Khoanh lại' }))) return;
+    hoi('Khoanh bố cục trang đề', p.model, n, `${n} ảnh trang đề`, () => chayBoCuc(only));
+  };
+  const chep = async (i?: number) => {
+    const doi = loDaDoi(p), ca = i == null || doi, so = ca ? p.chep.cau.length : p.chep.cau.filter((c) => c.lo === i).length;
+    if (so && !(await ask({ title: ca ? 'Chép lại tất cả các câu?' : `Chép lại trang ${p.chep.lo[i!].pages.join(', ')}?`, text: `${doi ? 'Bố cục đã đổi nên phải chép lại từ đầu. ' : ''}${so} câu đang có, kể cả chỗ đã sửa tay, sẽ được thay bằng bản mới.`, ok: 'Chép lại' }))) return;
+    const l = ca ? cacLo(p) : [p.chep.lo[i!].pages];
+    if (!l.length) { toast('Không có trang nào mang loại "Có câu hỏi".'); return; }
+    hoi('Chép đề, không giải', p.model, l.length, `${l.flat().length} ảnh trang đề`, () => chayChep(ca ? undefined : i));
+  };
 
+  const chung = { p, urls, busy, canRun, toi };
   return (
-    <>
-      <section className="dd-body">
-        <div className="ocr-bar">
-          {(['cau', 'hinh', 'bbt', 'dapan'] as Loai[]).map((l) => <span key={l} className={`chip dd-c-${l}`}>{LOAI_TEN[l]} <b>{p.boCuc.khung.filter((k) => k.loai === l).length}</b></span>)}
-          <span className="sp" />
-          <span className="muted" title="Kéo trên trang để thêm khung câu · bấm khung để chọn (Shift để chọn thêm) · mũi tên dịch, Shift+mũi tên đổi cỡ, Alt để dịch nhỏ · G gộp · T tách · Delete xoá · Esc bỏ chọn">Kéo để thêm · mũi tên chỉnh · G gộp · T tách · Delete xoá</span>
-          <button type="button" className="btn btn-sm" disabled={busy || !canRun} onClick={() => onRun()}>{daKhoanh ? 'Khoanh lại tất cả' : `Khoanh ${p.pages.length} trang`}</button>
-          <button type="button" className="btn btn-sm btn-primary" disabled={busy || !p.boCuc.khung.some((k) => k.loai === 'cau')} onClick={() => update((q) => ({ ...q, step: 2, boCuc: { ...q.boCuc, chot: true } }))}>Chốt bố cục → Chép chữ</button>
-        </div>
-        <div className="dd-pages">
-          {p.pages.map((pg) => (
-            <figure key={pg.n} className={`dd-pg k-${pg.kieu}`}>
-              <figcaption>Trang {pg.n} <small>({pg.file}{pg.file.endsWith('.pdf') ? ` tr.${pg.no}` : ''})</small>
-                <select value={pg.kieu} aria-label={`Loại trang ${pg.n}`} onChange={(e) => update((q) => ({ ...q, pages: q.pages.map((x) => x.n === pg.n ? { ...x, kieu: e.target.value as Trang['kieu'] } : x) }))}>
-                  <option value="de">đề</option><option value="dapan">bảng đáp án</option><option value="loigiai">lời giải (bỏ)</option><option value="bo">bìa/quảng cáo (bỏ)</option>
-                </select>
-                {pg.trangThai === 'loi' && <span className="err">lỗi</span>}
-                <button type="button" className="btn btn-sm" disabled={busy || !canRun} onClick={() => onRun(pg.n)} title="Khoanh lại riêng trang này">↻</button>
-              </figcaption>
-              <div className="dd-pgb" onMouseDown={(e) => { if ((e.target as HTMLElement).closest('.bx')) return; const [y, x] = pt(e, e.currentTarget); setDraw({ page: pg.n, y0: y, x0: x, y1: y, x1: x }); }}
-                onMouseMove={(e) => { if (draw?.page === pg.n) { const [y, x] = pt(e, e.currentTarget); setDraw({ ...draw, y1: y, x1: x }); } }}
-                onMouseUp={() => { if (draw && Math.abs(draw.y1 - draw.y0) > 15 && Math.abs(draw.x1 - draw.x0) > 15) { const k: Khung = { id: uid(), page: draw.page, loai: 'cau', phan: k1?.phan ?? '', cau: '', box: [Math.min(draw.y0, draw.y1), Math.min(draw.x0, draw.x1), Math.max(draw.y0, draw.y1), Math.max(draw.x0, draw.x1)] }; update((q) => ({ ...q, boCuc: { chot: false, khung: [...q.boCuc.khung, k] } })); setSel([k.id]); } setDraw(null); }}>
-                {urls[pg.n] ? <img src={urls[pg.n]} alt={`Trang ${pg.n}`} draggable={false} /> : <div className="dd-ph">Đang tải ảnh…</div>}
-                {p.boCuc.khung.filter((k) => k.page === pg.n).map((k) => (
-                  <button type="button" key={k.id} className={`bx ${k.loai}${sel.includes(k.id) ? ' sel' : ''}`} style={{ top: `${k.box[0] / 10}%`, left: `${k.box[1] / 10}%`, height: `${(k.box[2] - k.box[0]) / 10}%`, width: `${(k.box[3] - k.box[1]) / 10}%` }}
-                    aria-label={`${LOAI_TEN[k.loai]} ${k.phan} ${k.cau}`} aria-pressed={sel.includes(k.id)} onClick={(e) => setSel((s) => e.shiftKey ? (s.includes(k.id) ? s.filter((x) => x !== k.id) : [...s, k.id]) : [k.id])}>
-                    <span>{LOAI_TEN[k.loai]}{hinhNo.has(k.id) ? ` ${hinhNo.get(k.id)}` : ''}{k.phan || k.cau ? ` · ${k.phan}${k.phan && k.cau ? '.' : ''}${k.cau}` : ''}{k.vatTrang ? ' · vắt trang' : ''}</span>
-                  </button>
-                ))}
-                {draw?.page === pg.n && <i className="bx draft" style={{ top: `${Math.min(draw.y0, draw.y1) / 10}%`, left: `${Math.min(draw.x0, draw.x1) / 10}%`, height: `${Math.abs(draw.y1 - draw.y0) / 10}%`, width: `${Math.abs(draw.x1 - draw.x0) / 10}%` }} />}
-              </div>
-            </figure>
-          ))}
-        </div>
-      </section>
-      <aside className="dd-side" aria-label="Đếm câu và khung đang chọn">
-        <h5>ĐẾM THEO PHẦN</h5>
-        {dem.length ? dem.map((d) => <div key={d.phan || '-'} className={`dd-count${d.thieu.length ? ' warn' : ''}`}><span>{d.phan ? `Phần ${d.phan}` : 'Không chia phần'}</span><b>{d.so} câu</b>{d.thieu.length > 0 && <small>Thiếu Câu {d.thieu.join(', ')} — kéo thêm khung hoặc sửa số câu</small>}</div>) : <p className="muted">Chưa có khung câu. Bấm "Khoanh" hoặc kéo trên trang.</p>}
-        <h5>KHUNG ĐANG CHỌN {sel.length > 1 && `(${sel.length})`}</h5>
-        {k1 ? (
-          <div className="dd-prop">
-            <label>Loại<select value={k1.loai} onChange={(e) => setK(k1.id, (k) => ({ ...k, loai: e.target.value as Loai }))}>{(Object.keys(LOAI_TEN) as Loai[]).map((l) => <option key={l} value={l}>{LOAI_TEN[l]}</option>)}</select></label>
-            <div className="two2"><label>Phần<select value={k1.phan} onChange={(e) => setK(k1.id, (k) => ({ ...k, phan: e.target.value as Phan }))}>{['', 'I', 'II', 'III', 'IV'].map((x) => <option key={x} value={x}>{x || '—'}</option>)}</select></label>
-              <label>Câu số<input value={k1.cau} inputMode="numeric" onChange={(e) => setK(k1.id, (k) => ({ ...k, cau: e.target.value.replace(/\D/g, '').slice(0, 3) }))} /></label></div>
-            {k1.loai === 'cau' && <div className="dd-ck"><input id="dd-vat" type="checkbox" checked={!!k1.vatTrang} onChange={(e) => setK(k1.id, (k) => ({ ...k, vatTrang: e.target.checked || undefined }))} /><label htmlFor="dd-vat">Câu vắt sang trang sau (nối khi chép)</label></div>}
-            <button type="button" className="btn btn-sm" onClick={() => { update((q) => ({ ...q, boCuc: { chot: false, khung: q.boCuc.khung.filter((k) => !sel.includes(k.id)) } })); setSel([]); }}>Xoá khung</button>
-          </div>
-        ) : <p className="muted">Bấm một khung trên trang để sửa.</p>}
-        <h5>TRANG ĐẶC BIỆT</h5>
-        {p.pages.filter((x) => x.kieu !== 'de').map((x) => <div key={x.n} className={`dd-count${x.kieu === 'dapan' ? '' : ' mute'}`}><span>Trang {x.n}</span><b>{x.kieu === 'dapan' ? 'bảng đáp án' : 'bỏ qua'}</b></div>)}
-      </aside>
-    </>
-  );
-}
-
-// ---------------- bước 3: Chép chữ (3 cột) ----------------
-function Chep({ p, urls, update, busy, canRun, onRun, onImport, onTex }: { p: Project; urls: Record<number, string>; update(f: (p: Project) => Project): void; busy: boolean; canRun: boolean; onRun(lo?: number): void; onImport(): void; onTex(): void }) {
-  const [sel, setSel] = useState(0);
-  const [filter, setFilter] = useState<'all' | 'cxm' | 'loi'>('all');
-  const items = p.chep.cau;
-  const shown = items.map((c, i) => ({ c, i })).filter(({ c }) => filter === 'all' || (filter === 'cxm' ? c.canXacMinh.length > c.ok.length : c.loi.length > 0));
-  const order = shown.map((x) => x.i);
-  const cur = items[sel];
-  const lo = cur ? p.chep.lo[cur.lo] : undefined;
-  const parsed = useMemo(() => { try { return cur ? parseExTest(cur.tex) : null; } catch { return null; } }, [cur]);
-  const setTex = (tex: string) => update((q) => ({ ...q, chep: { ...q.chep, cau: q.chep.cau.map((c, i) => i === sel ? { ...c, tex, loi: checkCau(tex, c.dang) } : c) } }));
-  const step = useCallback((d: 1 | -1) => setSel((s) => { const pos = order.indexOf(s); const n = pos < 0 ? order[0] : order[pos + d]; return n ?? s; }), [order.join()]);
-  useEffect(() => { if (order.length && !order.includes(sel)) setSel(order[0]); }, [filter]);
-  useEffect(() => {
-    const h = (e: KeyboardEvent) => { if ((e.target as HTMLElement)?.closest('input,textarea,select,.cm-editor')) return; if (e.key === 'j') step(1); if (e.key === 'k') step(-1); };
-    window.addEventListener('keydown', h); return () => window.removeEventListener('keydown', h);
-  }, [step]);
-  const los = p.chep.lo;
-  const cxm = items.reduce((n, c) => n + c.canXacMinh.length - c.ok.length, 0);
-
-  return (
-    <section className="dd-body">
-      <div className="ocr-bar">
-        <button type="button" className="chip" aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>Tất cả <b>{items.length}</b></button>
-        <button type="button" className="chip y" aria-pressed={filter === 'cxm'} onClick={() => setFilter('cxm')}>Cần xác minh <b>{cxm}</b></button>
-        <button type="button" className="chip r" aria-pressed={filter === 'loi'} onClick={() => setFilter('loi')}>Lỗi khuôn <b>{items.filter((c) => c.loi.length).length}</b></button>
-        <span className="dd-los">{los.map((l, i) => <button type="button" key={i} className={`st-${l.trangThai}`} title={l.loi ?? `Lô ${i + 1}: trang ${l.pages.join(', ')}`} disabled={busy || !canRun} onClick={() => onRun(i)}>Lô {i + 1}{l.trangThai === 'loi' ? ' ↻' : ''}</button>)}</span>
-        <span className="sp" />
-        <button type="button" className="btn btn-sm" disabled={busy || !canRun} onClick={() => onRun()}>{los.length ? 'Chép lại tất cả' : 'Bắt đầu chép'}</button>
-        <button type="button" className="btn btn-sm" disabled={busy || !items.length} onClick={onTex}>Mở trong Soạn TeX</button>
-        <button type="button" className="btn btn-sm btn-primary" disabled={busy || !items.length} onClick={onImport}>Nhập vào Ngân hàng →</button>
+    <div className="dd-wrap">
+      <header className="page-head te-head dt-head dd-top">
+        <button type="button" className="btn btn-sm" disabled={busy} title={busy ? 'Đang chạy, bấm Dừng trước' : undefined} onClick={() => void dong()}>‹ Các dự án</button>
+        <div className="te-title"><h1>{p.name}</h1></div>
+        {chay && <><span className="ocr-run" role="status">{chay.text}</span><button type="button" className="btn btn-sm" disabled={chay.dung} onClick={dungChay}>Dừng</button></>}
+        {!busy && why && <span className="dd-why">{why} <button type="button" className="linkbtn" onClick={() => go({ screen: 'system' })}>Mở Cài đặt</button></span>}
+        {loiLuu && <span className="dd-why" role="alert">Chưa lưu được dự án: {loiLuu}</span>}
+        <button type="button" className="btn btn-sm" aria-pressed={cxm} aria-expanded={cxm} onClick={() => datCxm(!cxm)}>Cần xác minh <b className={muc.length ? 'dd-so' : undefined}>{muc.length}</b></button>
+      </header>
+      <div className={`dd-split${anRail ? ' an-rail' : ''}${cxm ? ' co-cxm' : ''}${p.step === 1 ? ' b-bocuc' : ''}`}>
+        {!anRail && <aside className="dd-rail" aria-label="Dự án và các bước">
+          <label className="dd-proj">Tên dự án<input key={p.name} defaultValue={p.name} onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== p.name) sua((q) => ({ ...q, name: v })); else e.target.value = p.name; }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} /></label>
+          <div className="dd-files">{p.files.map((f) => <div key={f.name} className="dd-file"><b className={/\.pdf$/i.test(f.name) ? 'pdf' : 'img'}>{/\.pdf$/i.test(f.name) ? 'PDF' : 'ẢNH'}</b><span title={f.name}>{f.name}<small>{f.pages} trang</small></span></div>)}</div>
+          <ol className="dd-steps">{STEPS.map((s, i) => { const n = i ? muc.filter((m) => m.buoc === i).length : 0; return (
+            <li key={s} className={i === p.step ? 'cur' : i < p.xa || (i === 6 && p.xuat.length) ? 'ok' : i > p.xa ? 'later' : ''}>
+              <button type="button" disabled={i === 0 || i > p.xa} aria-current={i === p.step ? 'step' : undefined} onClick={() => buoc(i)}><b>{i !== p.step && (i < p.xa || (i === 6 && p.xuat.length > 0)) ? '✓' : i + 1}</b>{s}{n > 0 && i <= p.xa && <small className="dd-so" title={`${n} chỗ Cần xác minh`}>{n}</small>}</button>
+            </li>); })}</ol>
+          <div className="dd-cost"><label>Model đọc chữ<input value={p.model} spellCheck={false} onChange={(e) => sua((q) => ({ ...q, model: e.target.value.trim() }))} /></label><span>Token đã dùng <b>{p.token.toLocaleString('vi-VN')}</b></span></div>
+        </aside>}
+        {p.step === 1 && <BoCuc {...chung} onRun={(only) => void khoanh(only)} onNext={() => buoc(2)} />}
+        {(p.step === 2 || p.step === 5) && <Chep key={p.step} {...chung} soat={p.step === 5} muc={muc} modelHai={hai} toast={toast} onRun={(i) => void chep(i)}
+          onHai={() => { const l = p.chep.lo.filter((_, i) => p.chep.cau.some((c) => c.lo === i)); hoi('Đọc lượt hai để đối chiếu', hai, l.length, `${l.flatMap((x) => x.pages).length} ảnh trang đề`, () => chayLuotHai(hai)); }} onNext={() => buoc(p.step === 2 ? 3 : 6)} />}
+        {p.step === 3 && <Khoa {...chung} onRun={() => { const n = nguonKhoa(p).length; hoi('Đọc bảng đáp án in', p.model, n, `${n} ảnh bảng đáp án`, chayKhoa); }} onNext={() => buoc(4)} />}
+        {p.step === 4 && <DungHinh {...chung} model={modelHinh} onModel={setModelHinh} toast={toast} onRun={(ids) => hoi('Dựng hình, tự sửa lỗi (tối đa 2 vòng), so với ảnh gốc', modelHinh, ids.length * 2, `${ids.length} ảnh hình cắt từ đề kèm lời đề`, () => chayHinh(ids, modelHinh))} onNext={() => buoc(5)} />}
+        {p.step === 6 && <Xuat p={p} muc={muc} onXem={() => datCxm(true)} />}
+        {cxm && <aside className="dd-cxm" aria-label="Cần xác minh của cả dự án">
+          <h5>Cần xác minh ({muc.length})</h5>
+          {muc.length ? <ul>{muc.map((m) => <li key={m.id} className={toi?.id === m.id ? 'on' : undefined}><button type="button" onClick={() => den(m)}><b>{m.nhan}</b><span>{m.loi}</span></button>{m.qua && <button type="button" className="btn btn-sm" aria-label={`Đã xem: ${m.nhan}`} onClick={() => sua((q) => ({ ...q, boQua: [...q.boQua, m.id] }))}>Đã xem</button>}</li>)}</ul> : <p className="muted">Không còn chỗ nào.</p>}
+          {p.boQua.length > 0 && <button type="button" className="linkbtn" onClick={() => sua((q) => ({ ...q, boQua: [] }))}>Hiện lại {p.boQua.length} chỗ đã xem</button>}
+        </aside>}
       </div>
-      {!items.length ? <p className="ocr-empty">{busy ? 'Đang chép lô đầu tiên…' : 'Chưa chép. Bấm "Bắt đầu chép": đề được chia lô 3 trang, câu vắt trang đi cùng lô, hình để mốc %%%HINH-n%%% (dựng ở bước Dựng hình).'}</p> : (
-        <div className="ocr3 dd3">
-          <section aria-label="Trang gốc">
-            <div className="och"><b>Trang gốc</b><span className="muted">{lo ? `lô ${cur.lo + 1} · trang ${lo.pages.join(', ')}` : ''}</span></div>
-            <div className="ocr-page">{lo?.pages.map((n) => urls[n] && <img key={n} className="dd-lopg" src={urls[n]} alt={`Trang ${n}`} />)}</div>
-          </section>
-          <section aria-label="Mã ex_test">
-            <div className="och"><b>Mã ex_test</b><span className="muted">câu {cur?.phan ? `${cur.phan}.` : ''}{cur?.soNguon}</span><span className="sp" />{cur && (cur.loi.length ? <span className="ocr-tag err">{cur.loi.length} lỗi khuôn</span> : <span className="ocr-tag ok">✓ Đúng khuôn</span>)}</div>
-            {cur && <LatexEditor key={cur.id} value={cur.tex} onChange={setTex} label={`Mã ex_test câu ${sel + 1}`} />}
-            {cur && (cur.loi.length > 0 || cur.tex !== cur.orig) && <div className="ocr-fixes">
-              {cur.tex !== cur.orig && <button type="button" className="btn btn-sm" onClick={() => setTex(cur.orig)}>Về bản AI chép (bỏ chuẩn hoá và sửa tay)</button>}
-              {cur.loi.map((l) => <span key={l} className="err">{l}</span>)}
-            </div>}
-          </section>
-          <section aria-label="Xem trước">
-            <div className="och"><b>Xem trước</b><span className="sp" /><span className="pager"><button type="button" className="btn btn-sm" aria-label="Câu trước (K)" onClick={() => step(-1)}>‹</button> {sel + 1}/{items.length} <button type="button" className="btn btn-sm" aria-label="Câu sau (J)" onClick={() => step(1)}>›</button></span><kbd>J / K</kbd></div>
-            <div className="ocr-pv">{cur && parsed ? <QuestionView p={parsed} number={sel + 1} raw={cur.tex} showSolution={false} /> : cur && <p className="ocr-empty">Chưa xem trước được — sửa mã ở cột giữa.</p>}</div>
-            {cur && cur.canXacMinh.length > 0 && <div className="ocr-cxm"><b>Cần xác minh ({cur.canXacMinh.length - cur.ok.length})</b>
-              {cur.canXacMinh.map((m, k) => <div key={k} className={cur.ok.includes(k) ? 'done' : ''}><span><i>{k + 1}</i>{m}</span>
-                <button type="button" className="btn btn-sm" disabled={cur.ok.includes(k)} onClick={() => update((q) => ({ ...q, chep: { ...q.chep, cau: q.chep.cau.map((c, i) => i === sel ? { ...c, ok: [...c.ok, k] } : c) } }))}>{cur.ok.includes(k) ? 'Đã xem' : 'Đã đúng'}</button></div>)}</div>}
-          </section>
-        </div>
-      )}
-    </section>
+      {plan && <AiConsentDialog plan={plan.ai} onSend={() => { const r = plan.run; setPlan(null); void r().then((t) => { if (t) toast(t); }); }} onCancel={() => setPlan(null)} />}
+    </div>
   );
 }
