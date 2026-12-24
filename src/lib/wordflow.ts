@@ -30,7 +30,6 @@ export async function importWord(path: string): Promise<WordImportResult> {
   if (raw.failed) notes.push(`${raw.failed} công thức MathType không đọc được (đã ghi [CÔNG THỨC LỖI] tại chỗ đó).`);
   if (nImg) notes.push(`${nImg} hình trong Word chưa nhập được: có dòng chú thích “HÌNH TRONG WORD” tại chỗ cần hình.`);
   if (s.noAnswer) notes.push(`${s.noAnswer} câu chưa có đáp án (Word không đánh dấu): hãy điền sau khi nhập hoặc nhập thêm tệp đáp án.`);
-  if (s.byType.tln) notes.push(`${s.byType.tln} câu trả lời ngắn có \\shortans{} trống.`);
   if (s.unknownType) notes.push(`${s.unknownType} câu không rõ loại, đang để dạng tự luận.`);
   for (const w of raw.warnings.slice(0, 5)) notes.push(w);
   const summary = `Đọc được ${s.total} câu (trắc nghiệm ${s.byType.tn}, đúng/sai ${s.byType.ds}, trả lời ngắn ${s.byType.tln}, tự luận ${s.byType.tl}); ${raw.equations} công thức MathType/Equation${s.withSolution ? `; ${s.withSolution} câu có lời giải` : ''}.`;
