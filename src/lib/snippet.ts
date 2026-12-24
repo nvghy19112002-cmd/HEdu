@@ -45,6 +45,7 @@ export function stemHtml(latex: string, max = 220): string {
 export function plainSnippet(src: string, max = 110): string {
   let s = src
     .replace(/(?<!\\)%.*$/gm, ' ')                                 // chú thích
+    .replace(/(?<!\\)\\\{/g, '\uE001').replace(/(?<!\\)\\\}/g, '\uE002') // ngoặc nhọn THẬT của tập hợp \{1; 2\}: giữ tới cuối
     .replace(/\\begin\{(?:tikzpicture|tabular|tabularx|array)\}[\s\S]*?\\end\{(?:tikzpicture|tabular|tabularx|array)\}/g, ' [hình] ')
     .replace(/\\(?:begin|end)\{[^{}]*\}/g, ' ')                    // tên môi trường còn lại (center…) không phải chữ của đề
     .replace(/\\(?:hspace|vspace)\*?\s*\{[^{}]*\}/g, ' ')
@@ -56,6 +57,7 @@ export function plainSnippet(src: string, max = 110): string {
     .replace(/\\%/g, '%')
     .replace(/[{}]/g, ' ')
     .replace(/\s+/g, ' ')
+    .replace(/\uE001\s*/g, '{').replace(/\s*\uE002/g, '}')
     .trim();
   if (s.length > max) s = s.slice(0, max).replace(/\s+\S*$/, '') + '…';
   return s;
@@ -88,14 +90,14 @@ function nested(m: string): string {
 }
 
 function mathText(m: string): string {
-  return nested(m)
+  return nested(m.replace(/\^\s*(?:\{\s*\\circ\s*\}|\\circ\b)/g, '°'))
     .replace(/\\(?:mathbb|mathrm|text)\s*\{([^{}]*)\}/g, '$1')
     .replace(/\\(?:vec|overrightarrow)\s*\{([^{}]*)\}/g, '$1⃗')
     .replace(/\\(?:sin|cos|tan|cot|log|ln|lim|max|min|exp)\b/g, (f) => ` ${f.slice(1)} `)
     .replace(/\^\s*(?:\{([^{}]*)\}|([0-9a-zA-Z+-]))/g, scr(SUP, '^'))
     .replace(/_\s*(?:\{([^{}]*)\}|([0-9a-zA-Z]))/g, scr(SUB, '_'))
     .replace(/\\(?:left|right|big|Big)\b/g, '')
-    .replace(/\\infty/g, '∞').replace(/\\cup/g, '∪').replace(/\\cap/g, '∩').replace(/\\setminus/g, '\\')
+    .replace(/\\infty/g, '∞').replace(/\\cup/g, '∪').replace(/\\cap/g, '∩').replace(/\\setminus/g, '∖')
     .replace(/\\(?:le|leq|leqslant)\b/g, '≤').replace(/\\(?:ge|geq|geqslant)\b/g, '≥').replace(/\\neq?\b/g, '≠')
     .replace(/\\(?:to|rightarrow)\b/g, '→').replace(/\\pi\b/g, 'π').replace(/\\cdot\b/g, '·').replace(/\\times\b/g, '×')
     .replace(/\\in\b/g, '∈').replace(/\\mid\b/g, '|').replace(/\\(?:Rightarrow|implies)\b/g, '⇒').replace(/\\pm\b/g, '±').replace(/\\alpha\b/g, 'α').replace(/\\gamma\b/g, 'γ').replace(/\\theta\b/g, 'θ').replace(/\\lambda\b/g, 'λ').replace(/\\mu\b/g, 'μ').replace(/\\(?:varphi|phi)\b/g, 'φ').replace(/\\omega\b/g, 'ω').replace(/\\(?:varepsilon|epsilon)\b/g, 'ε').replace(/\\circ\b/g, '°').replace(/\\perp\b/g, '⊥').replace(/\\parallel\b/g, '∥').replace(/\\forall\b/g, '∀').replace(/\\exists\b/g, '∃').replace(/\\beta\b/g, 'β').replace(/\\Delta\b/g, 'Δ').replace(/\\int\b/g, '∫').replace(/\\sum\b/g, '∑')

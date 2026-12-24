@@ -36,7 +36,7 @@ export function ExamStatsDialog({ name, spec, onClose, onToast }: { name: string
       <div className="cfm-scrim" onClick={onClose} />
       <div className="cfm" role="dialog" aria-modal="true" aria-label="Thống kê sau thi" style={{ maxWidth: 1000, width: 'min(1000px, 96vw)' }}>
         <h3>Thống kê sau thi · {name}</h3>
-        <div className="cfm-body" style={{ maxHeight: '70vh', overflow: 'auto' }}>
+        <div className="cfm-body st-body" style={{ maxHeight: '70vh', overflow: 'auto' }}>
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', marginBottom: 8 }}>
             <label>Mã đề <select className="xl-in" value={code} onChange={(e) => setCode(e.target.value)}>{codes.map((c) => <option key={c} value={c}>{c}</option>)}</select></label>
             <span className="xl-meta">{items.length} câu</span>
@@ -45,7 +45,7 @@ export function ExamStatsDialog({ name, spec, onClose, onToast }: { name: string
           <label className="xm-field">Dán bài làm từ Excel (cột đầu: tên hoặc số báo danh; các cột sau: đáp án từng câu theo thứ tự đề)
             <textarea className="xl-in" style={{ width: '100%', minHeight: 110, fontFamily: 'var(--f-code, monospace)', fontSize: 12 }} value={text} onChange={(e) => setText(e.target.value)} placeholder={'Nguyễn An\tA\tB\tĐSĐS\t0,5\nTrần Bình\tA\tC\tĐSĐĐ\t'} spellCheck={false} aria-label="Bài làm của học sinh" />
           </label>
-          <p className="xl-meta">Đáp án trắc nghiệm: A, B, C, D. Đúng/Sai: bốn ký tự (Đ hoặc D cho đúng, S cho sai), vd ĐSĐS. Trả lời ngắn: số (dấu , hoặc . đều được). Ô trống = bỏ trống.{parsed && parsed.extraCols > 0 ? ` Có ${parsed.extraCols} cột thừa so với số câu của đề: đã bỏ qua.` : ''}</p>
+          <p className="xl-meta">Đáp án trắc nghiệm: A, B, C, D. Đúng/Sai: bốn ký tự (Đ hoặc D cho đúng, S cho sai), vd ĐSĐS. Trả lời ngắn: số (dấu , hoặc . đều được). Tự luận: số điểm bạn chấm cho câu đó. Ô trống = bỏ trống.{parsed && parsed.extraCols > 0 ? ` Có ${parsed.extraCols} cột thừa so với số câu của đề: đã bỏ qua.` : ''}</p>
           {res && (
             <>
               <div className="chk-sum" role="status" style={{ flexWrap: 'wrap' }}>
@@ -56,6 +56,7 @@ export function ExamStatsDialog({ name, spec, onClose, onToast }: { name: string
                 <span className="chk-pill">Độ lệch chuẩn {nf.format(res.summary.sd)}</span>
                 <span className="chk-pill" title="Cronbach α: càng gần 1 thì đề càng đồng nhất; từ 0,7 là tạm ổn">Độ tin cậy {res.summary.kr20 === null ? '—' : nf.format(res.summary.kr20)}</span>
               </div>
+              {res.skipped.length > 0 && <p className="te-warn">Chưa nhập điểm {res.skipped.length} câu tự luận nên điểm tính trên thang {nf.format(res.summary.maxPossible)}.</p>}
               <div className="st-hist" role="img" aria-label="Phổ điểm theo thang 10">
                 {res.histogram.map((n, i) => <div key={i} className="st-bar" title={`${i} – ${i + 1}: ${n} học sinh`}><span style={{ height: `${(n / maxH) * 64}px` }} /><i>{n || ''}</i><small>{i}</small></div>)}
               </div>
@@ -77,7 +78,7 @@ export function ExamStatsDialog({ name, spec, onClose, onToast }: { name: string
               <h4 style={{ margin: '12px 0 4px' }}>Theo học sinh</h4>
               <div style={{ overflow: 'auto', maxHeight: 200 }}>
                 <table className="st-tab"><thead><tr><th>Học sinh</th><th>Điểm</th><th>Số câu đúng hoàn toàn</th></tr></thead>
-                  <tbody>{[...res.students].sort((a, b) => b.score - a.score).map((s, k) => <tr key={k}><td>{s.name}</td><td>{nf.format(s.score)}</td><td>{s.correct}/{items.length}</td></tr>)}</tbody>
+                  <tbody>{[...res.students].sort((a, b) => b.score - a.score).map((s, k) => <tr key={k}><td>{s.name}</td><td>{nf.format(s.score)} / {nf.format(s.max)}</td><td>{s.correct}/{items.length}</td></tr>)}</tbody>
                 </table>
               </div>
             </>

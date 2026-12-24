@@ -98,6 +98,8 @@ export function buildReport(input: { at: number; name: string; batchTag?: string
 }
 
 const pad = (n: number) => String(n).padStart(2, '0');
+/** Tên lô do HEdu tự đặt theo giờ nhập ("2026-11-04 22:56"): hiện lại giờ ở dòng dưới là thừa. */
+export const autoName = (name: string): boolean => /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(name.trim());
 export function whenText(at: number): string {
   const d = new Date(at);
   return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;

@@ -434,6 +434,7 @@ body { font-feature-settings: "tnum" 0; }
 .bk2-pop { position: relative; flex: none; }
 .bk2-menu { position: absolute; z-index: 60; top: calc(100% + 4px); right: 0; min-width: 240px; padding: 5px; border-radius: 10px; background: var(--paper);
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.18), 0 0 0 0.5px rgba(0, 0, 0, 0.12); }
+.bk2-tri .bk2-menu { left: 0; right: auto; }
 .bk2-menu button { width: 100%; display: flex; align-items: center; gap: 8px; padding: 6px 10px; border: 0; border-radius: 6px; background: none; font: inherit; font-size: 13px; text-align: left; color: var(--ink); cursor: pointer; white-space: nowrap; }
 .bk2-menu button:hover:not(:disabled) { background: var(--pri); color: #fff; }
 .bk2-menu button:disabled { color: var(--ink-3); cursor: default; }

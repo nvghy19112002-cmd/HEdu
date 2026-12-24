@@ -32,8 +32,8 @@ export function BankMoreFilters({ f, facets, onF, idF, onIdF, onClearAll, onRese
   useEffect(() => {
     if (!open) return;
     // FieldMenu mở danh sách ra ngoài khung bằng cổng (portal) ⇒ chỉ đóng khi bấm ngoài cả khung lẫn danh sách đang mở
-    const h = (e: MouseEvent) => { const t = e.target as HTMLElement; if (!box.current?.contains(t) && !t.closest?.('.fm-pop, [role="listbox"]')) setOpen(false); };
-    const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.querySelector('.fm-pop, [role="listbox"]')) { setOpen(false); btn.current?.focus(); } };
+    const h = (e: MouseEvent) => { const t = e.target as HTMLElement; if (!box.current?.contains(t) && !t.closest?.('.fm-pop')) setOpen(false); };
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.querySelector('.fm-pop')) { setOpen(false); btn.current?.focus(); } };
     document.addEventListener('mousedown', h);
     document.addEventListener('keydown', k);
     return () => { document.removeEventListener('mousedown', h); document.removeEventListener('keydown', k); };

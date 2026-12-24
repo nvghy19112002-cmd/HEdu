@@ -27,6 +27,8 @@ import { useTriage } from '../lib/usetriage';
 
 const nf = new Intl.NumberFormat('vi-VN');
 const PAGE = 50;
+/** Kết quả lần quét gần nhất: vào lại màn mà ngân hàng, cây và phần xác minh chưa đổi thì dùng luôn, khỏi quét lại. */
+let last: { questions: readonly Question[]; tax: unknown; ver: unknown; rep: HealthReport; at: Date } | null = null;
 type Key = HealthKey | 'dup';
 interface Group { key: Key; tone: 'loi' | 'canh' | 'tin'; label: string; hint: string; uids: readonly string[] }
 /** Nhóm nào có bộ lọc tương ứng ở màn Câu hỏi thì mở được cả nhóm ở đó. */
@@ -58,11 +60,12 @@ export function HealthScreen() {
   const reviewVer = useIdReview();
   const tri = useTriage(questions);
   const effOf = useMemo(() => (q: Question) => effectiveOf(q, getRec(q.uid), { ix, taxRev: rev }), [ix, rev, reviewVer]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [rep, setRep] = useState<HealthReport>(() => emptyReport(questions.length));
-  const [scanned, setScanned] = useState(0);
-  const everDone = useRef(false);
-  const [running, setRunning] = useState(questions.length > 0);
-  const [doneAt, setDoneAt] = useState<Date | null>(null);
+  const kept = last && last.questions === questions && last.tax === tax && last.ver === reviewVer ? last : null;
+  const [rep, setRep] = useState<HealthReport>(() => kept?.rep ?? emptyReport(questions.length));
+  const [scanned, setScanned] = useState(kept ? questions.length : 0);
+  const everDone = useRef(!!kept);
+  const [running, setRunning] = useState(!kept && questions.length > 0);
+  const [doneAt, setDoneAt] = useState<Date | null>(kept?.at ?? null);
   const [again, setAgain] = useState(0);
   const [pick, setPick] = useState<Key | 'duyet' | null>(null);
   const [shown, setShown] = useState(PAGE);
@@ -84,6 +87,10 @@ export function HealthScreen() {
   const dlgOpen = !!dlg;
   useEffect(() => {
     if (dlgOpen) return; // đang mở hộp nhờ Claude / xác minh thì đợi đóng rồi quét một lần
+    if (again === 0 && last && last.questions === questions && last.tax === tax && last.ver === reviewVer) {
+      setRep(last.rep); setScanned(questions.length); setRunning(false); setDoneAt(last.at); everDone.current = true;
+      return;
+    }
     let stop = false;
     const r = emptyReport(questions.length);
     // quét lại thì giữ kết quả cũ trên màn tới khi xong, để danh sách đang xem không biến mất rồi hiện lại
@@ -103,11 +110,11 @@ export function HealthScreen() {
       const end = i >= questions.length;
       setScanned(i);
       if (end || !everDone.current) setRep({ ...r, counts: { ...r.counts } });
-      if (!end) setTimeout(step, 0); else { everDone.current = true; setRunning(false); setDoneAt(new Date()); }
+      if (!end) setTimeout(step, 0); else { const at = new Date(); last = { questions, tax, ver: reviewVer, rep: { ...r, counts: { ...r.counts } }, at }; everDone.current = true; setRunning(false); setDoneAt(at); }
     };
     const t = setTimeout(step, 0);
     return () => { stop = true; clearTimeout(t); };
-  }, [questions, effOf, again, dlgOpen]);
+  }, [questions, effOf, again, dlgOpen]); // eslint-disable-line react-hooks/exhaustive-deps -- effOf đổi mỗi khi tax hoặc reviewVer đổi
 
   const groups = useMemo(() => {
     const out: Group[] = HEALTH.map((h) => ({ ...h, uids: rep.uids[h.key] }));

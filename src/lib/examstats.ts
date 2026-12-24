@@ -55,7 +55,11 @@ export function scoreItem(it: KeyItem, ans: string, sc: Scoring): { pts: number;
     for (let i = 0; i < 4; i++) if (tf(s[i]) === tf(k[i])) right++;
     return { pts: (DS_CENTI[right] / 100) * (sc.p2 / 100), frac: right / 4 };
   }
-  return { pts: 0, frac: 0 };
+  // tự luận: giáo viên đã chấm, ô ghi số điểm của câu
+  const x = num(a), mx = sc.p4 / 100;
+  if (x === null || mx <= 0) return { pts: 0, frac: 0 };
+  const pts = Math.min(mx, Math.max(0, x));
+  return { pts, frac: pts / mx };
 }
 
 export const maxPts = (it: KeyItem, sc: Scoring): number => (it.part === 'p1' ? sc.p1 : it.part === 'p2' ? sc.p2 : it.part === 'p3' ? sc.p3 : sc.p4) / 100;
@@ -77,6 +81,8 @@ export interface ItemStat {
 }
 export interface StudentStat { name: string; score: number; max: number; correct: number }
 export interface Analysis {
+  /** câu tự luận chưa nhập điểm cho học sinh nào: không tính vào điểm tối đa */
+  skipped: string[];
   students: StudentStat[];
   items: ItemStat[];
   summary: { n: number; mean: number; sd: number; min: number; max: number; median: number; maxPossible: number; kr20: number | null };
@@ -99,7 +105,8 @@ export function analyze(items: readonly KeyItem[], sc: Scoring, rows: readonly P
   const n = rows.length;
   const per = rows.map((r) => items.map((it, k) => scoreItem(it, r.answers[k] ?? '', sc)));
   const totals = per.map((p) => p.reduce((s, x) => s + x.pts, 0));
-  const maxPossible = items.reduce((s, it) => s + maxPts(it, sc), 0);
+  const noMark = items.map((it, k) => it.part === 'p4' && rows.every((r) => !(r.answers[k] ?? '').trim()));
+  const maxPossible = items.reduce((s, it, k) => s + (noMark[k] ? 0 : maxPts(it, sc)), 0);
   const students: StudentStat[] = rows.map((r, i) => ({ name: r.name, score: Math.round(totals[i] * 100) / 100, max: maxPossible, correct: per[i].filter((x) => x.frac === 1).length }));
   // nhóm cao / thấp 27%
   const order = totals.map((t, i) => [t, i] as const).sort((a, b) => b[0] - a[0]).map((x) => x[1]);
@@ -117,11 +124,11 @@ export function analyze(items: readonly KeyItem[], sc: Scoring, rows: readonly P
     rows.forEach((row, i) => {
       const a = (row.answers[k] ?? '').trim();
       if (!a) { blank++; return; }
-      const label = it.part === 'p1' ? norm(a) : per[i][k].frac === 1 ? 'đúng' : 'sai';
+      const label = it.part === 'p1' ? norm(a) : it.part === 'p4' ? `${a} điểm` : per[i][k].frac === 1 ? 'đúng' : 'sai';
       options[label] = (options[label] ?? 0) + 1;
     });
     const flags: ItemStat['flags'] = [];
-    if (n >= 5) {
+    if (n >= 5 && !noMark[k]) {
       if (p < 0.2) flags.push('kho'); else if (p > 0.9) flags.push('de');
       if (d !== null && d < 0.2) flags.push('phan-biet-kem');
       if (it.part === 'p1') { const keyN = options[norm(it.key)] ?? 0; const most = Math.max(0, ...Object.entries(options).filter(([o]) => o !== norm(it.key)).map(([, c]) => c)); if (most > keyN && n >= 10) flags.push('dap-an-ngo'); }
@@ -141,7 +148,7 @@ export function analyze(items: readonly KeyItem[], sc: Scoring, rows: readonly P
   totals.forEach((t) => { const s10 = maxPossible ? (t / maxPossible) * 10 : 0; hist[Math.min(9, Math.max(0, Math.floor(s10)))]++; });
   const r2 = (x: number) => Math.round(x * 100) / 100;
   return {
-    students, items: stats, histogram: hist,
+    skipped: items.filter((_, k) => noMark[k]).map((it) => it.q), students, items: stats, histogram: hist,
     summary: { n, mean: r2(mean(totals)), sd: r2(sd(totals)), min: r2(n ? sorted[0] : 0), max: r2(n ? sorted[n - 1] : 0), median: r2(median), maxPossible: r2(maxPossible), kr20: kr20 === null ? null : Math.round(kr20 * 1000) / 1000 },
   };
 }

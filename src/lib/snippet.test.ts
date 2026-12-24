@@ -26,4 +26,6 @@ ok(plainSnippet('Lãi 5\\% một năm % ghi chú') === 'Lãi 5% một năm', 'd�
 const h = '\\begin{ex}%[2D1H1-1]\n Tính đạo hàm\n \\choice{1}{2}{3}{4}\n\\end{ex}';
 ok(h.slice(0, insertAt(h, 0)).endsWith('Tính đạo hàm') && insertAt(h, 30) === 30, 'chèn khi con trỏ ở dòng mở câu ⇒ vào cuối đề; con trỏ trong đề thì giữ nguyên');
 ok(insertAt('\\begin{ex}Cho', 10) === 10 && insertAt('chữ thường', 0) === 0, 'đề viết liền sau \\begin{ex} hoặc không phải câu ex ⇒ giữ con trỏ');
+const tap = plainSnippet(String.raw`Cho $A=\{-1;2\}$, $B=\left\{1\right\}$, $0^\circ<x<180^{\circ}$, $A\setminus B$, \textbf{đậm}`);
+ok(tap === 'Cho A={-1;2} , B={1} , 0°<x<180° , A∖ B , đậm', `tập hợp giữ ngoặc nhọn, độ, hiệu hai tập hợp: “${tap}”`);
 if (fail) { console.log(`${fail} lỗi`); process.exit(1); }
