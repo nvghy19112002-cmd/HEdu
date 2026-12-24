@@ -155,3 +155,35 @@ t('đề và hình đặt cạnh nhau trong bảng: hình về đề bài; phư�
   const bare = c.tex.replace(/%[^\n]*/g, '');
   assert.equal(bare.split('{').length, bare.split('}').length, 'ngoặc cân bằng khi bỏ chú thích');
 });
+
+t('dòng "Đáp án: …" cuối câu (Word do HEdu xuất): nhận loại và đáp án, không dính vào đề hay ý d', () => {
+  const { questions: q } = parseWord(String.raw`\textbf{Câu 1.} Hỏi gì?
+
+\textbf{A.} 1. \textbf{B.} 2. \textbf{C.} 3. \textbf{D.} 4.
+
+\textbf{Đáp án:} C
+
+\textbf{Câu 2.} Xét các ý.
+
+\textbf{a)} Một. \textbf{b)} Hai. \textbf{c)} Ba. \textbf{d)} Bốn.
+
+\textbf{Đáp án:} Đ S Đ S
+
+\textbf{Lời giải.} Tính.
+
+\textbf{Câu 3.} Tính giá trị.
+
+\textbf{Đáp án:} $-0{,}5$
+
+\textbf{Lời giải.} Tính.
+
+\textbf{Câu 4.} Chứng minh.
+
+\textbf{Đáp án:} xem hình vẽ
+`);
+  assert.deepEqual(q.map((x) => x.type), ['tn', 'ds', 'tln', 'tl']);
+  assert.equal(q[0].correct, 2); assert.equal(q[0].options[3], '4.');
+  assert.deepEqual(q[1].tfTrue, [true, false, true, false]); assert.equal(q[1].tf[3], 'Bốn.');
+  assert.equal(q[2].answer, '-0,5'); assert.equal(q[2].stem, 'Tính giá trị.');
+  assert.ok(q[3].stem.includes('xem hình vẽ'));
+});

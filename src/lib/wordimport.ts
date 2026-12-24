@@ -127,9 +127,22 @@ function figuresToStem(q: WordQ, items: string[]): void {
   q.stem = [q.stem, ...figs.map((p) => p.trim())].join('\n\n');
 }
 
+/** Dòng "Đáp án: …" đứng riêng ở cuối câu (kiểu Word do HEdu xuất): A–D, "Đ S Đ S", hoặc một số. Dạng khác thì để nguyên trong đề. */
+function takeAnswer(body: string[], hint: WType | null): { body: string[]; letter?: number; tf?: boolean[]; num?: string } {
+  const i = body.findLastIndex((p) => p.trim());
+  const m = i > 0 ? /^Đáp\s*(?:án|số)\s*[:.]\s*(.+)$/i.exec(body[i].replace(/\\(?:textbf|emph|underline|textit)\{|[{}$]/g, '').replace(/\s+/g, ' ').trim()) : null;
+  const v = m?.[1].trim().replace(/\.$/, '') ?? '';
+  const rest = body.slice(0, i);
+  if (/^[ABCD]$/.test(v)) return { body: rest, letter: 'ABCD'.indexOf(v) };
+  if (/^[ĐS](?:[\s,;-]*[ĐS]){3}$/.test(v)) return { body: rest, tf: [...v.replace(/[^ĐS]/g, '')].map((c) => c === 'Đ') };
+  if ((!hint || hint === 'tln') && /^[-−]?\s?\d+(?:[.,]\d+)?$/.test(v)) return { body: rest, num: v.replace('−', '-').replace(/\s/g, '') };
+  return { body };
+}
+
 function parseOne(n: number, label: string, paras: string[], hint: WType | null): WordQ {
   const q: WordQ = { n, type: 'tl', stem: '', options: [], correct: -1, tf: [], tfTrue: [], solution: '', issues: [] };
-  const { body, sol } = splitSolution(paras);
+  const { body: whole, sol } = splitSolution(paras);
+  const { body, ...ans } = takeAnswer(whole, hint);
   q.solution = sol.length ? [stripLabel(sol[0]), ...sol.slice(1)].filter((x) => x.trim()).join('\n\n') : '';
   let text = body.join('\n\n').trim();
   void label;
@@ -143,7 +156,7 @@ function parseOne(n: number, label: string, paras: string[], hint: WType | null)
     q.options = opt.map((m, i) => trimOpt(text.slice(m.contentStart, i + 1 < opt.length ? opt[i + 1].start : undefined)));
     figuresToStem(q, q.options);
     const u = opt.map((m) => m.under);
-    q.correct = u.filter(Boolean).length === 1 ? u.indexOf(true) : -1;
+    q.correct = u.filter(Boolean).length === 1 ? u.indexOf(true) : ans.letter ?? -1;
     if (u.filter(Boolean).length > 1) q.issues.push('Nhiều phương án bị gạch chân: chưa biết đáp án.');
     return q;
   }
@@ -151,7 +164,7 @@ function parseOne(n: number, label: string, paras: string[], hint: WType | null)
     q.type = 'ds';
     q.stem = text.slice(0, en!.index).trim();
     q.tf = enItems.map(trimOpt);
-    q.tfTrue = enItems.map(() => false);
+    q.tfTrue = ans.tf ?? enItems.map(() => false);
     return q;
   }
   const tf = findChain(text, ['a', 'b', 'c', 'd'], TF_RE);
@@ -160,10 +173,11 @@ function parseOne(n: number, label: string, paras: string[], hint: WType | null)
     q.stem = text.slice(0, tf[0].start).trim();
     q.tf = tf.map((m, i) => trimOpt(text.slice(m.contentStart, i + 1 < tf.length ? tf[i + 1].start : undefined)));
     figuresToStem(q, q.tf);
-    q.tfTrue = tf.map((m) => m.under);
+    q.tfTrue = tf.some((m) => m.under) ? tf.map((m) => m.under) : ans.tf ?? tf.map(() => false);
     return q;
   }
   q.stem = text;
+  if (ans.num) { q.type = 'tln'; q.answer = ans.num; return q; }
   q.type = hint === 'tln' ? 'tln' : 'tl';
   if (!hint) q.issues.push('Không rõ loại câu (không có phương án A–D hay ý a–d): để dạng tự luận.');
   return q;
