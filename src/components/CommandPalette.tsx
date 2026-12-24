@@ -17,6 +17,7 @@ const SCREENS: { s: Screen; name: string }[] = [
   { s: 'tex', name: 'Soạn TeX: soạn và kiểm các khối câu hỏi' },
   { s: 'curriculum', name: 'Xem khung chương trình' },
   { s: 'khohinh', name: 'Mở Kho hình TikZ: tìm và quản lý hình vẽ' },
+  { s: 'vehinh', name: 'Vẽ hình: vẽ hình toán, có ngay mã TikZ' },
   { s: 'slides', name: 'Trình chiếu: các bộ câu hỏi để chiếu lên lớp' },
   { s: 'trash', name: 'Mở Thùng rác' },
   { s: 'health', name: 'Cần xử lí: sức khoẻ ngân hàng, câu cần xem lại' },

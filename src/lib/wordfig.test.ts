@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { fillWidths, prepareBody, strangeCommands } from './wordfig';
+import { fillWidths, prepareBody, strangeCommands, svgSize } from './wordfig';
 
 const t = (name: string, f: () => void) => { f(); console.log('  ✓ ' + name); };
 
@@ -32,4 +32,9 @@ t('báo lệnh lạ ngoài công thức, bỏ qua lệnh đã biết, công th�
 t('\\centering{hình} không làm mất hình', () => {
   const { body } = prepareBody('\\centering{\\begin{tikzpicture}\\end{tikzpicture}}');
   assert.ok(body.startsWith('{\\includegraphics'));
+});
+t('đọc đúng cỡ hình của dvisvgm (nháy đơn) để hình trong Word không bị méo', () => {
+  assert.deepEqual(svgSize("<?xml version='1.0'?>\n<svg version='1.1' width='154.066082pt' height='149.74929pt' viewBox='-69 -69 154.066082 149.74929'>"), [154.066082, 149.74929]);
+  assert.deepEqual(svgSize('<svg viewBox="0 0 80 40" width="120px" height="60px">'), [90, 45]);
+  assert.deepEqual(svgSize('<svg viewBox="0 0 80 40" width="100%">'), [80, 40]);
 });

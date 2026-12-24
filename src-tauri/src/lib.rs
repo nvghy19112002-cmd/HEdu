@@ -369,6 +369,14 @@ fn save_text_file(path: String, text: String) -> Result<(), String> {
     std::fs::write(&path, text.as_bytes()).map_err(|e| format!("Không ghi được file: {e}"))
 }
 
+/// Ghi một ảnh PNG/JPG (base64) vào đường dẫn người dùng vừa chọn trong hộp "Lưu ảnh" của màn Vẽ hình.
+/// Chỉ nhận đúng dữ liệu ảnh và đúng đuôi, để lệnh này không ghi được loại tệp khác.
+#[tauri::command]
+fn save_image_file(path: String, b64: String) -> Result<(), String> {
+    let data = examword::image_bytes(&path, &b64)?;
+    std::fs::write(&path, data).map_err(|e| format!("Không ghi được ảnh: {e}"))
+}
+
 /// Xuất thư mục biên dịch được vào `parent`/`name` (thư mục mới, không ghi đè). Trả về đường dẫn thư mục.
 #[tauri::command]
 fn export_tex_folder(app: AppHandle, parent: String, name: String, files: Vec<texfolder::OutFile>, images: Option<Vec<qimg::ImgRef>>) -> Result<String, String> {
@@ -488,6 +496,7 @@ pub fn run() {
             tex_check_files,
             tex_find_package,
             save_text_file,
+            save_image_file,
             idexchange::id_exchange_default,
             idexchange::id_exchange_list,
             idexchange::id_exchange_write,

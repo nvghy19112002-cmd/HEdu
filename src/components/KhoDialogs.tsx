@@ -130,12 +130,12 @@ export function KhoPicker({ onPick, onClose }: { onPick(h: KhoPicked): void; onC
 }
 
 /** Lưu một hình TikZ có trong `latex` vào Kho (người dùng chọn hình, tên, mục). Kho tự báo nếu hình đã có. */
-export function KhoSaveDialog({ latex, stem, seq, onClose, onDone }: { latex: string; stem: string; seq?: number; onClose(): void; onDone(msg: string): void }) {
+export function KhoSaveDialog({ latex, stem, seq, name, onClose, onDone }: { latex: string; stem: string; seq?: number; /** tên hình đã có sẵn (màn Vẽ hình), khỏi gợi ý từ đề bài */ name?: string; onClose(): void; onDone(msg: string): void }) {
   const blocks = useMemo(() => tikzBlocks(latex), [latex]);
   const defs = useMemo(() => defsOf(latex), [latex]);
   const [cay, setCay] = useState<KhoNut[]>([]);
   const [pick, setPick] = useState(0);
-  const [title, setTitle] = useState(() => suggestTitle(stem, seq));
+  const [title, setTitle] = useState(() => name ?? suggestTitle(stem, seq));
   const [node, setNode] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
