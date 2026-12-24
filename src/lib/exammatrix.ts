@@ -171,7 +171,7 @@ export function matrixBook(spec: MatrixSpec, meta: MatrixMeta, tax: Taxonomy, qu
     PARTS.forEach((p, pi) => spec.firstCode!.parts[p].forEach((it, k) => {
       const q = question(it.uid);
       const place = q ? rowPlace({ scope: { kind: 'form', id: q.formId }, type: q.type, level: q.level, count: 1, ...(q.formId ? {} : { label: '(chưa phân loại)' }) }, tax) : null;
-      qrows.push([cellText(`${ROMAN[pi]}.${k + 1}`), cellText(PART_NAME[p].split(' · ')[0].replace('Phần ', '')), cellText(q ? TYPE_LABEL[q.type] : '', S_LEFT), cellText(q?.level ?? ''), cellText(place?.chapter ?? '', S_LEFT), cellText(place?.item ?? '', S_LEFT), cellText(q ? `#${String(q.seq).padStart(4, '0')} · ${it.uid}` : it.uid), cellText(it.key.replace(/\{,\}/g, ','))]);
+      qrows.push([cellText(`${ROMAN[pi]}.${k + 1}`), cellText(PART_NAME[p].split(' · ')[0].replace('Phần ', '')), cellText(q ? TYPE_LABEL[q.type] : '', S_LEFT), cellText(q?.level ?? ''), cellText(place?.chapter ?? '', S_LEFT), cellText(place?.item ?? '', S_LEFT), cellText(q ? `#${String(q.seq).padStart(4, '0')} · ${it.uid}` : it.uid), cellText(it.key)]);
     }));
   }
   const m2: XSheet = { name: 'Câu trong đề', rows: qrows, widths: [7, 7, 16, 9, 32, 40, 24, 16], freeze: [1, 0], landscape: true, titleRows: [0, 0] };

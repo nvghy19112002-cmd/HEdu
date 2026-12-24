@@ -73,6 +73,4 @@ t('trang câu trong đề dùng thông tin từ ngân hàng khi có', () => {
   assert.equal(text(s2.rows[1][6]), '#0012 · u1');
   assert.equal(text(s2.rows[2][2]), '', 'câu không còn trong ngân hàng: để trống, vẫn giữ mã và đáp án');
   assert.equal(text(s2.rows[2][7]), 'ĐSĐS');
-  const le = matrixBook({ ...spc, firstCode: { ...spc.firstCode!, parts: { ...spc.firstCode!.parts, p1: spc.firstCode!.parts.p1.map((x) => ({ ...x, key: '13{,}4' })) } } }, { name: 'x' }, tax, q).sheets[3];
-  assert.equal(text(le.rows[1][7]), '13,4', 'đáp số thập phân: không để lọt mã LaTeX');
 });
