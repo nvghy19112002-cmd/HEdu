@@ -1,3 +1,20 @@
+## Có gì mới trong beta.68 (kênh beta): sửa lỗi ra đề PDF và Word, thử với kho thật
+Gồm PR #315 (so với beta.67). Không đổi cấu trúc ngân hàng câu hỏi, đề, ID hay mã LaTeX đã có. Đã thử trọn luồng trên bản sao của một kho thật gần 5.000 câu. CHƯA thử khoá Gemini thật; zoom Windows 125/150% mới thử bằng cách giả lập cỡ khung. Nên sao lưu trước khi cập nhật (Cài đặt › Dữ liệu & sao lưu).
+
+**Nên cập nhật sớm vì lỗi này**
+- Từ beta.67 trở về trước, tệp Word cho **học sinh** có thể lộ đáp án ở câu trả lời ngắn viết kiểu `\shortans[...]{...}`. Nay đã sửa. Đề Word đã xuất trước đây nên xem lại hoặc xuất lại trước khi phát.
+
+**Xuất đề**
+- Word không còn mất phương án ở câu viết kiểu `\choice[2]` hay `\choiceTF[t]`.
+- PDF: một số câu dùng danh sách kiểu "TH 1:", hình có bóng đổ… từng làm cả đề không ra được, nay ra bình thường.
+- Khi PDF lỗi, app nói rõ mã đề nào, câu thứ mấy, lỗi gì.
+- Đề có câu nhập từ tệp kiểu xuống dòng Windows không còn bị hỏng khi mở lại.
+- Dòng Môn ghi theo lớp của đề (đề lớp 10 ghi "Toán 10").
+- Lưu ý: đề đã lưu từ trước vẫn mang mẫu in cũ. Nếu xuất PDF báo lỗi, hãy lưu lại đề đó từ màn Soạn đề.
+
+**Cây chương trình**
+- Chặn đặt mã trùng với mục khác, vì mã trùng làm câu bị lệch mã.
+
 ## Có gì mới trong beta.67 (kênh beta): giao diện mới cho mọi màn, sửa hộp hỏi lại trên Windows, mở app nhanh hơn
 Gồm PR #298–#313 (so với beta.66). Không đổi cấu trúc ngân hàng câu hỏi, đề, ID hay mã LaTeX đã có. Đã thử bằng bộ kiểm thử và thao tác từng màn trên bản Windows với kho thử; CHƯA thử với kho thật, khoá Gemini thật, zoom Windows 125/150%. Nên sao lưu trước khi cập nhật (Cài đặt › Dữ liệu & sao lưu).
 
