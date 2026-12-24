@@ -5,6 +5,7 @@ import { answersXlsx, codesInfo } from './examexport';
 import { chooseXlsxPath, exportPdfTo } from './exampdf';
 import { bundleFolderName, examBundleExport, formatBytes, STATUS_LABEL, type ExamSummary } from './examlib';
 import { matrixBook, parseMatrixSpec } from './exammatrix';
+import { getRec } from './idreview';
 import { invoke } from './platform';
 import type { Question, Taxonomy } from './types';
 import { cellNum, cellText, saveXlsx, S_HEAD, S_LEFT, S_TITLE, type XBook } from './xlsxbook';
@@ -59,6 +60,13 @@ export function catalogBook(items: readonly PackExam[], meta: { at: string; dir:
   };
 }
 
+type Find = (uid: string) => Question | undefined;
+/** Câu "Chưa có ID" đang nằm tạm ở một Dạng: bỏ Dạng đó đi để ma trận, bản đặc tả ghi "(chưa phân loại)" chứ không ghi sai bài. */
+export const placedOnly = (question: Find): Find => (uid) => {
+  const q = question(uid), r = q && getRec(uid);
+  return q && r?.unclassified && r.form !== 'gv' && r.formId === q.formId ? { ...q, formId: '' } : q;
+};
+
 export interface PackCtx { tax: Taxonomy; question(uid: string): Question | undefined; progress(done: number, total: number, name: string): void }
 export interface PackResult { dir: string; catalog: string | null; items: PackExam[]; failed: { name: string; error: string }[] }
 
@@ -97,7 +105,7 @@ export async function runPack(exams: readonly ExamSummary[], opts: PackOpts, par
       if (spec) { x.codes = spec.codes; if (x.questions === null) x.questions = spec.rows.reduce((a, r) => a + r.count, 0); }
       if (opts.matrix) {
         if (!spec) x.notes.push('Soạn tay: không có ma trận');
-        else { const p = await saveXlsx(join(dir, MATRIX_FILE), matrixBook(spec, { name: e.name, grade: e.metadata.grade, schoolYear: e.metadata.schoolYear, examType: e.metadata.examType }, ctx.tax, ctx.question)); await add(p, 'Ma trận (xlsx)'); }
+        else { const p = await saveXlsx(join(dir, MATRIX_FILE), matrixBook(spec, { name: e.name, grade: e.metadata.grade, schoolYear: e.metadata.schoolYear, examType: e.metadata.examType }, ctx.tax, placedOnly(ctx.question))); await add(p, 'Ma trận (xlsx)'); }
       }
       if (opts.answers) {
         if (!spec) { if (!opts.matrix) x.notes.push('Soạn tay: không có đáp án theo mã đề'); }
@@ -127,5 +135,5 @@ export async function exportMatrixXlsx(e: ExamSummary, tax: Taxonomy, question: 
   if (!spec) return 'none';
   const dest = await chooseXlsxPath('Xuất ma trận đề ra Excel', `ma-tran_${slug(e.name).toLowerCase()}.xlsx`);
   if (!dest) return null;
-  return saveXlsx(dest, matrixBook(spec, { name: e.name, grade: e.metadata.grade, schoolYear: e.metadata.schoolYear, examType: e.metadata.examType }, tax, question));
+  return saveXlsx(dest, matrixBook(spec, { name: e.name, grade: e.metadata.grade, schoolYear: e.metadata.schoolYear, examType: e.metadata.examType }, tax, placedOnly(question)));
 }

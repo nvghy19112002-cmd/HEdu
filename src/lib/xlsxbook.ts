@@ -9,12 +9,14 @@ export interface XSheet {
   /** [hàng đầu, cột đầu, hàng cuối, cột cuối], tính từ 0 */
   merges?: [number, number, number, number][];
   widths?: number[]; freeze?: [number, number]; landscape?: boolean;
+  /** hàng [đầu, cuối] (từ 0) lặp lại ở đầu mỗi trang khi in */
+  titleRows?: [number, number];
 }
 export interface XBook { sheets: XSheet[] }
 
 export const S_TITLE: CellStyle = 1, S_BOLD: CellStyle = 2, S_HEAD: CellStyle = 3, S_BODY: CellStyle = 4, S_LEFT: CellStyle = 5, S_SUM: CellStyle = 6, S_SUML: CellStyle = 7;
 
-export const cellText = (v: string | undefined | null, s: CellStyle = S_BODY): XCell => ({ v: v ?? '', s });
+export const cellText = (v: string | undefined | null, s: CellStyle = S_BODY): XCell => ({ v: (v ?? '').replace(/∘/g, '°'), s });
 export const cellNum = (n: number | null | undefined, s: CellStyle = S_BODY): XCell => (n == null ? { s } : { n, s });
 
 /** Ghi sổ Excel; trả về đường dẫn thật (thêm -2, -3… nếu trùng tên). */

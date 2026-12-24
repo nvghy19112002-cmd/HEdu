@@ -1,6 +1,6 @@
 // Yêu cầu cần đạt theo Chương trình GDPT 2018 môn Toán (Thông tư 32/2018/TT-BGDĐT) cho từng BÀI của khung chương trình mặc định.
 // Khoá = "lớp/phân môn/chương/bài" theo mã trong khung (vd "0/D/1/1" = Lớp 10 · Đại số · Chương 1 · Bài 1). `ten` để soát đúng bài.
-// N = Nhận biết · H = Thông hiểu · V = Vận dụng (Vận dụng cao dùng chung V). Dữ liệu chỉ để điền trang "Bản đặc tả" của ma trận đề; thầy cô sửa trong Excel được.
+// N = Nhận biết · H = Thông hiểu · V = Vận dụng (Vận dụng cao dùng chung V). Dữ liệu chỉ để điền trang "Bản đặc tả 7991" của ma trận đề; thầy cô sửa trong Excel được.
 export interface Yccd { ten: string; N: string[]; H: string[]; V: string[] }
 export const YCCD_TOAN: Record<string, Yccd> = {
  "0/C/1/1": {
