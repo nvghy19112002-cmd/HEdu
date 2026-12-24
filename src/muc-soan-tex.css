@@ -24,9 +24,9 @@
 .stx-foot .qs:not(button) { color: var(--ink-2); } .stx-foot .qs:nth-child(1) { padding: 2px 10px; border-radius: 7px; background: var(--ok-bg); color: var(--ok); font-weight: 500; } .stx-foot .qs.bad:nth-child(1) { background: var(--danger-soft); color: var(--danger); }
 .stx-foot .qs:last-child { overflow: hidden; text-overflow: ellipsis; }
 
-.stx-tabs { flex: none; display: flex; align-items: center; gap: 16px; padding: 0 20px; border-bottom: 1px solid var(--line); }
+.stx-tabs { flex: none; display: flex; align-items: center; gap: 16px; min-height: 51px; box-sizing: border-box; padding: 0 20px; border-bottom: 1px solid var(--line); }
 .stx-tabs > div { display: flex; gap: 20px; min-width: 0; overflow-x: auto; } .stx-tabs .sw { margin-left: auto; flex: none; font-size: 13px; }
-.stx-tabs button { flex: none; height: 39px; padding: 0; border: 0; border-bottom: 2px solid transparent; background: none; font-size: 14px; color: var(--ink-2); white-space: nowrap; }
+.stx-tabs button { flex: none; height: 50px; padding: 0; border: 0; border-bottom: 2px solid transparent; background: none; font-size: 14px; color: var(--ink-2); white-space: nowrap; }
 .stx-tabs button:hover { color: var(--ink); } .stx-tabs button[aria-pressed="true"] { border-color: var(--pri); color: var(--ink); font-weight: 600; } .stx-tabs button:focus-visible { outline: 2px solid var(--pri); outline-offset: -2px; border-radius: 6px; }
 .stx-tabs .tsx-tb { margin-left: 7px; padding: 1px 7px; background: var(--chip); color: var(--ink-2); font-size: 12px; } .stx-tabs .tsx-tb.bad { background: var(--danger-soft); color: var(--danger); }
 
@@ -47,9 +47,9 @@
 .stx .tsx-sheet .sol { padding: 16px 0 0; border: 0; border-top: 1.5px dashed var(--line-2); border-radius: 0; background: none; } .stx .tsx-sheet .sol-t { font: 600 13px/20px var(--f-ui); letter-spacing: 0; text-transform: none; color: var(--pri-ink); }
 .stx .tsx-pdf { padding: 14px 16px 16px; } .stx .tsx-issues { padding: 14px 16px; } .stx .tsx-issues li { border-radius: 10px; }
 @container stxview (min-width: 720px) {
-  .stx .tsx-split { grid-template-columns: 240px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+  .stx .tsx-split { grid-template-columns: 264px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
   .stx .tsx-listwrap { max-height: none; border-bottom: 0; border-right: 1px solid var(--line); }
-  .stx .tsx-item .tsx-id { flex-basis: 100%; }
+  .stx .tsx-item .tsx-id { flex-basis: 100%; order: 10; }
 }
 @media (max-width: 1360px) { .stx-acts .tsx-kb { display: none; } }
 @media (max-width: 1000px) {

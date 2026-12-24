@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useState } from 'react';
-import { clearLog, loadLog, logPersists, LOG_MAX, whenText, type LogEntry } from '../lib/importreport';
+import { clearLog, loadLog, logPersists, LOG_MAX, autoName, whenText, type LogEntry } from '../lib/importreport';
 import { ImportReportView } from './ImportReportView';
 import { SetRow } from './SetRow';
 
@@ -25,7 +25,7 @@ export function ImportLogPanel() {
         <div className="ht2-set" aria-label="Các lần nhập">
           {list.map((e, k) => (
             <Fragment key={e.at}>
-              <SetRow t={e.name || 'Dán trực tiếp'} d={`${whenText(e.at)}, nhập ${e.imported}/${e.found} câu${e.skippedDup + e.skippedUser ? `, bỏ qua ${e.skippedDup + e.skippedUser}` : ''}`}>
+              <SetRow t={autoName(e.name) ? whenText(e.at) : e.name || 'Dán trực tiếp'} d={`${autoName(e.name) ? 'Đã' : `${whenText(e.at)},`} nhập ${e.imported}/${e.found} câu${e.skippedDup + e.skippedUser ? `, bỏ qua ${e.skippedDup + e.skippedUser}` : ''}`}>
                 <button type="button" className="btn btn-sm" aria-expanded={open === k} onClick={() => setOpen(open === k ? null : k)}>{open === k ? 'Thu gọn' : 'Xem báo cáo'}</button>
               </SetRow>
               {open === k && <div className="ht2-under"><ImportReportView report={e} full={false} onClose={() => setOpen(null)} /></div>}

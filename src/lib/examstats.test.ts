@@ -78,3 +78,12 @@ t('độ tin cậy (alpha) hợp lý khi học sinh làm đúng theo năng lực
   assert.ok(a !== null && a > 0.6 && a <= 1, String(a));
   assert.equal(analyze(its, SC, [{ name: 'x', answers: ['A', 'A', 'A', 'A', 'A', 'A'] }]).summary.kr20, null);
 });
+t('tự luận: ô ghi số điểm đã chấm; chưa nhập cho ai thì không tính vào điểm tối đa', () => {
+  const tl: KeyItem = { q: 'IV.1', part: 'p4', key: '—' };
+  assert.deepEqual(scoreItem(tl, '0,75', SC), { pts: 0.75, frac: 0.75 });
+  assert.deepEqual(scoreItem(tl, '5', SC), { pts: 1, frac: 1 }, 'không vượt điểm tối đa của câu');
+  const chua = analyze([...items, tl], SC, [{ name: 'An', answers: ['A', 'B', 'ĐSĐS', '0,5', ''] }]);
+  assert.deepEqual([chua.skipped, chua.summary.maxPossible, chua.students[0].score], [['IV.1'], 2, 2]);
+  const co = analyze([...items, tl], SC, [{ name: 'An', answers: ['A', 'B', 'ĐSĐS', '0,5', '0,5'] }]);
+  assert.deepEqual([co.skipped, co.summary.maxPossible, co.students[0].score], [[], 3, 2.5]);
+});

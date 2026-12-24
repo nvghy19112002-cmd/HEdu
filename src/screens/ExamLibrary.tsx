@@ -228,6 +228,25 @@ export function ExamLibraryScreen() {
   const [qn, setQn] = useState<ReadonlyMap<string, number>>(new Map());
   useEffect(() => { if (!desktop || !items.length) return; scanUsage().then((u) => setQn(new Map(u.projects.map((p) => [p.id, p.uids.length] as const)))).catch(() => undefined); }, [desktop, items]);
 
+  /** đề không có danh sách câu nguồn: đếm câu trong tệp .tex, chỉ khi đang xem Bảng/Cột; đề không đổi thì không đọc lại */
+  const [texN, setTexN] = useState<ReadonlyMap<string, number>>(new Map());
+  const texSeen = useRef(new Map<string, { at: string; n: number }>());
+  useEffect(() => {
+    if (!desktop || view === 'card') return;
+    let dead = false;
+    void (async () => {
+      for (const e of items) {
+        if (dead) return;
+        if (qn.get(e.id) || texSeen.current.get(e.id)?.at === e.updatedAt) continue;
+        const n = await examSlideItems(e.id, []).then((x) => x.length, () => null);
+        if (n !== null) texSeen.current.set(e.id, { at: e.updatedAt, n });
+      }
+      if (!dead) setTexN(new Map([...texSeen.current].map(([id, x]) => [id, x.n] as const)));
+    })();
+    return () => { dead = true; };
+  }, [desktop, view, items, qn]);
+  const nOf = useMemo<ReadonlyMap<string, number>>(() => new Map([...texN, ...[...qn].filter(([, n]) => n > 0)]), [texN, qn]);
+
   // PDF đã biên dịch của đề đang chọn (cho nút Xuất PDF, ngăn thông tin, menu chuột phải)
   useEffect(() => {
     setSelGoods([]);
@@ -317,7 +336,7 @@ export function ExamLibraryScreen() {
   const inNode = useMemo(() => filterByNode(base, node, tax), [base, node, tax]);
   const nowMs = useMemo(() => Date.now(), [items]); // eslint-disable-line react-hooks/exhaustive-deps
   const inScope = useMemo(() => (smart ? base.filter((e) => inSmart(e, smart, nowMs)) : inNode), [smart, base, inNode, nowMs]);
-  const list = useMemo(() => sortByCol(inScope.filter((e) => (!status || e.status === status) && matchesCat(e, cat)), colSort, qn), [inScope, status, cat, colSort, qn]);
+  const list = useMemo(() => sortByCol(inScope.filter((e) => (!status || e.status === status) && matchesCat(e, cat)), colSort, nOf), [inScope, status, cat, colSort, nOf]);
   const listIds = useMemo(() => list.map((x) => x.id), [list]);
   const pickedE = useMemo(() => pickedItems(list, selection), [list, selection]);
   const multi = pickedE.length > 1;
@@ -683,7 +702,7 @@ export function ExamLibraryScreen() {
         <span className="fx-cell c-grade">{e.metadata.grade ?? ''}</span>
         <span className="fx-cell c-year">{e.metadata.schoolYear ?? ''}</span>
         <span className="fx-cell c-status"><span className={`xc-st st-${e.status}`}>{STATUS_LABEL[e.status]}</span></span>
-        <span className="fx-cell c-count" title="Số câu (đề tạo từ ngân hàng)">{qn.get(e.id) ?? ''}</span>
+        <span className="fx-cell c-count" title="Số câu">{nOf.get(e.id) ?? ''}</span>
         <span className="fx-cell c-files">{e.fileCount}</span>
         <span className="fx-cell c-size">{formatBytes(e.totalBytes)}</span>
         <span className="fx-cell c-updated" title={dateText(e.updatedAt)}>{dateText(e.updatedAt).split(' ')[0]}</span>
@@ -893,7 +912,7 @@ export function ExamLibraryScreen() {
               </div>
             )}
             {shown.length > 0 && view === 'card' && <div className="elb-grid">{shown.map(card)}</div>}
-            {view === 'cols' && load !== 'loading' && <ExamColumns tree={tree} node={node} exams={shown} picked={selection.picked} rowProps={itemProps} onNode={(k) => { setSmart(null); setNode(k); }} tabIds={tabs.ids} renderMeta={(e) => (qn.get(e.id) ? `${qn.get(e.id)} câu` : '')} />}
+            {view === 'cols' && load !== 'loading' && <ExamColumns tree={tree} node={node} exams={shown} picked={selection.picked} rowProps={itemProps} onNode={(k) => { setSmart(null); setNode(k); }} tabIds={tabs.ids} renderMeta={(e) => (nOf.get(e.id) ? `${nOf.get(e.id)} câu` : '')} />}
             {pages > 1 && (
               <nav className="pager" aria-label="Phân trang">
                 <button type="button" className="btn btn-sm" disabled={cur === 0} onClick={() => setPage(cur - 1)}>‹ Trước</button>
@@ -950,7 +969,7 @@ export function ExamLibraryScreen() {
                 <div><dt>Vị trí</dt><dd>{examTrail(selE, tax).filter((x) => !HIDE_IN_WHERE.has(x)).join(' › ') || 'Chưa xếp lớp'}{selE.folder ? ` · 📁 ${selE.folder}` : ''}</dd></div>
                 <div><dt>Năm học</dt><dd>{selE.metadata.schoolYear ?? '—'}</dd></div>
                 <div><dt>Tệp chính</dt><dd>{selE.mainFile ? <code>{selE.mainFile}</code> : 'chưa chọn'}</dd></div>
-                <div><dt>Nội dung</dt><dd>{qn.get(selE.id) ? `${qn.get(selE.id)} câu · ` : ''}{selE.fileCount} tệp · {formatBytes(selE.totalBytes)}</dd></div>
+                <div><dt>Nội dung</dt><dd>{nOf.get(selE.id) ? `${nOf.get(selE.id)} câu · ` : ''}{selE.fileCount} tệp · {formatBytes(selE.totalBytes)}</dd></div>
                 <div><dt>Tạo lúc</dt><dd>{dateText(selE.createdAt)}</dd></div>
                 <div><dt>Sửa lúc</dt><dd>{dateText(selE.updatedAt)}</dd></div>
                 {selE.warningCount > 0 && <div><dt>Cảnh báo</dt><dd>{selE.warningCount}</dd></div>}

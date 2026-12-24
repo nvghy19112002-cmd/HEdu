@@ -77,8 +77,9 @@ export function TexScratchScreen() {
   useEffect(() => {
     if (!draftOpen) return;
     const off = (e: MouseEvent) => { if (!draftRef.current?.contains(e.target as Node)) setDraftOpen(false); };
-    document.addEventListener('mousedown', off);
-    return () => document.removeEventListener('mousedown', off);
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') { setDraftOpen(false); draftRef.current?.querySelector('button')?.focus(); } };
+    document.addEventListener('mousedown', off); document.addEventListener('keydown', k);
+    return () => { document.removeEventListener('mousedown', off); document.removeEventListener('keydown', k); };
   }, [draftOpen]);
   const [khoOpen, setKhoOpen] = useState(false);
   const [figOpen, setFigOpen] = useState(false);
@@ -103,8 +104,9 @@ export function TexScratchScreen() {
   useEffect(() => {
     if (!toolsOpen) return;
     const off = (e: MouseEvent) => { if (!toolsRef.current?.contains(e.target as Node)) setToolsOpen(false); };
-    document.addEventListener('mousedown', off);
-    return () => document.removeEventListener('mousedown', off);
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') { setToolsOpen(false); toolsRef.current?.querySelector('button')?.focus(); } };
+    document.addEventListener('mousedown', off); document.addEventListener('keydown', k);
+    return () => { document.removeEventListener('mousedown', off); document.removeEventListener('keydown', k); };
   }, [toolsOpen]);
   const [fixFor, setFixFor] = useState<'fix' | 'sort' | null>(null);
   // biên dịch PDF

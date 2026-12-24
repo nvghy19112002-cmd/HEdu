@@ -12,7 +12,7 @@
 .kh2-head .kh2-tree-b { display: none; }
 .kh2 > .note { flex: none; margin: 0 20px 12px; }
 .kh2-first { flex: 1; min-height: 0; overflow: auto; max-width: 760px; padding: 0 20px 20px; }
-.kh2-body { flex: 1 1 auto; min-height: 0; position: relative; display: flex; gap: 8px; padding: 0 20px 12px 10px; }
+.kh2-body { flex: 1 1 auto; min-height: 0; position: relative; display: flex; gap: 12px; padding: 0 20px 16px; }
 .kh2-box { border-radius: 14px; background: var(--paper); box-shadow: 0 0 0 1px var(--line-3), 0 1px 2px color-mix(in srgb, var(--ink) 4%, transparent); overflow: hidden; display: flex; flex-direction: column; min-width: 0; }
 .kh2-side { flex: 0 0 258px; }
 .kh2-main { flex: 1 1 0; }

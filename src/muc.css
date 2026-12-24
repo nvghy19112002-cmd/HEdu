@@ -83,12 +83,12 @@
 
 /* ---------- Trang chính ---------- */
 .hm { display: flex; flex-direction: column; min-height: calc(100vh / var(--hedu-cssz, 1)); font-size: 13.5px; line-height: 20px; }
-.hm-top { display: flex; align-items: center; gap: 8px; min-height: 64px; padding: 0 20px 0 22px; }
-.hm-top h1 { margin: 0; font-size: 20px; line-height: 26px; font-weight: 600; letter-spacing: -0.018em; }
+.hm-top { display: flex; align-items: center; gap: 8px; min-height: 64px; padding: 0 20px; }
+.hm-top h1 { margin: 0; font: 600 22px/28px var(--f-ui); letter-spacing: -0.02em; }
 .hm-date { margin: 0 auto 0 4px; color: var(--ink-3); }
 .hm-date::first-letter { text-transform: uppercase; }
 .hm .btn { height: 34px; border-radius: 9px; font-size: 13.5px; }
-.hm-grid { flex: 1; display: grid; grid-template-columns: minmax(0, 1.62fr) minmax(290px, 1fr); grid-template-rows: auto 1fr auto; gap: 14px; padding: 0 20px 20px 12px; align-content: start; }
+.hm-grid { flex: 1; display: grid; grid-template-columns: minmax(0, 1.62fr) minmax(290px, 1fr); grid-template-rows: auto 1fr auto; gap: 14px; padding: 0 20px 20px; align-content: start; }
 .hcard { min-width: 0; padding: 20px 22px; border-radius: 14px; background: var(--paper); box-shadow: 0 0 0 1px var(--line); }
 .hcard > h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; font: 600 15px/22px var(--f-ui); letter-spacing: -0.01em; }
 .hcard > h2 .btn { margin-left: auto; height: 28px; padding: 0 9px; border-color: transparent; background: none; box-shadow: none; font-size: 12.5px; font-weight: 500; color: var(--ink-2); }
@@ -385,3 +385,15 @@
 @media (max-width: 1180px) { .elb-main .eo-tabs { gap: 12px; padding: 0 14px; } .elb-main .eo-tabs button { font-size: 13px; } }
 /* ô "Định nghĩa riêng của câu" dưới khung mã: đừng dính sát mép */
 .q-own { padding: 8px 14px; } .q-own > summary { cursor: pointer; font-size: 13px; color: var(--ink-2); }
+/* ---------- Đầu trang mọi màn: cùng chiều cao 64px, cùng cỡ chữ, cùng lề trái với khung bên dưới ---------- */
+.page-head.page-head:is(.dt-head, .bk2-head, .kh2-head) { box-sizing: border-box; flex: none; min-height: 64px; padding: 6px 20px; }
+.page-head.bk2-head { justify-content: center; }
+.page-head h1, .qe-title h1 { font-family: var(--f-ui); }
+/* Phông mã tự ghép ">=" thành "≥", "->" thành mũi tên: tắt hẳn, mã LaTeX phải hiện đúng từng ký tự đã gõ */
+:is(textarea, input, pre, code, kbd, .cm-editor, .cm-content, .mono) { font-variant-ligatures: none; }
+.sl2-add textarea.xl-in { height: auto; padding: 10px 12px; }
+.qlist .fm-btn, .mf-pop .fm-btn { border-color: var(--line-2); border-radius: 8px; }
+.fx-h, .fx-star { min-height: 24px; }
+/* Soạn đề: phần lấy câu và từng phần câu hỏi nằm liền trong tấm trắng, không bo góc lần hai */
+.mx-sec > .smx { gap: 0; } .mx-sec > .smx > :is(.sm-bar, .sm-part) { border-width: 1px 0 0; border-radius: 0; }
+.mx-sec > .smx > .sm-bar { padding: 14px 20px; } .mx-sec > .smx > .sm-part > .sm-part-h { padding: 10px 20px; }

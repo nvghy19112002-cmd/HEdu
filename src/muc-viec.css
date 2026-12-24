@@ -1,13 +1,13 @@
 /* Màn Cần xử lí và Chương trình theo mẫu bản 3. Tiền tố vc-. */
 .vc { height: calc(100vh / var(--hedu-cssz, 1)); display: flex; flex-direction: column; min-width: 0; font-size: 13.5px; line-height: 20px; }
-.vc-top { flex: none; display: flex; align-items: center; gap: 8px; min-height: 64px; padding: 0 20px 0 22px; }
-.vc-top h1 { flex: none; margin: 0; font: 600 20px/26px var(--f-ui); letter-spacing: -0.018em; }
+.vc-top { flex: none; display: flex; align-items: center; gap: 8px; min-height: 64px; padding: 0 20px; }
+.vc-top h1 { flex: none; margin: 0; font: 600 22px/28px var(--f-ui); letter-spacing: -0.02em; }
 .vc-sub { flex: 1 1 auto; min-width: 0; margin-left: 4px; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vc :is(.vc-top, .vc-rh, .vc-tools, .vc-q, .vc-more, .vc-ap) > .btn { flex: none; height: 34px; padding: 0 14px; border-radius: 9px; font-size: 13.5px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
 .vc .btn-outline { border-color: var(--line-2); font-weight: 500; } .vc .btn-outline:hover:not(:disabled) { background: var(--hover); }
 .vc-q > .vc-quiet { border-color: transparent; background: none; box-shadow: none; font-weight: 500; color: var(--ink-2); } .vc-q > .vc-quiet:hover { background: var(--hover); color: var(--ink); }
 .vc :is(.vc-g, .vc-scroll, .ctname, .ctcar):focus-visible { outline: 2px solid var(--pri); outline-offset: -2px; }
-.vc-body { flex: 1 1 auto; min-height: 0; display: flex; gap: 8px; padding: 0 20px 12px 10px; }
+.vc-body { flex: 1 1 auto; min-height: 0; display: flex; gap: 12px; padding: 0 20px 16px; }
 .vc-card { min-width: 0; display: flex; flex-direction: column; border-radius: 14px; background: var(--paper); box-shadow: 0 0 0 1px var(--line-3), 0 1px 2px color-mix(in srgb, var(--ink) 4%, transparent); overflow: hidden; }
 .vc-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; }
 .vc-empty { margin: 0; padding: 64px 24px; text-align: center; color: var(--ink-3); } .vc-empty b { display: block; margin-bottom: 4px; font-weight: 600; color: var(--ink); } .vc-empty .btn { display: flex; margin: 16px auto 0; }
