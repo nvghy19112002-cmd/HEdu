@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
-import { catalogBook, filesSummary, packFolderName, type PackExam } from './exampack';
+import { _resetReview, commitRecs, loadIdReview, makeRec } from './idreview';
+import type { Question } from './types';
+import { catalogBook, filesSummary, packFolderName, placedOnly, type PackExam } from './exampack';
 import type { ExamSummary } from './examlib';
 
 const t = (name: string, f: () => void) => { f(); console.log('  ✓ ' + name); };
@@ -31,4 +33,14 @@ t('danh mục: mỗi đề một dòng, ô trống cho đề không có số li�
   const f = book.sheets[1].rows;
   assert.equal(f.length, 3, 'tiêu đề + 2 tệp của đề A');
   assert.deepEqual(f[1].map(text), ['01', '01-De-A/de_de-a.pdf', 'PDF đề', '402 KB', '9f3a1c07']);
+});
+
+// Câu "Chưa có ID" nằm tạm ở một Dạng: ma trận, bản đặc tả không được ghi thành bài đó.
+const rec = (uid: string, form: 'chua' | 'gv', formId = 'f1') => [uid, makeRec({ uid, formId, level: 'NB', latex: 'x' } as Question, { form, src: 'tep', taxRev: '', unclassified: true })] as const;
+_resetReview({ async load() { return null; }, async save() { /* bộ nhớ */ } });
+await loadIdReview();
+await commitRecs([rec('tam', 'chua'), rec('gv', 'gv'), rec('doi', 'chua')]);
+t('câu chưa phân loại: bỏ Dạng tạm; câu giáo viên đã xác minh hoặc đã đổi Dạng thì giữ', () => {
+  const find = placedOnly((uid) => (uid === 'mat' ? undefined : ({ uid, formId: uid === 'doi' ? 'f2' : 'f1' } as Question)));
+  assert.deepEqual(['tam', 'gv', 'doi', 'thuong', 'mat'].map((u) => find(u)?.formId), ['', 'f1', 'f2', 'f1', undefined]);
 });

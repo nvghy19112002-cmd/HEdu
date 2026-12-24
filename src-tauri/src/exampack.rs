@@ -42,6 +42,9 @@ pub struct SheetIn {
     pub freeze: Option<[usize; 2]>,
     #[serde(default)]
     pub landscape: bool,
+    /// hàng [đầu, cuối] (từ 0) lặp lại ở đầu mỗi trang khi in
+    #[serde(default)]
+    pub title_rows: Option<[usize; 2]>,
 }
 
 #[derive(Deserialize, Debug, Clone, Default)]
@@ -170,7 +173,14 @@ pub fn book_xlsx(book: &Book) -> Result<Vec<u8>, String> {
         rels.push_str(&format!(r#"<Relationship Id="rId{0}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet{0}.xml"/>"#, i + 1));
     }
     ct.push_str("</Types>");
-    wb.push_str("</sheets></workbook>");
+    wb.push_str("</sheets>");
+    let titles: String = book.sheets.iter().zip(&names).enumerate()
+        .filter_map(|(i, (s, n))| s.title_rows.filter(|r| r[0] <= r[1]).map(|r| format!(r#"<definedName name="_xlnm.Print_Titles" localSheetId="{i}">'{}'!${}:${}</definedName>"#, esc(&n.replace('\'', "''")), r[0] + 1, r[1] + 1)))
+        .collect();
+    if !titles.is_empty() {
+        wb.push_str(&format!("<definedNames>{titles}</definedNames>"));
+    }
+    wb.push_str("</workbook>");
     rels.push_str(&format!(r#"<Relationship Id="rId{}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>"#, names.len() + 1));
     let root_rels = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>"#;
 
@@ -371,6 +381,7 @@ mod tests {
                 widths: vec![10.0, 20.0],
                 freeze: Some([2, 1]),
                 landscape: true,
+                title_rows: Some([0, 1]),
             }],
         }
     }
@@ -390,6 +401,7 @@ mod tests {
         let mut w = String::new();
         z.by_name("xl/workbook.xml").unwrap().read_to_string(&mut w).unwrap();
         assert!(w.contains(r#"name="Ma trận  đề 1""#), "{w}");
+        assert!(w.contains(r#"</sheets><definedNames><definedName name="_xlnm.Print_Titles" localSheetId="0">'Ma trận  đề 1'!$1:$2</definedName></definedNames></workbook>"#), "{w}");
         let mut st = String::new();
         z.by_name("xl/styles.xml").unwrap().read_to_string(&mut st).unwrap();
         assert_eq!(st.matches("<xf numFmtId").count(), 8 + 1, "7+1 kiểu ô và 1 kiểu gốc");

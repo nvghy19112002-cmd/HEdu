@@ -2,11 +2,12 @@
 // Điểm lấy đúng từ `diemToiDaMoiCau` của đề (đơn vị 1/100 điểm); không tự đoán thang điểm.
 import { POLICY_LABEL, PARTS, PART_NAME, type PartKey, type Policy } from './examgen';
 import { LEVELS, TYPE_LABEL, type Level, type Question, type QType, type Taxonomy } from './types';
+import { specSheets } from './examspec';
 import { cellNum, cellText, S_BODY, S_BOLD, S_HEAD, S_LEFT, S_SUM, S_SUML, S_TITLE, type XBook, type XCell, type XSheet } from './xlsxbook';
 
 export interface MatrixRow { scope: { kind: string; id: string }; type: QType; level: Level | 'any'; count: number; label?: string; flag?: string }
 export interface MatrixSpec {
-  title: string; policy: Policy | null; seed: number | null; scoring: Record<PartKey, number>;
+  title: string; /** "Môn: Toán 10 · 90 phút", lấy từ thông tin đề */ sub: string; policy: Policy | null; seed: number | null; scoring: Record<PartKey, number>;
   rows: MatrixRow[];
   /** mã đề đầu tiên: phần → [{uid, đáp án}] */
   firstCode: { code: string; parts: Record<PartKey, { uid: string; key: string }[]> } | null;
@@ -52,9 +53,10 @@ export function parseMatrixSpec(text: string): MatrixSpec | null {
       items: typed.map((x) => ({ part: x.part, uid: typeof x.s.uid === 'string' ? x.s.uid : '', key: plainKey(x.s.dapAn) })),
     };
   });
-  const pol = j.chinhSach;
+  const pol = j.chinhSach, tt = obj(j.thongTin), phut = num(tt.minutes);
   return {
     title: typeof obj(j.thongTin).title === 'string' ? (obj(j.thongTin).title as string) : '',
+    sub: [typeof tt.subject === 'string' ? tt.subject.trim() : '', phut ? `Thời gian: ${phut} phút` : ''].filter(Boolean).join(' · '),
     policy: pol === 'duyet' || pol === 'xac-minh' || pol === 'tat-ca' ? pol : null,
     seed: num(j.hatGiong), scoring, rows,
     firstCode: md.length ? { code: typeof f.ma === 'string' ? f.ma : '', parts } : null,
@@ -168,12 +170,12 @@ export function matrixBook(spec: MatrixSpec, meta: MatrixMeta, tax: Taxonomy, qu
   if (spec.firstCode) {
     PARTS.forEach((p, pi) => spec.firstCode!.parts[p].forEach((it, k) => {
       const q = question(it.uid);
-      const place = q ? rowPlace({ scope: { kind: 'form', id: q.formId }, type: q.type, level: q.level, count: 1 }, tax) : null;
+      const place = q ? rowPlace({ scope: { kind: 'form', id: q.formId }, type: q.type, level: q.level, count: 1, ...(q.formId ? {} : { label: '(chưa phân loại)' }) }, tax) : null;
       qrows.push([cellText(`${ROMAN[pi]}.${k + 1}`), cellText(PART_NAME[p].split(' · ')[0].replace('Phần ', '')), cellText(q ? TYPE_LABEL[q.type] : '', S_LEFT), cellText(q?.level ?? ''), cellText(place?.chapter ?? '', S_LEFT), cellText(place?.item ?? '', S_LEFT), cellText(q ? `#${String(q.seq).padStart(4, '0')} · ${it.uid}` : it.uid), cellText(it.key)]);
     }));
   }
-  const m2: XSheet = { name: 'Câu trong đề', rows: qrows, widths: [7, 7, 16, 9, 32, 40, 24, 16], freeze: [1, 0] };
-  return { sheets: [m1, m2] };
+  const m2: XSheet = { name: 'Câu trong đề', rows: qrows, widths: [7, 7, 16, 9, 32, 40, 24, 16], freeze: [1, 0], landscape: true, titleRows: [0, 0] };
+  return { sheets: [m1, ...specSheets(spec, meta, tax, question), m2] };
 }
 
 
