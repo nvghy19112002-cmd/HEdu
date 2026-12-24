@@ -2,7 +2,7 @@
 import { invoke } from './platform';
 import { fileRead } from './examfiles';
 import { renderTikz } from './tikz';
-import { fillWidths, prepareBody, strangeCommands } from './wordfig';
+import { fillWidths, prepareBody, strangeCommands, svgSize } from './wordfig';
 import type { QImg } from './qimages';
 import { buildDecor, type Decor } from './worddecorrun';
 import { findTitle } from './worddecor';
@@ -16,12 +16,7 @@ export const pandocInfo = () => invoke<PandocInfo>('exam_word_info');
 
 /** SVG (từ dvisvgm) → PNG 300 dpi trên nền trắng; trả base64 và chiều rộng thật (cm). */
 export async function svgToPng(svg: string): Promise<{ b64: string; wcm: number }> {
-  const w = /<svg[^>]*\swidth="([\d.]+)(pt|px)?"/.exec(svg);
-  const h = /<svg[^>]*\sheight="([\d.]+)(pt|px)?"/.exec(svg);
-  const vb = /viewBox="([\d.\-\s]+)"/.exec(svg)?.[1].trim().split(/\s+/).map(Number);
-  const toPt = (v: string | undefined, unit: string | undefined, fb: number) => (v ? Number(v) * (unit === 'px' ? 0.75 : 1) : fb);
-  const wpt = toPt(w?.[1], w?.[2], vb?.[2] ?? 200);
-  const hpt = toPt(h?.[1], h?.[2], vb?.[3] ?? 150);
+  const [wpt, hpt] = svgSize(svg);
   const k = 300 / 72;
   const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
   try {

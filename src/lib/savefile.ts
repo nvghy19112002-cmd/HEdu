@@ -13,7 +13,7 @@ export function extOf(name: string): string {
   return m ? m[1].toLowerCase() : 'txt';
 }
 
-const KIND: Record<string, string> = { tex: 'File LaTeX (.tex)', json: 'File sao lưu (.json)', txt: 'Văn bản (.txt)' };
+const KIND: Record<string, string> = { tex: 'File LaTeX (.tex)', json: 'File sao lưu (.json)', txt: 'Văn bản (.txt)', hinh: 'Hình vẽ HEdu (.hinh)', svg: 'Ảnh SVG (.svg)' };
 
 /** `fallback` là hàm tải về kiểu trình duyệt (truyền vào để file này không phụ thuộc giao diện). */
 export async function saveTextFile(name: string, text: string, fallback: () => void): Promise<SaveResult> {

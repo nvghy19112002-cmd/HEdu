@@ -72,3 +72,12 @@ export function strangeCommands(body: string): string[] {
   for (const m of stripMath(noComments).matchAll(/\\([A-Za-z]+)/g)) if (!KNOWN.has(m[1])) set.add(m[1]);
   return [...set].sort();
 }
+
+/** Cỡ ảnh SVG theo pt. dvisvgm viết thuộc tính trong nháy ĐƠN, nơi khác viết nháy kép: phải nhận cả hai,
+ *  nếu không mọi hình bị ép về cỡ dự phòng 200 x 150 và méo. */
+export function svgSize(svg: string): [number, number] {
+  const tag = /<svg[^>]*>/.exec(svg)?.[0] ?? '', at = (n: string) => new RegExp(`\\s${n}=["']([^"']*)["']`).exec(tag)?.[1];
+  const vb = at('viewBox')?.trim().split(/[\s,]+/).map(Number);
+  const pt = (v: string | undefined, fb: number) => { const m = /^([\d.]+)(pt|px)?$/.exec(v ?? ''); return m ? Number(m[1]) * (m[2] === 'px' ? 0.75 : 1) : fb; };
+  return [pt(at('width'), vb?.[2] || 200), pt(at('height'), vb?.[3] || 150)];
+}

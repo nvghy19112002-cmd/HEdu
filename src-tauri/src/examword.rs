@@ -87,6 +87,19 @@ pub struct PandocInfo {
     pub version: String,
 }
 
+/// Dữ liệu ảnh để lưu ra tệp: đuôi .png/.jpg/.jpeg phải khớp với phần đầu của ảnh.
+pub fn image_bytes(path: &str, b64: &str) -> Result<Vec<u8>, String> {
+    let data = b64_decode(b64)?;
+    let p = path.to_lowercase();
+    let ok = (p.ends_with(".png") && data.starts_with(b"\x89PNG\r\n\x1a\n"))
+        || ((p.ends_with(".jpg") || p.ends_with(".jpeg")) && data.starts_with(&[0xFF, 0xD8, 0xFF]));
+    if ok {
+        Ok(data)
+    } else {
+        Err("Tệp này không phải ảnh PNG hoặc JPG.".into())
+    }
+}
+
 fn b64_decode(s: &str) -> Result<Vec<u8>, String> {
     let mut out = Vec::with_capacity(s.len() / 4 * 3);
     let (mut acc, mut bits) = (0u32, 0u32);
@@ -595,6 +608,15 @@ pub async fn exam_word_export_draft(app: AppHandle, input: WordIn, images: Vec<c
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn anh_luu_ra_tep_phai_dung_dinh_dang() {
+        assert!(image_bytes("C:/a/hinh.PNG", "iVBORw0KGgoAAA==").is_ok());
+        assert!(image_bytes("hinh.jpg", "/9j/4AAQ").is_ok());
+        assert!(image_bytes("hinh.jpg", "iVBORw0KGgoAAA==").is_err());
+        assert!(image_bytes("lenh.bat", "iVBORw0KGgoAAA==").is_err());
+        assert!(image_bytes("hinh.png", "aGVsbG8=").is_err());
+    }
 
     #[test]
     fn giai_ma_base64() {
