@@ -4,7 +4,7 @@
 // - main.tex, main-<mã>.tex, main-dapan.tex: tài liệu đầy đủ theo mẫu (dịch bằng pdfLaTeX), có dòng \def\CheDo{mau}; khi biên dịch bản
 //   Đề / Đề in / Lời giải, HEdu đổi dòng này trong bản dẫn xuất (Rust examprofile), tệp nguồn không bị sửa.
 // Đề cũ (dựng bằng bộ khai báo HEdu) giữ nguyên cách in của chúng.
-import { examFiles, mainFile, ownDefs, PARTS, variantFile, type ExamFile, type ExamInfo, type PartKey, type Variant } from './examgen';
+import { examFiles, mainFile, oneEol, ownDefs, PARTS, variantFile, type ExamFile, type ExamInfo, type PartKey, type Variant } from './examgen';
 import { introCode, loadIntro, type IntroSet } from './examsetup';
 import { texText, wrapFiles, type WrapInfo } from './examwrap';
 
@@ -33,7 +33,7 @@ export function skyVariantTex(info: ExamInfo, v: Variant, intro: IntroSet = load
     L.push(v.parts[p].map((s) => s.latex.replace(/\s+$/, '')).join('\n\n'));
   }
   L.push('', '\\ifdefined\\ExamEnd\\ExamEnd\\fi');
-  return L.join('\n') + '\n';
+  return oneEol(L.join('\n') + '\n');
 }
 
 /**

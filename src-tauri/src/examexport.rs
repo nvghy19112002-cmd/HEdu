@@ -466,6 +466,23 @@ pub struct CodeResult {
     pub sha256: Option<String>,
 }
 
+/// Dòng `line` của tệp đề nằm trong câu thứ mấy (đếm `\begin{ex}` từ đầu tệp); None nếu ở trước câu đầu tiên.
+fn question_at(tex: &str, line: u32) -> Option<usize> {
+    let n = tex.lines().take(line as usize).filter(|l| l.trim_start().starts_with("\\begin{ex}")).count();
+    (n > 0).then_some(n)
+}
+
+/// Lí do một mã đề không ra PDF, nói rõ câu thứ mấy để giáo viên tìm được câu hỏng.
+fn fail_reason(project: &Path, code: &str, r: &examcompile::CompileOut) -> String {
+    let de = format!("de-{code}.tex");
+    let hit = r.diagnostics.iter().find(|d| d.severity == "error" && d.line.is_some() && d.file.as_deref() == Some(de.as_str()));
+    let Some((d, line)) = hit.and_then(|d| d.line.map(|l| (d, l))) else { return r.message.clone() };
+    match std::fs::read_to_string(project.join(&de)).ok().and_then(|t| question_at(&t, line)) {
+        Some(k) => format!("câu thứ {k} trong đề có lỗi LaTeX: {} (tệp {de}, dòng {line})", d.message),
+        None => format!("{} (tệp {de}, dòng {line})", d.message),
+    }
+}
+
 #[derive(Serialize, Clone, Debug, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct ExportOut {
@@ -1061,7 +1078,7 @@ pub fn export_codes(root: &Path, id: &str, o: &ExportOpts, support_dir: &Option<
                 Ok(PdfOut { bytes, pages: r.pages, fingerprint: r.fingerprint, cached: r.cached, tex_version: r.tex_version })
             }
             "cancelled" => Err(Fail::Cancelled),
-            _ => Err(Fail::Msg(r.message)),
+            _ => Err(Fail::Msg(fail_reason(&projects_dir(&root2.join("exam-library")).join(&idc), code, &r))),
         }
     };
     build_package(&plan, &dest, &mut provider, progress, &flag)

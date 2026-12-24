@@ -16,6 +16,9 @@ def fix(t):
     t = t.replace('\\usepackage{ex_test}', '\\makeatletter\n\\@namedef{ver@amssymb.sty}{2013/01/14 v3.01 provided by unicode-math}\n\\@namedef{ver@amsfonts.sty}{2013/01/14 v3.01 provided by unicode-math}\n\\makeatother\n\\usepackage{ex_test}')
     t = t.replace('\\input{Caidat/theme-adapter.tex}', '\\input{hymath-adapter.tex}')
     t = t.replace('\\IfFileExists{Themes/\\ThemeFile}{\\input{Themes/\\ThemeFile}}', '\\IfFileExists{\\ThemeFile}{\\input{\\ThemeFile}}')
+    # Câu trong kho viết nhãn ngắn ([a)], [TH 1:]) và dùng \Bbb, \wideparen, drop shadow: thiếu là cả đề không ra PDF (đã dịch thử đủ 4.983 câu, 24/12/2026).
+    t = t.replace('\\usepackage{enumitem,needspace}', '\\usepackage[shortlabels]{enumitem}\\usepackage{needspace}')
+    t = t.replace('intersections,positioning}\n', 'intersections,positioning,shadows}\n% Lệnh hay gặp trong câu cũ mà các gói trên không có.\n\\providecommand{\\Bbb}{\\mathbb}\n\\providecommand{\\wideparen}[1]{\\overset{\\frown}{#1}}\n% Dấu \\\\ thừa ở đầu đoạn là vô hại, đừng để nó chặn cả đề ra PDF.\n\\makeatletter\\let\\@nolnerr\\relax\\makeatother\n')
     return t
 
 core = {

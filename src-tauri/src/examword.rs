@@ -397,6 +397,7 @@ fn theme_styles(xml: &str, accent: &str) -> String {
 }
 
 /// Bảng phương án A–D / ý a)–d) (ô đầu bắt đầu bằng nhãn) thụt vào như ex_test.
+/// Bảng "câu có hình bên phải" (ô đầu có "Câu N.") giữ nguyên lề; bỏ "giữ liền đoạn sau" trong đó, vì Word hiểu là giữ cả bảng liền câu kế nên chừa trống nửa trang.
 fn indent_choices(doc: &str) -> String {
     const OLD: &str = r#"<w:tblW w:type="pct" w:w="5000" />"#;
     let new = format!(r#"<w:tblW w:type="pct" w:w="4740" /><w:tblInd w:w="{}" w:type="dxa" />"#, twip(9.0));
@@ -407,6 +408,13 @@ fn indent_choices(doc: &str) -> String {
         let t = &rest[i..];
         let cell_end = t.find("</w:tc>").unwrap_or(t.len());
         let first = &t[..cell_end];
+        let is_question = first.contains(r#"w:val="HeduCauSo"#);
+        if is_question {
+            const KEEP: &str = r#"<w:pStyle w:val="HeduCau" />"#;
+            out.push_str(&first.replacen(KEEP, &format!(r#"{KEEP}<w:keepNext w:val="0"/>"#), 1));
+            rest = &t[cell_end..];
+            continue;
+        }
         let is_choice = first.contains(r#"w:val="HeduNhan"#) || first.contains(r#"w:val="HeduDung"#);
         match t.find(OLD) {
             Some(j) if is_choice && j < cell_end => {
@@ -609,6 +617,35 @@ mod tests {
         let _ = fs::remove_dir_all(&d);
     }
 
+    /// \shortans[oly], \choice[2], \choiceTF[t]: thiếu khai tham số tuỳ chọn thì đề học sinh in ra "oly]2132" (lộ đáp án) và mất phương án.
+    #[test]
+    fn tham_so_tuy_chon_khong_lo_dap_an() {
+        for (m, n) in [("choice", 5), ("choiceTF", 5), ("shortans", 2)] {
+            assert!(PRE.contains(&format!("\\newcommand{{\\{m}}}[{n}][]")), "{m}");
+        }
+        let d = std::env::temp_dir().join(format!("hedu-word-tuychon-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&d);
+        fs::create_dir_all(&d).unwrap();
+        // máy không có Pandoc (CI) thì chỉ kiểm phần khai lệnh ở trên
+        if find_pandoc(&d).is_some() {
+            let body = r"\begin{ex}Một.\choice[2]{\True PAa}{PAb}{PAc}{PAd}\end{ex}\begin{ex}Hai.\shortans[oly]{2132}\loigiai{\begin{itemchoice}\itemch {\bf Sai}. LGa\itemch LGb\end{itemchoice}}\end{ex}";
+            let xml = |teacher: bool| {
+                let inp = WordIn { code: "101".into(), dest_dir: d.to_string_lossy().into(), solution: teacher, mark: teacher, print: false, suffix: String::new(), body: body.into(), figures: vec![], theme: None };
+                let o = export_word_draft(&d, &[], &inp).unwrap();
+                let mut z = zip::ZipArchive::new(fs::File::open(o.path).unwrap()).unwrap();
+                let mut s = String::new();
+                std::io::Read::read_to_string(&mut z.by_name("word/document.xml").unwrap(), &mut s).unwrap();
+                s
+            };
+            let hs = xml(false);
+            assert!(!hs.contains("2132") && !hs.contains("oly") && !hs.contains("[[T]]") && !hs.contains("LGa"));
+            assert!(["PAa", "PAb", "PAc", "PAd"].iter().all(|p| hs.contains(p)));
+            let gv = xml(true);
+            assert!(["2132", "Sai", "LGa", "LGb"].iter().all(|p| gv.contains(p)) && !gv.contains("oly"));
+        }
+        let _ = fs::remove_dir_all(&d);
+    }
+
     #[test]
     fn doc_canh_bao_tu_stderr() {
         let w = warnings_of("x\nHEDU-CANH-BAO lệnh \\foo\nHEDU-CANH-BAO lệnh \\foo\nHEDU-CANH-BAO lệnh \\bar\n");
@@ -640,6 +677,9 @@ mod tests {
         let ti = indent_choices(tb);
         assert_eq!(ti.matches("w:tblInd").count(), 1);
         assert_eq!(ti.matches(r#"w:w="5000""#).count(), 1);
+        let side = r#"<w:tbl><w:tblPr><w:tblW w:type="pct" w:w="5000" /></w:tblPr><w:tr><w:tc><w:p><w:pPr><w:pStyle w:val="HeduCau" /></w:pPr><w:r><w:rStyle w:val="HeduCauSo" /></w:r></w:p><w:p><w:r><w:rStyle w:val="HeduNhan" /></w:r></w:p></w:tc></w:tr></w:tbl>"#;
+        let sd = indent_choices(side);
+        assert!(!sd.contains("tblInd") && sd.contains(r#"<w:keepNext w:val="0"/>"#) && sd.ends_with("</w:tbl>"));
         let f = footer_xml(&t, "1F55A4");
         assert!(f.contains("Mã đề 04") && f.contains(" NUMPAGES ") && !f.contains("rIdHeduDecorFoot"));
     }

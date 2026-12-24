@@ -29,3 +29,7 @@ t('báo lệnh lạ ngoài công thức, bỏ qua lệnh đã biết, công th�
   const body = '\\begin{ex}\nThử \\dongcham{3} $\\frac{1}{2}\\mathscr{A}$ \\textbf{đậm} % \\anloigiai\n\\choice{$1$}{$2$}{$3$}{$4$}\n\\vspace{2cm}\n\\end{ex}';
   assert.deepEqual(strangeCommands(body), ['dongcham']);
 });
+t('\\centering{hình} không làm mất hình', () => {
+  const { body } = prepareBody('\\centering{\\begin{tikzpicture}\\end{tikzpicture}}');
+  assert.ok(body.startsWith('{\\includegraphics'));
+});

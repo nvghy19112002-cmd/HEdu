@@ -9,6 +9,7 @@ import type { Question, Taxonomy } from './types';
 import { extractDecls, evidenceOf, fileOf, type DeclKind } from './packages';
 import { KHAIBAOCHUNG_TEX } from './texproject.template';
 import { heduFiles } from './hedusty';
+import { oneEol } from './examgen';
 
 /** Tệp đi kèm do app Windows chép vào thư mục (khớp danh sách nhúng trong src-tauri/src/support.rs). */
 export const BUNDLED_FILES = ['ex_test.sty', 'ex_tkz-euclide.sty', 'tkz-linknodes.sty', 'tkz-tab-vn.sty', 'twemojis.sty', 'shared-content.tex'] as const;
@@ -18,7 +19,7 @@ export interface ProjectFile { path: string; text: string }
 /** Kiểu 1: nguyên văn từng câu, cách nhau đúng một dòng trống. Không tiêu đề; chỉ câu cũ chưa có ID được thêm `%[ID]` theo vị trí (idsync.latexForExport). */
 export function verbatimTex(qs: readonly Question[], tax: Taxonomy = getTaxonomy()): string {
   const pre = mergePreambles(qs.map((q) => q.preamble));
-  return (pre ? pre + '\n\n' : '') + qs.map((q) => latexForExport(q, tax)).join('\n\n') + '\n';
+  return oneEol((pre ? pre + '\n\n' : '') + qs.map((q) => latexForExport(q, tax)).join('\n\n') + '\n');
 }
 
 export const MAIN_TEX = `\\documentclass[12pt,a4paper,twoside]{book}

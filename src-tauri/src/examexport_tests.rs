@@ -324,3 +324,16 @@ fn ban_tot_cua_cac_tep_chinh_khong_ghi_de_nhau() {
     assert!(examcompile::last_good_slot(&root, id, "de", "../x").is_none(), "khoá có ký tự lạ bị từ chối");
     let _ = fs::remove_dir_all(&root);
 }
+
+#[test]
+fn ma_loi_noi_ro_cau_thu_may() {
+    let tex = "% đầu\n\\caulc\n\n\\begin{ex}\nA\n\\end{ex}\n\n\\begin{ex}\nB\n\\loigiai{\n}\n\\end{ex}\n";
+    assert_eq!((question_at(tex, 2), question_at(tex, 5), question_at(tex, 11)), (None, Some(1), Some(2)));
+    let d = tmp("lido");
+    fs::write(d.join("de-101.tex"), tex).unwrap();
+    let diag = examcompile::Diag { severity: "error".into(), file: Some("de-101.tex".into()), line: Some(11), in_project: true, message: "Undefined control sequence.".into(), context: vec![] };
+    let r = examcompile::CompileOut { message: "chung".into(), diagnostics: vec![diag], ..Default::default() };
+    assert_eq!(fail_reason(&d, "101", &r), "câu thứ 2 trong đề có lỗi LaTeX: Undefined control sequence. (tệp de-101.tex, dòng 11)");
+    assert_eq!(fail_reason(&d, "102", &r), "chung", "lỗi không thuộc tệp của mã này thì giữ câu báo chung");
+    let _ = fs::remove_dir_all(d);
+}

@@ -606,6 +606,9 @@ export function keyTex(v: Variant): string {
   return L.join('\n') + '\n';
 }
 
+/** Câu nhập từ tệp Windows còn giữ \r\n; ghép với dòng \n của HEdu thì tệp lẫn hai kiểu xuống dòng. TeX đọc như nhau nên thống nhất \n. */
+export const oneEol = (s: string): string => s.replace(/\r\n?/g, '\n');
+
 /** Một mã đề: tiêu đề bằng môi trường `name` của khaibaochung, từng phần bằng \caulc/\cauds/\caukq/\cautl, câu chép nguyên văn. */
 /** Định nghĩa riêng của các câu trong mã đề (macro từ đầu tệp nguồn), gộp và bỏ trùng; rỗng nếu không câu nào có. */
 export const ownDefs = (v: Variant): string[] => { const m = mergePreambles(PARTS.flatMap((p) => v.parts[p].map((s) => s.q.preamble))); return m ? [m] : []; };
@@ -628,7 +631,7 @@ export function variantTex(info: ExamInfo, v: Variant): string {
   }
   // Dòng HẾT (hedu.sty); đề dùng khai báo cũ không có lệnh này thì bỏ qua. Chân trang in “Trang x/y” theo nhãn sau.
   L.push('', '\\ifdefined\\hetde\\hetde\\fi', '\\zlabel{\\made-lastpage}');
-  return L.join('\n') + '\n';
+  return oneEol(L.join('\n') + '\n');
 }
 
 export const variantFile = (code: string): string => `de-${code}.tex`;

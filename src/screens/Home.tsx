@@ -64,7 +64,7 @@ function RecentExams() {
         <div className="hexams">
           {list.slice(0, 2).map((e) => (
             <button key={e.id} type="button" className="hexam" onClick={() => open(e)}>
-              <Mini title={e.name} qs={peek[e.id] ?? []} />
+              <Mini title={e.name} qs={peek[e.id] ?? []} empty={peek[e.id]?.length === 0} />
               <b>{e.name}</b>
               <span className="hexam-i"><span className={`htag ${e.status}`}>{STATUS_LABEL[e.status]}</span>{dm(e.updatedAt)}</span>
             </button>

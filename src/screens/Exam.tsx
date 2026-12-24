@@ -18,7 +18,7 @@ import { useEffectiveOf } from '../components/IdReviewControl';
 import { IcAlert, IcCheck, IcPlus, IcRefresh, IcX } from '../components/Icons';
 import { chapters as chaptersOf, useTaxonomy } from '../lib/curriculum';
 import { allocate, brokenQuestions, candidatesFor, checkVariants, collect, keyStats, verifyAgainstOriginal, countsOf, DS_POINTS_CENTI, eligible, examFiles, fmtScore, hasControlChars, LOST_LABEL, rowMatches, makeVariants, PART_NAME, PARTS, partOf, POLICY_LABEL, reconcile, sourceHashes, specJson, totalCenti, variantFile, verified, type PartKey, type Policy, type Row, type Slot } from '../lib/examgen';
-import { confirmRow, effectiveRows, lastGrade, loadDraft, newRowId, rescopeRow, rowsFromPick, saveDraft, scopeLabel, scopeParts, template2025, draftSig as sigOf, draftTitle, isBlank, isUnsaved, loadShelf, removeParked, switchDraft, type Draft } from '../lib/examdraft';
+import { subjectFor, confirmRow, effectiveRows, lastGrade, loadDraft, newRowId, rescopeRow, rowsFromPick, saveDraft, scopeLabel, scopeParts, template2025, draftSig as sigOf, draftTitle, isBlank, isUnsaved, loadShelf, removeParked, switchDraft, type Draft } from '../lib/examdraft';
 import { avoidSet, avoidedFor, buildIndex, lockedUsed, scanUsage, traceOf, usageSig, usedAtLabel } from '../lib/examusage';
 import { parseExTest } from '../lib/extest';
 import { createFromFiles, toSource } from '../lib/examsources';
@@ -170,6 +170,8 @@ function ExamEditor({ pick, onSwitch }: { pick?: string[]; onSwitch(cur: Draft, 
   const rows = useMemo(() => effectiveRows(d.rows, tax), [d.rows, tax]);
   // ma trận theo từng câu: dòng nhiều câu (bản nháp cũ, mẫu, câu đưa từ Ngân hàng) được tách thành từng câu
   useEffect(() => { const e = expandRows(d.rows, d.locked, newRowId); if (e.changed) setD((x) => ({ ...x, rows: e.rows, locked: e.locked })); }, [d.rows, d.locked]);
+  // chỉ chạy khi cấu trúc đổi, để không giành với lúc thầy cô đang gõ ô Môn
+  useEffect(() => { setD((x) => { const subject = subjectFor(x.info.subject, x.rows, tax); return subject === x.info.subject ? x : { ...x, info: { ...x.info, subject } }; }); }, [d.rows, tax]);
   /** Tự chọn: chỉ các câu giáo viên đã chọn (khóa) vào đề; ô chưa chọn để trống, không để máy điền */
   const allocRows = useMemo(() => (d.mode === 'manual' ? rows.filter((r) => d.locked[r.id]?.length) : rows), [rows, d.mode, d.locked]);
   const unchosen = rows.length - allocRows.length;

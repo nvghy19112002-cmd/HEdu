@@ -255,6 +255,7 @@ export function ExamExportDialog({ id, name, onClose, onToast }: { id: string; n
                     {kind === 'giao-vien' && <label className="sw">Kèm PDF lời giải từng mã (dịch thêm một lượt mỗi mã)<input type="checkbox" checked={sol} disabled={busy} onChange={(e) => setSol(e.target.checked)} /></label>}
                     {busy && prog && <p role="status" aria-live="polite">{phaseText(prog)}</p>}
                     {out && <p role="status" className={out.ok ? 'okmark' : 'te-bad'}>{summarize(out)}</p>}
+                    {out?.results.filter((r) => r.status === 'failed' && r.message).map((r) => <p key={r.code} className="xl-meta"><b>Mã {r.code}</b>: {r.message}</p>)}
                   </div>
                 )}
                 {tile === 'word' && (

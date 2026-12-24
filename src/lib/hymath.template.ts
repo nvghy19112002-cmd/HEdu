@@ -8,7 +8,12 @@ export const HYMATH_CORE: Readonly<Record<string, string>> = {
 \input{hymath-core.tex}
 \usepackage{graphicx,multicol,mathrsfs,totpages}
 \usepackage{tkz-tab,tkz-euclide}
-\usetikzlibrary{shapes.geometric,arrows,arrows.meta,intersections,positioning}
+\usetikzlibrary{shapes.geometric,arrows,arrows.meta,intersections,positioning,shadows}
+% Lệnh hay gặp trong câu cũ mà các gói trên không có.
+\providecommand{\Bbb}{\mathbb}
+\providecommand{\wideparen}[1]{\overset{\frown}{#1}}
+% Dấu \\ thừa ở đầu đoạn là vô hại, đừng để nó chặn cả đề ra PDF.
+\makeatletter\let\@nolnerr\relax\makeatother
 \IfFileExists{fontawesome5.sty}{\usepackage{fontawesome5}}{\providecommand{\faPenNib}{\ensuremath{\triangleright}}}
 % Toàn bộ định nghĩa macro người dùng từ caidat gốc được giữ dưới đây.
 \newcommand{\heva}[1]{\left\{\begin{aligned}#1\end{aligned}\right.}
@@ -167,7 +172,7 @@ export const HYMATH_CORE: Readonly<Record<string, string>> = {
 \@namedef{ver@amsfonts.sty}{2013/01/14 v3.01 provided by unicode-math}
 \makeatother
 \usepackage{ex_test}
-\usepackage{enumitem,needspace}
+\usepackage[shortlabels]{enumitem}\usepackage{needspace}
 \IfFileExists{\ThemeFile}{\input{\ThemeFile}}{\PackageError{HyMath}{Missing theme file: \ThemeFile}{Check ThemeFile in dethi.tex.}}
 \ifExamColor
 \colorlet{ExamAccent}{ThemeBase}\colorlet{ExamSecondary}{ThemeSecondary}\colorlet{ExamLight}{ThemeBase!6!white}
