@@ -3,6 +3,7 @@
 import type { Line } from './emit';
 import { flatten, type Prim, type Pt, type Seg } from './read';
 import type { Net } from './stroke';
+import { chepRa, danVao } from './sua';
 import { circleOf, clone, DEF, dot, evalFig, footK, is3d, lerp, meets, planeCorners, roots, solidOf, vlen, vsub, type Builder, type Fig, type Geo, type Obj, type V3, type Vals } from './scene';
 import { steps, type Tool } from './tools';
 
@@ -41,17 +42,31 @@ export function model(g: Geo, q: Pt, z = 0): V3 {
   const byY = Math.abs(g.uy[0]) >= Math.abs(g.ux[0]), t = sol(byY ? g.uy : g.ux, g.uz, x, y) ?? [0, 0]; return byY ? [0, t[0], t[1]] : [t[0], 0, t[1]];
 }
 const rd = (x: number, k: number) => { const r = Math.round(x * k) / k; return r === 0 ? 0 : r; };
-/** làm tròn: gần nút lưới thì vào nút lưới */
-function lattice(g: Geo, m: V3, tol: number, snap: boolean): V3 {
+/** điểm đang hiện dùng để gióng; `skip` = điểm đang kéo, bỏ nó và mọi điểm chạy theo nó */
+const moc = (g: Geo, skip?: string) => g.f.objs.filter((o) => o.k === 'pt' && !o.v.giau && o.v.ch !== 0 && Number.isFinite(g.P(o.id)[0]) && !(skip && (o.id === skip || roots(g.f, o.id).includes(skip) || phu(g, o.id, skip)))).map((o) => g.P(o.id));
+const phu = (g: Geo, id: string, tu: string): boolean => (g.o.get(id)?.r ?? []).some((r) => r === tu || phu(g, r, tu));
+/** đường gióng ngang và dọc từ `at` tới điểm gần nhất cùng hàng, cùng cột (trang phẳng) */
+export function giong(g: Geo, at: V3, skip?: string): [Pt, Pt][] {
+  if (is3d(g.f)) return []; const out: [Pt, Pt][] = [], l = moc(g, skip);
+  for (const i of [0, 1] as const) { const c = l.filter((p) => Math.abs(p[i] - at[i]) < 1e-6 && Math.abs(p[1 - i] - at[1 - i]) > 1e-6).sort((a, b) => Math.abs(a[1 - i] - at[1 - i]) - Math.abs(b[1 - i] - at[1 - i]))[0]; if (c) out.push([paper(g, c), paper(g, at)]); }
+  return out;
+}
+/** giữ Shift: khoá hướng theo bội 15° tính từ điểm vừa đặt, độ dài chẵn nửa cm khi đang bắt điểm */
+export function khoaHuong(from: Pt, q: Pt, snap: boolean): Pt { const a = Math.round(Math.atan2(q[1] - from[1], q[0] - from[0]) * 12 / Math.PI) * Math.PI / 12, l = Math.hypot(q[0] - from[0], q[1] - from[1]), L = snap ? Math.max(0.5, Math.round(l * 2) / 2) : l; return [from[0] + L * Math.cos(a), from[1] + L * Math.sin(a)]; }
+/** làm tròn: gần nút lưới thì vào nút lưới, gần thẳng hàng với điểm khác thì gióng theo điểm đó */
+function lattice(g: Geo, m: V3, tol: number, snap: boolean, skip?: string): V3 {
   if (!snap) return m.map((x) => rd(x, 100)) as V3;
   const st = g.f.kind === 'oxy' ? g.f.ax.step / 2 : 0.5, at = m.map((x) => rd(Math.round(x / st) * st, 1000)) as V3, a = paper(g, at), b = paper(g, m);
-  return Math.hypot(a[0] - b[0], a[1] - b[1]) < tol * 1.3 ? at : (m.map((x) => rd(x, 10)) as V3);
+  const nut = Math.hypot(a[0] - b[0], a[1] - b[1]) < tol * 1.3, r = nut ? at.slice() as V3 : m.map((x) => rd(x, 10)) as V3;
+  if (!is3d(g.f)) for (const i of [0, 1] as const) { const u = (i ? g.f.ax.uy : g.f.ax.ux) * g.f.scale, c = moc(g, skip).map((p) => p[i]).sort((x, y) => Math.abs(x - m[i]) - Math.abs(y - m[i]))[0]; if (c !== undefined && Math.abs(c - m[i]) * u < tol * 0.7 && (!nut || Math.abs(c - m[i]) < Math.abs(at[i] - m[i]))) r[i] = c; }
+  return r;
 }
 
 export type Edge = { a: string; b: string; id: string; k0: number; k1: number };
 export function edgesOf(g: Geo): Edge[] {
   const out: Edge[] = [], ok = (i: string) => Number.isFinite(g.P(i)[0]), add = (a: string, b: string, id: string, k0 = 0, k1 = 1) => { if (a !== b && ok(a) && ok(b)) out.push({ a, b, id, k0, k1 }); };
   for (const o of g.f.objs) {
+    if (o.v.giau) continue;
     if (o.k === 'seg') { const l = vlen(vsub(g.P(o.r[1]), g.P(o.r[0]))) || 1; add(o.r[0], o.r[1], o.id, -(o.v.e0 ?? 0) / l, 1 + (o.v.e1 ?? 0) / l); }
     else if (o.k === 'poly') o.r.forEach((a, i) => add(a, o.r[(i + 1) % o.r.length], o.id)); else if (o.k === 'gap') o.r.slice(1).forEach((b, i) => add(o.r[i], b, o.id));
     else if (o.k === 'khoi') { const s = new Set<string>(); for (const F of o.v.F as number[][]) F.forEach((i, j) => { const n = F[(j + 1) % F.length], key = i < n ? `${i}-${n}` : `${n}-${i}`; if (!s.has(key)) { s.add(key); add(o.r[i], o.r[n], o.id); } }); }
@@ -67,7 +82,7 @@ export function facesAt(g: Geo, q: Pt): Face[] {
     let d = 0; if (d3) { const [a, b, e] = l, D = (b[0] - a[0]) * (e[1] - a[1]) - (b[1] - a[1]) * (e[0] - a[0]); if (Math.abs(D) < 1e-6) return; const u = ((q[0] - a[0]) * (e[1] - a[1]) - (q[1] - a[1]) * (e[0] - a[0])) / D, w = ((b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0])) / D; d = dot(lerp(lerp(P[0], P[1], u), vsub(P[2], vsub(P[0], lerp(P[0], P[1], u))), w), g.eye); }
     out.push({ r, id, d, ar: area(l) });
   };
-  for (const o of g.f.objs) if (o.k === 'poly') add(o.r, o.id); else if (o.k === 'khoi') for (const F of o.v.F as number[][]) add(F.map((i) => o.r[i]), o.id); else if (o.k === 'mp') add(o.r, o.id, planeCorners(o, g));
+  for (const o of g.f.objs) if (o.v.giau) continue; else if (o.k === 'poly') add(o.r, o.id); else if (o.k === 'khoi') for (const F of o.v.F as number[][]) add(F.map((i) => o.r[i]), o.id); else if (o.k === 'mp') add(o.r, o.id, planeCorners(o, g));
   return out.sort((a, b) => (d3 ? b.d - a.d : 0) || a.ar - b.ar);
 }
 
@@ -76,7 +91,7 @@ export type Spot = { id: string } | { d: string; r: string[]; v: Vals; at: V3; n
 export const posOf = (g: Geo, s: Spot): V3 => ('id' in s ? g.P(s.id) : s.at);
 const far = (a: Pt, b: Pt) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 export function pointAt(g: Geo, q: Pt, tol: number): string | null {
-  let best: string | null = null, m = tol; for (const o of g.f.objs) if (o.k === 'pt') { const p = g.P(o.id); if (!Number.isFinite(p[0])) continue; const d = far(paper(g, p), q) * (o.v.ch === 0 && o.v.te === 0 ? 1.6 : 1); if (d < m) { m = d; best = o.id; } } return best;
+  let best: string | null = null, m = tol; for (const o of g.f.objs) if (o.k === 'pt' && !o.v.giau) { const p = g.P(o.id); if (!Number.isFinite(p[0])) continue; const d = far(paper(g, p), q) * (o.v.ch === 0 && o.v.te === 0 ? 1.6 : 1); if (d < m) { m = d; best = o.id; } } return best;
 }
 const CURVE = new Set(['circ', 'cung', 'quat', 'elip', 'hyp', 'parab', 'cong', 'ham']);
 /** điểm sẽ được đặt khi bấm ở `q`: điểm có sẵn, giao điểm, điểm trên nét, trên mặt khối, hoặc điểm tự do */
@@ -161,7 +176,7 @@ export function aim(g: Geo, t: Tool, s: Pick): { l: Pt[][]; ids: string[] } {
 export function dragPoint(f0: Fig, g: Geo, id: string, q: Pt, o: Opt, lift = false): Fig | null {
   const x = g.o.get(id)!, D = DEF[x.v.d], p = x.r.map((i) => g.P(i)), d3 = is3d(f0), now = g.P(id); if (!D?.drag && x.v.d !== 'ma') return null;
   let t: V3; const foot2 = (a: V3, b: V3) => { const A = paper(g, a), B = paper(g, b), dx = B[0] - A[0], dy = B[1] - A[1]; return ((q[0] - A[0]) * dx + (q[1] - A[1]) * dy) / (dx * dx + dy * dy || 1); };
-  if (!d3) t = x.v.d === 'td' || x.v.d === 'ma' || x.v.d === 'dich' ? lattice(g, model(g, q), o.tol, o.snap) : model(g, q);
+  if (!d3) t = x.v.d === 'td' || x.v.d === 'ma' || x.v.d === 'dich' ? lattice(g, model(g, q), o.tol, o.snap, id) : model(g, q);
   else if (x.v.d === 'chia') t = lerp(p[0], p[1], foot2(p[0], p[1])); else if (x.v.d === 'ss') { const e = vsub(p[2], p[1]), b = p[0].map((c, i) => c + e[i]) as V3; t = lerp(p[0], b, foot2(p[0], b)); }
   else if (x.v.d === 'bary') { const w = onFace(g, x.r, q); if (!w) return null; t = DEF.bary.ev(p, w, g, x)!; } else if (x.v.d === 'tren') t = onCircle3(g, x.r[0], q) ?? now;
   else if (lift || (x.v.d === 'dich' && !x.v.x && !x.v.y)) { const a = paper(g, now), u = g.uz[1] * f0.scale; if (Math.abs(u) < 0.05) return null; const z = now[2] + (q[1] - a[1]) / u; t = [now[0], now[1], o.snap && Math.abs(z - Math.round(z * 2) / 2) * f0.scale < o.tol ? Math.round(z * 2) / 2 : rd(z, 10)]; }
@@ -183,13 +198,7 @@ export function dragLabel(f0: Fig, g: Geo, id: string, q: Pt): Fig {
 /** kéo vành: đổi bán kính gõ số của đường tròn, mặt cầu */
 export const radiusAt = (g: Geo, id: string, q: Pt, snap: boolean): number | null => { const o = g.o.get(id); if (!o || !['circ', 'cau'].includes(o.k) || o.r.length > 1 || o.v.dt || (is3d(g.f) && o.k === 'circ')) return null; const c = paper(g, g.P(o.r[0])), r = far(c, q) / (g.f.scale * (is3d(g.f) ? 1 : g.f.ax.ux)); return Math.max(0.1, rd(r, snap ? 10 : 100)); };
 /** bản sao đứng riêng, lệch một chút */
-export function duplicate(f0: Fig, g: Geo, ids: readonly string[]): { f: Fig; ids: string[] } {
-  const f = clone(f0), out: string[] = [], map = new Map<string, string>(), id = (p: string) => `${p}${f.nid++}`, used = new Set(f.objs.filter((o) => o.k === 'pt').map((o) => String(o.v.n)));
-  const name = (n: string) => { let m = `${n}'`; while (used.has(m)) m += "'"; used.add(m); return m; };
-  const pt = (i: string) => { let q = map.get(i); if (!q) { const p = g.P(i), o = g.o.get(i)!; q = id('p'); map.set(i, q); f.objs.push({ id: q, k: 'pt', r: [], v: { d: 'td', x: rd(p[0] + 0.5, 1000), y: rd(p[1] - 0.5, 1000), z: rd(p[2], 1000), n: name(String(o.v.n)), ch: o.v.ch, te: o.v.te }, st: { ...o.st } }); } return q; };
-  for (const i of ids) { const o = f0.objs.find((x) => x.id === i); if (!o) continue; if (o.k === 'pt') { out.push(pt(i)); continue; } const v: Vals = structuredClone(o.v); for (const k of ['mp', 'dt']) if (Array.isArray(v[k])) v[k] = (v[k] as string[]).map(pt); if (v.qua) v.qua = pt(v.qua); if (v.x !== undefined) { v.x += 0.5; v.y -= 0.5; } const r = o.r.map(pt), n = id('o'); f.objs.push({ id: n, k: o.k, r, v, st: { ...o.st } }); out.push(n); }
-  return { f, ids: out };
-}
+export function duplicate(f0: Fig, g: Geo, ids: readonly string[]): { f: Fig; ids: string[] } { const r = danVao(f0, chepRa(f0, g, ids), 0.5); return typeof r === 'string' ? { f: f0, ids: [...ids] } : r; }
 /** nét vẽ tay đã nhận dạng → đối tượng; đầu nét và đỉnh bắt vào điểm / nét có sẵn */
 export function drawNet(b: Builder, v: View, n: Net, o: Opt): string {
   const g0 = () => evalFig(b.f), at = (q: Pt) => place(b, spotAt(g0(), v, q, o));

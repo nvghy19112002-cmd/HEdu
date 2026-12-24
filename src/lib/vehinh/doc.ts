@@ -2,6 +2,8 @@
 import { BBT0, bbtTex, type Bbt } from './bbt';
 import { bdMau, bdTex, type Bd } from './chart';
 import { AXES_ID, codeOf, KIND, type Line } from './emit';
+import { applyCode, refreshMa } from './edit';
+import { splitTop } from './read';
 import { newFig, type Fig, type FigId } from './scene';
 import { CAY_MAU, cayTex, type Cay } from './tree';
 
@@ -21,6 +23,25 @@ export function pageCode(t: Trangs, k: Trang): { text: string; tags: Line[] } {
   if (own !== undefined) return plain(own); if (k === 'bbt') return plain(bbtTex(t.bbt.m).text);
   const tags = k === 'bd' ? bdTex(t.bd.m) : cayTex(t.cay.m); return { text: tags.map((l) => l.s).join('\n'), tags };
 }
+
+/** góc nhìn suy từ ba vectơ x=…, y=…, z=… mà HEdu ghi ở đầu hình không gian; null = không phải kiểu của HEdu */
+function gocNhin(opt: string): Fig['view'] | null {
+  const o = new Map(splitTop(opt).map((t) => { const i = t.indexOf('='); return [t.slice(0, i).trim(), t.slice(i + 1).replace(/[{}()\s]|cm/g, '').split(',').map(Number)] as const; })), x = o.get('x'), y = o.get('y'), z = o.get('z');
+  if (![x, y, z].every((v) => v?.length === 2 && v.every(Number.isFinite))) return null; const gan = (p: number[], q: number[]) => p.every((v, i) => Math.abs(v - q[i]) < 0.004), D = Math.PI / 180;
+  if (gan([...x!, ...y!, ...z!], [-0.5, -0.42, 1, 0, 0, 1])) return { a: 20, b: 18, sgk: true };
+  const a = Math.atan2(-x![0], y![0]), b = Math.atan2(-(x![1] * Math.cos(a) + y![1] * Math.sin(a)), z![1]), v = { a: Math.round(a / D), b: Math.round(b / D), sgk: false }, A = v.a * D, B = v.b * D;
+  return gan([...x!, ...y!, ...z!], [-Math.sin(A), -Math.cos(A) * Math.sin(B), Math.cos(A), -Math.sin(A) * Math.sin(B), 0, Math.cos(B)]) ? v : null;
+}
+export const khoiTikz = (t: string): string | undefined => /\\begin\{tikzpicture\}[\s\S]*?\\end\{tikzpicture\}/.exec(t)?.[0];
+/** mở một khối tikzpicture có sẵn: chọn trang hợp với nó, lệnh nào không hiểu thì giữ nguyên văn */
+export function moMa(ma: string, uu?: Trang): Doc {
+  const d = newDoc(); if (/\\tkzTab/.test(ma)) { d.trang = 'bbt'; d.t.bbt = { ...d.t.bbt, ma }; return d; }
+  const opt = /\\begin\{tikzpicture\}\s*\[((?:[^[\]]|\[[^\]]*\])*)\]/.exec(ma)?.[1] ?? '', nhin = gocNhin(opt), k: FigId = nhin ? (uu === 'oxyz' ? 'oxyz' : 'kg') : uu === 'oxy' ? 'oxy' : 'phang';
+  const f = newFig(k); f.ax.on = false; if (nhin) f.view = nhin; const la = splitTop(opt).filter((t) => /^\s*[xyz]\s*=/.test(t)).map((t) => t.trim()), t = nhin || !la.length ? ma : ma.replace(opt, () => splitTop(opt).filter((x) => !/^\s*[xyz]\s*=/.test(x)).join(','));
+  let g = applyCode(f, codeOf(f).tags, t); if (!nhin && la.length) g.hx = [...la, ...(g.hx ? [g.hx] : [])].join(', '); g = refreshMa(g, codeOf(g).text); d.trang = k; (d.t as unknown as Record<string, unknown>)[k] = g; return d;
+}
+/** bảy trang còn nguyên như lúc mới mở: khỏi cất */
+export const trangTrang = (d: Doc): boolean => JSON.stringify(d.t) === JSON.stringify(newDoc().t);
 
 const rec = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x);
 /** kiểm tra một hình đọc từ tệp: đúng khuôn và sinh được mã; phần thiếu lấy theo hình mới */

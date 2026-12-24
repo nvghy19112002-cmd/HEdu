@@ -2,14 +2,14 @@
 import { useEffect, useState } from 'react';
 import { TOOLS } from '../../lib/vehinh/tools';
 import { IcX } from '../Icons';
+import { bare } from './Nhap';
 
 export type Phim = Record<string, string>;
 export const PHIM0: Phim = { chon: 'V', but: 'B', tay: 'E', doan: 'S', dagiac: 'D', duongcao: 'H' };
 const KEY = 'hedu.vehinh.phim', LENH: [string, string][] = [['chon', 'Chọn'], ['but', 'Bút vẽ tay'], ['tay', 'Tẩy']];
 export const docPhim = (): Phim => { try { const x = JSON.parse(localStorage.getItem(KEY) ?? '') as unknown; return x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x as object).filter((e): e is [string, string] => typeof e[1] === 'string')) : PHIM0; } catch { return PHIM0; } };
 export const luuPhim = (p: Phim) => { try { localStorage.setItem(KEY, JSON.stringify(p)); } catch { /* chỉ mất tuỳ chọn phím */ } };
-const CO_DINH: [string, string][] = [['Ctrl Z', 'Hoàn tác'], ['Ctrl Y', 'Làm lại'], ['Ctrl S', 'Lưu tệp hình'], ['Ctrl D', 'Nhân đôi'], ['Ctrl A', 'Chọn tất cả'], ['Delete', 'Xoá hình đang chọn'], ['Enter', 'Kết thúc dãy điểm (đa giác, gấp khúc)'], ['Esc', 'Bỏ bước đang dựng, về Chọn'], ['Mũi tên', 'Dời hình đang chọn 0,1 cm (kèm Shift: 1 cm)'], ['Shift + bấm', 'Chọn thêm hình'], ['Shift + kéo', 'Quét chọn nhiều hình; trong không gian: kéo điểm theo chiều cao'], ['Phím cách + kéo', 'Dời tờ giấy'], ['Lăn chuột', 'Phóng to, thu nhỏ']];
-const bare = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase();
+const CO_DINH: [string, string][] = [['Ctrl Z', 'Hoàn tác'], ['Ctrl Y', 'Làm lại'], ['Ctrl S', 'Lưu tệp hình'], ['Ctrl C, X, V', 'Chép, cắt, dán (chép ra ngoài thành mã TikZ; dán được cả mã TikZ)'], ['Ctrl D', 'Nhân đôi'], ['Ctrl A', 'Chọn tất cả'], ['Delete', 'Xoá hình đang chọn'], ['F2 hoặc bấm đúp', 'Sửa nhanh tên, nhãn, công thức'], [']  và  [', 'Đưa lên trên cùng, xuống dưới cùng'], ['Bấm phải', 'Menu lệnh của hình dưới con trỏ'], ['/', 'Tìm công cụ'], ['0', 'Vừa khung'], ['Enter', 'Kết thúc dãy điểm (đa giác, gấp khúc)'], ['Esc', 'Bỏ bước đang dựng, về Chọn'], ['Mũi tên', 'Dời hình đang chọn 0,1 cm (kèm Shift: 1 cm)'], ['Shift + bấm', 'Chọn thêm hình'], ['Shift khi đang dựng', 'Khoá hướng theo bội 15 độ (trang phẳng)'], ['Shift + kéo', 'Quét chọn nhiều hình; trong không gian: kéo điểm theo chiều cao'], ['Phím cách + kéo', 'Dời tờ giấy'], ['Lăn chuột', 'Phóng to, thu nhỏ']];
 
 export function PhimTat({ phim, on, onClose }: { phim: Phim; on(p: Phim): void; onClose(): void }) {
   const [q, setQ] = useState(''), [cho, setCho] = useState<string | null>(null), rows: [string, string, string][] = [...LENH.map(([a, b]) => [a, b, 'Chung'] as [string, string, string]), ...TOOLS.map((t) => [t.id, t.n, t.g] as [string, string, string])], hien = rows.filter((r) => bare(`${r[1]} ${r[2]} ${phim[r[0]] ?? ''}`).includes(bare(q.trim())));

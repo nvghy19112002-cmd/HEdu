@@ -8,7 +8,8 @@ import { ExamTree } from '../components/ExamTree';
 import { KhoHinhPanel } from '../components/KhoHinhPanel';
 import { KhoThumb, type ThumbResult } from '../components/KhoThumb';
 import { KhoHinhGiong, KhoQuetNen } from '../components/KhoCongCu';
-import { FigureBuilder } from '../components/FigureBuilder';
+import { KhoSaveDialog } from '../components/KhoDialogs';
+import { VeHinhChen } from './VeHinh';
 import { startDrag } from '../lib/examdrag';
 import { NO_SELECTION, clickSelect, pruneSelection, runBatch, selectAll, type Selection } from '../lib/examselect';
 import { IcPlus, IcSearch, IcTree } from '../components/Icons';
@@ -125,7 +126,7 @@ function HinhDialog({ id, nodes, defaultNode, onClose, onChanged }: { id: string
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [res, setRes] = useState<ThumbResult | null>(null);
-  const [askBo, setAskBo] = useState(false);
+  const [askBo, setAskBo] = useState(false), [ve, setVe] = useState<'' | 'mo' | 'xong'>('');
 
   useEffect(() => {
     if (id === null) return;
@@ -165,6 +166,8 @@ function HinhDialog({ id, nodes, defaultNode, onClose, onChanged }: { id: string
   const thoat = () => { if (busy) return; if (dirty && !h?.da_xoa) setAskBo(true); else onClose(); };
   const draw = () => { setShown({ code: f.code, extra: f.extra }); setAgain((n) => n + 1); };
 
+  // cất hộp thoại đi khi đang vẽ: lớp của nó cao hơn màn vẽ và nó cũng nghe phím Esc
+  if (ve === 'mo') return <VeHinhChen ma={f.code} nut="Lấy mã này" onThoi={() => setVe('xong')} onXong={(code) => { setVe('xong'); setF({ ...f, code }); setShown({ code, extra: f.extra }); setAgain((n) => n + 1); }} />;
   return (<>
     <Modal wide onClose={thoat} title={<b className="kh2-dlg-t">{moi ? 'Thêm hình vào kho' : h ? h.title : 'Đang đọc…'}</b>}
       foot={<>
@@ -185,6 +188,7 @@ function HinhDialog({ id, nodes, defaultNode, onClose, onChanged }: { id: string
               : <div className="kh-thumb big"><span className="kh-thumb-wait">Dán mã TikZ rồi bấm “Vẽ thử”</span></div>}
             <div className="head-actions">
               <button type="button" className="btn btn-sm" disabled={!f.code.trim()} onClick={draw}>Vẽ thử</button>
+              {!h?.da_xoa && <button type="button" className="btn btn-sm" title="Mở hình này trong màn Vẽ hình để kéo điểm, thêm nét, đổi chữ" autoFocus={ve === 'xong'} onClick={() => setVe('mo')}>{f.code.trim() ? 'Sửa bằng công cụ vẽ' : 'Vẽ bằng công cụ'}</button>}
               {res && <span className={`kh-chip ${res.ok ? 'ok' : 'bad'}`}>{res.ok ? 'Dịch được' : 'Dịch lỗi'}</span>}
               {!moi && h && <span className="xl-meta">{h.nguon === 'nguoi-dung' ? 'Hình bạn thêm' : 'Từ kho MathHub'}{h.edited ? ' · đã sửa' : ''}{h.da_xoa ? ' · đang ở thùng rác' : ''}</span>}
             </div>
@@ -271,7 +275,7 @@ export function KhoHinhScreen() {
   const sideRef = useRef<HTMLElement>(null);
   const treeBtn = useRef<HTMLButtonElement>(null);
   const paneRef = useRef<HTMLDivElement>(null);
-  const [tool, setTool] = useState<null | 'quet' | 'giong' | 've'>(null);
+  const [tool, setTool] = useState<null | 'quet' | 'giong' | 've'>(null), [veXong, setVeXong] = useState<string | null>(null);
   /** hình đang chọn (Ctrl/Shift+bấm), để chuyển mục / bỏ vào thùng rác hàng loạt hoặc kéo cả nhóm vào mục ở cây */
   const [selection, setSelection] = useState<Selection>(NO_SELECTION);
   const [moveTo, setMoveTo] = useState('');
@@ -399,7 +403,7 @@ export function KhoHinhScreen() {
             {trash ? '← Về kho hình' : `Thùng rác${st && st.thung_rac ? ` (${nf.format(st.thung_rac)})` : ''}`}
           </button>
           <Pop menu label="Công cụ" disabled={!desktop || !st?.co}>{(close) => <>
-            <button type="button" role="menuitem" onClick={() => { close(); setTool('ve'); }}><b>Vẽ bằng công cụ…</b><small>Bảng biến thiên, bảng xét dấu, đồ thị hàm số</small></button>
+            <button type="button" role="menuitem" onClick={() => { close(); setTool('ve'); }}><b>Vẽ hình mới…</b><small>Hình phẳng, không gian, đồ thị, bảng biến thiên, biểu đồ</small></button>
             <button type="button" role="menuitem" onClick={() => { close(); setTool('quet'); }}><b>Quét nền: dịch thử cả kho</b><small>Ghi Dịch được / Dịch lỗi cho mọi hình chưa dịch</small></button>
             <button type="button" role="menuitem" onClick={() => { close(); setTool('giong'); }}><b>Tìm hình giống nhau</b><small>Chỉ khác số liệu, khoảng trắng, chú thích</small></button>
           </>}</Pop>
@@ -528,7 +532,8 @@ export function KhoHinhScreen() {
         </ConfirmDialog></DlgHost>
       )}
       {tool === 'quet' && <DlgHost><KhoQuetNen onClose={() => setTool(null)} onChanged={changed} /></DlgHost>}
-      {tool === 've' && <DlgHost><FigureBuilder onClose={() => { setTool(null); changed(); }} onSaved={(m) => { toast(m); changed(); }} /></DlgHost>}
+      {tool === 've' && <VeHinhChen nut="Lưu vào Kho" onThoi={() => setTool(null)} onXong={(c) => { setTool(null); setVeXong(c); }} />}
+      {veXong !== null && <DlgHost><KhoSaveDialog latex={veXong} stem="" name="" onClose={() => setVeXong(null)} onDone={(m) => { setVeXong(null); toast(m); changed(); }} /></DlgHost>}
       {tool === 'giong' && <DlgHost><KhoHinhGiong onClose={() => setTool(null)} onChanged={changed} /></DlgHost>}
     </>
   );

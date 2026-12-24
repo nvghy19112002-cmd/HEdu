@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { applyCode, statements } from './edit';
 import { asTex, codeOf, fullDoc, needs, widenAxes } from './emit';
-import { bbtTex, BBT0, BBT_MAU, khaoSat, khaoSat2 } from './bbt';
+import { type Bbt, bbtTex, BBT0, BBT_MAU, khaoSat, khaoSat2, xetDau } from './bbt';
 import { bdLoi, bdMau, bdTex, LOAI_BD } from './chart';
 import { cayLoi, cayTex, CAY_MAU } from './tree';
 import { fnOf, num, parse, pretty, toTex } from './expr';
@@ -11,9 +11,11 @@ import { sample, toolIcon } from './icons';
 import { MAU_KHOI, MAU_PHANG } from './mau';
 import { boundsOf, readTikz } from './read';
 import { Builder, clone, cross, dot, evalFig, newFig, normal, removeObjs, vlen, vsub, type Fig, type FigId } from './scene';
-import { isFig, newDoc, readDoc, slug, TRANG, writeDoc } from './doc';
-import { dragPoint, duplicate, edgesOf, endMany, hitsAt, moveObjs, noPick, paper, press, spotAt, viewOf } from './pick';
+import { isFig, moMa, newDoc, readDoc, slug, TRANG, trangTrang, writeDoc } from './doc';
+import { dragPoint, duplicate, edgesOf, endMany, giong, hitsAt, khoaHuong, moveObjs, noPick, paper, press, spotAt, viewOf } from './pick';
 import { nhanNet } from './stroke';
+import { catHinh, dsHinh, hinhMoi, moHinh, xoaHinh } from './kho';
+import { anHien, chepRa, danVao, maKep, suaO, thuTu } from './sua';
 import { flatten, toolOf, TOOLS, unfold } from './tools';
 import { VAT, vatCode } from './dovat';
 
@@ -103,7 +105,6 @@ ok('bút vẽ tay', () => {
   assert.equal(nhanNet(Array.from({ length: 80 }, (_, i) => [i / 15, Math.sin(i / 10)] as [number, number]))!.k, 'cong');
 });
 ok('khung bao', () => { const b = boundsOf(readTikz('\\begin{tikzpicture}\n\\draw (0,0)--(2,1);\n\\end{tikzpicture}').prims)!; near(b[2], 2, 0.05); near(b[3], 1, 0.05); });
-assert.equal(bad, 0, `${bad} nhóm kiểm thử vẽ hình không đạt`);
 /** bấm chuột lên giấy đúng như màn Vẽ hình làm */
 const giay = (f: Fig) => { const g = evalFig(f), c = codeOf(f, g), r = readTikz(c.text); return { g, v: viewOf(r.prims, c.tags) }; }, O = { tol: 0.2, snap: true };
 ok('bấm chuột: dựng đa giác, đường cao, kéo điểm, dời, nhân đôi', () => {
@@ -122,5 +123,46 @@ ok('tệp hình: lưu rồi mở lại y nguyên, tệp hỏng thì báo', () =>
   const d = newDoc(); d.ten = 'Đề thi số 1'; d.t.kg = make('kg', (b) => MAU_KHOI[0].make(b, 0, 0)); d.trang = 'kg'; assert.deepEqual(JSON.parse(JSON.stringify(readDoc(writeDoc(d)))), JSON.parse(JSON.stringify(d))); assert.equal(TRANG.filter(([t]) => isFig(t)).length, 4); assert.equal(slug(d.ten), 'de-thi-so-1'); assert.equal(slug('???'), 'hinh');
   for (const x of ['', '{}', '[]', '{"app":"khac"}', writeDoc(d).slice(0, -40), writeDoc(d).replace(/"objs":\[/, '"objs":[{"k":"la","id":1},')]) assert.throws(() => readDoc(x), Error, x.slice(0, 40));
 });
+ok('chép và dán: giữ cách dựng, tên không trùng, dán sang trang khác, mã riêng của phần chép', () => {
+  const f = make('phang', (b) => { const A = b.free(0, 3, 0, 'A'), B = b.free(-2, 0, 0, 'B'), C = b.free(3, 0, 0, 'C'); b.add('poly', [A, B, C]); use(b, 'duongcao', [[A], [B, C]]); }), g = evalFig(f), all = f.objs.filter((o) => o.k !== 'pt').map((o) => o.id), k = chepRa(f, g, all);
+  const r = danVao(f, k, 1) as { f: Fig; ids: string[] }, q = evalFig(r.f), H = r.f.objs.find((o) => o.k === 'pt' && o.v.d !== 'td' && String(o.v.n).endsWith("'"))!; assert.equal(r.ids.length, all.length); near(q.P(H.id)[0], 1); near(q.P(H.id)[1], -1); clean(codeOf(r.f).text, 'dán');
+  const names = r.f.objs.filter((o) => o.k === 'pt').map((o) => o.v.n); assert.equal(new Set(names).size, names.length); const one = chepRa(f, g, [f.objs.find((o) => o.k === 'seg')!.id]); assert.ok(one.objs.every((o) => o.k !== 'pt' || o.v.d === 'td'), 'chỉ chép đường cao thì chân đường cao thành điểm tự do');
+  const x = danVao(newFig('oxy'), k, 0) as { f: Fig }; assert.equal(x.f.objs.length, k.objs.length); assert.match(String(danVao(newFig('kg'), k, 0)), /không dán chéo/); clean(maKep(f, one), 'mã phần chép'); assert.ok(!/cycle/.test(maKep(f, one)));
+  const c = make('phang', (b) => { const O1 = b.free(0, 0, 0, 'O'), a = b.add('circ', [O1], { r: 2 }), M = b.free(3, 0, 0, 'M'), e = b.add('circ', [M], { r: 2 }); b.pt('gt', [a, e], { i: 0 }, 'P'); }), kc = chepRa(c, evalFig(c), c.objs.filter((o) => o.k === 'circ' || o.v.d === 'gt').map((o) => o.id)); assert.ok(kc.objs.some((o) => o.v.d === 'gt')); clean(codeOf((danVao(c, kc, 1) as { f: Fig }).f).text, 'giao điểm');
+});
+ok('thứ tự trên dưới, ẩn và hiện', () => {
+  const f = make('phang', (b) => { const p = [[0, 0], [3, 0], [1, 2]].map(([x, y]) => b.free(x, y)); b.add('poly', p, {}, { f: 'red' }); b.add('circ', [p[0]], { r: 1 }, { f: 'blue' }); b.pt('tren', [b.f.objs[4].id], { t: 1 }, 'N'); }), [tg, tr] = [f.objs[3].id, f.objs[4].id];
+  const t = thuTu(f, [tg], true), at = (h: Fig, i: string) => h.objs.findIndex((o) => o.id === i); assert.ok(at(t, tg) > at(t, tr)); assert.equal(t.objs.length, f.objs.length); const d = thuTu(f, [tr], false); assert.ok(at(d, tr) < at(d, tg)); for (const h of [t, d]) { h.objs.forEach((o, i) => o.r.forEach((r) => assert.ok(at(h, r) < i, 'phải đứng sau thứ nó dựa vào'))); clean(codeOf(h).text, 'thứ tự'); }
+  const a = anHien(f, [tr], true); assert.ok(!/circle \(1\)/.test(codeOf(a).text)); assert.equal(codeOf(anHien(a, [tr], false)).text, codeOf(f).text); const c2 = codeOf(a), ap = applyCode(a, c2.tags, c2.text.replace('\\draw[fill=red', '\\draw[thick, fill=red')); assert.ok(ap.objs.some((o) => o.v.giau), 'sửa mã không làm mất hình đang ẩn');
+  const k = make('kg', (b) => { const p = cube(b); b.add('seg', [p('A'), p("C'")]); }), kh = k.objs.find((o) => o.k === 'khoi')!; assert.ok(!/dashed/.test(codeOf(anHien(k, [kh.id], true)).text), 'khối ẩn không che nét khác');
+});
+ok('gióng thẳng và khoá hướng', () => {
+  const f = make('phang', (b) => { b.free(1.23, 1.23, 0, 'A'); b.free(4, 3, 0, 'B'); }), { g, v } = giay(f), s = spotAt(g, v, [1.3, 2.23], O) as { at: [number, number, number] }; near(s.at[0], 1.23); assert.equal(giong(g, s.at).length, 1);
+  near((spotAt(g, v, [1.15, 2.1], O) as { at: number[] }).at[0], 1.23, 1e-6, 'gần điểm cũ hơn nút lưới thì gióng theo điểm'); const p = khoaHuong([1, 1], [4.1, 1.3], true); near(p[0], 4); near(p[1], 1); const q = khoaHuong([0, 0], [2, 2.1], false); near(q[0], q[1]); const h = dragPoint(f, g, f.objs[1].id, [3.25, 1.3], O)!; near(h.objs[1].v.y, 1.23, 1e-6, 'kéo gần ngang hàng thì gióng theo');
+});
+ok('bảng xét dấu nhiều dòng', () => {
+  const x = xetDau('2x+1\nx-3\n(2x+1)/(x-3)'); assert.equal(x.xs.length, 4); assert.deepEqual(x.hang.map((h) => h.s.join('')), ['-++', '--+', '+-+']); assert.deepEqual(x.hang.map((h) => h.d.join(',')), ['0,t', 't,0', '0,||']); const t = bbtTex({ ...BBT0, xd: x }).text; clean(t, 'xét dấu'); assert.equal(t.split('\\tkzTabLine').length, 4);
+  assert.deepEqual(xetDau('x^2+1').hang[0].s, ['+']); clean(bbtTex({ ...BBT0, xd: xetDau('x^2+1') }).text, 'không có mốc'); assert.throws(() => xetDau('2x+'), /Dòng “2x\+”/); assert.throws(() => xetDau(' '), /ít nhất một/);
+});
+ok('mở mã có sẵn vào đúng trang', () => {
+  for (const m of [MAU_KHOI[2], MAU_KHOI[12]]) for (const view of [{ a: 35, b: 25, sgk: false }, { a: 20, b: 18, sgk: true }]) { const f = make('kg', (b) => m.make(b, 0, 0)); f.view = view; const d = moMa(codeOf(f).text); assert.equal(d.trang, 'kg'); assert.deepEqual(d.t.kg.view, view, m.id); clean(codeOf(d.t.kg).text, m.id); }
+  const la = moMa('\\begin{tikzpicture}[scale=0.7, x=0.8cm, y=1.2cm]\n\\draw (0,0)--(3,2);\n\\end{tikzpicture}'); assert.equal(la.trang, 'phang'); assert.match(codeOf(la.t.phang).text, /x=0\.8cm, y=1\.2cm/); assert.equal(moMa(bbtTex(BBT0).text).trang, 'bbt'); assert.ok(trangTrang(newDoc())); assert.ok(!trangTrang(la));
+});
 
+ok('ẩn hình thì điểm riêng của nó ẩn theo, điểm dùng chung ở lại; sửa nhanh', () => {
+  const f = make('phang', (b) => { const [A, B, C, D] = [[0, 0, 'A'], [3, 0, 'B'], [1, 2, 'C'], [5, 2, 'D']].map(([x, y, n]) => b.free(x as number, y as number, 0, n as string)); b.add('poly', [A, B, C]); b.add('seg', [B, D]); }), id = f.objs.find((o) => o.k === 'poly')!.id, a = anHien(f, [id], true), an = (h: Fig) => h.objs.filter((o) => o.v.giau).map((o) => o.v.n ?? o.k).join();
+  assert.equal(an(a), 'A,C,poly'); assert.equal(an(anHien(a, [id], false)), ''); const A = f.objs[0].id; assert.match(String(suaO(f, A, 'n', 'B')), /Đã có điểm tên B/); assert.equal((suaO(f, A, 'n', 'M') as Fig).objs[0].v.n, 'M'); assert.equal(suaO(f, A, 'n', 'A'), f);
+  const h = make('oxy', (b) => { b.add('ham', [], { f: 'x^2' }); }); assert.equal(typeof suaO(h, h.objs[0].id, 'f', '2x+'), 'string'); assert.equal((suaO(h, h.objs[0].id, 'f', 'y = 2x') as Fig).objs[0].v.f, '2x');
+});
+ok('Hình của tôi: nhiều hình, bản cũ một hình, hình trắng không chiếm chỗ', () => {
+  const kho = (o: Record<string, string> = {}) => ({ o, getItem: (k: string) => o[k] ?? null, setItem: (k: string, v: string) => { o[k] = v; }, removeItem: (k: string) => { delete o[k]; }, key: (i: number) => Object.keys(o)[i] ?? null, get length() { return Object.keys(o).length; } });
+  const d = newDoc(); d.ten = 'Cũ'; d.t.phang = make('phang', (b) => { b.free(1, 2, 0, 'A'); }); const s = kho({ 'hedu.vehinh': writeDoc(d) }), m = moHinh(s); assert.equal(m.doc.ten, 'Cũ'); assert.equal(dsHinh(s).length, 1); assert.equal(moHinh(s).id, m.id);
+  const n = hinhMoi(); catHinh(s, n.id, n.doc); assert.equal(dsHinh(s).length, 1, 'hình trắng không giữ'); catHinh(s, n.id, { ...d, ten: 'Mới' }, Date.now() + 5); assert.deepEqual(dsHinh(s).map((x) => x.doc.ten), ['Mới', 'Cũ']); assert.equal(moHinh(s).doc.ten, 'Mới'); xoaHinh(s, n.id); assert.equal(dsHinh(s).length, 1);
+  s.setItem('hedu.vehinh.h.hong', '1\n{hỏng'); assert.equal(dsHinh(s).length, 1); assert.ok(trangTrang(moHinh(kho({ 'hedu.vehinh': '{hỏng' })).doc));
+});
+
+ok('cỡ bảng: tự tính, gõ tay, số không dùng được thì bỏ qua', () => {
+  const d = (p: Partial<Bbt>) => bbtTex({ ...BBT0, ...p }).rows[1].trim(); assert.equal(d({}), '\\tkzTabInit[nocadre=false, lgt=1.2, espcl=2.5, deltacl=0.6]'); assert.equal(d({ cot1: 3, gian: 1.8, bo: true }), '\\tkzTabInit[nocadre, lgt=3, espcl=1.8, deltacl=0.6]'); assert.equal(d({ cot1: 0, gian: 99 }), d({}));
+});
 console.log(`vehinh: ${n} nhóm kiểm thử đạt`);
+assert.equal(bad, 0, `${bad} nhóm kiểm thử vẽ hình không đạt`);

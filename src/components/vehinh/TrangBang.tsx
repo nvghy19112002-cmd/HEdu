@@ -1,6 +1,6 @@
 // Ba trang nhập theo bảng: bảng biến thiên, biểu đồ, cây xác suất. Tờ xem trước ở trên, ô nhập ở dưới.
 import { useState } from 'react';
-import { BBT0, BBT_MAU, deriv, khaoSat, khaoSat2, type Bbt, type Cot, type Dau } from '../../lib/vehinh/bbt';
+import { BBT0, BBT_MAU, deriv, khaoSat, khaoSat2, xetDau, type Hang, type Xd, type Bbt, type Cot, type Dau } from '../../lib/vehinh/bbt';
 import { bdLoi, bdMau, LOAI_BD, type Bd } from '../../lib/vehinh/chart';
 import { CAY_MAU, cayLoi, probs, type Cay, type Nut } from '../../lib/vehinh/tree';
 import { r3 } from '../../lib/vehinh/expr';
@@ -13,14 +13,35 @@ const trong = (): Cot => ({ x: '', d: '', y: '', y2: '', dd: '' });
 const show = (s: string) => s.replace(/\\infty/g, '∞'), back = (s: string) => s.replace(/∞/g, '\\infty');
 const DAU: [Dau, string][] = [['+', '+'], ['-', '−'], ['h', '▨'], ['', ' ']];
 
-export function BangBbt({ m, on, onMsg }: { m: Bbt; on: On<Bbt>; onMsg(s: string): void }) {
+const XD_MAU: [string, string][] = [['Nhị thức', '2x+1\nx-3\n(2x+1)/(x-3)'], ['Tam thức bậc hai', 'x^2-4x+3'], ['Tích', 'x-1\nx^2-4\n(x-1)(x^2-4)'], ['Thương', 'x^2-1\n2-x\n(x^2-1)/(2-x)']];
+/** bảng xét dấu nhiều dòng: gõ các biểu thức rồi lập, sau đó ô nào cũng sửa tay được */
+function BangXd({ x, bien, on, onMsg }: { x: Xd; bien: string; on(x: Xd, key: string): void; onMsg(s: string): void }) {
+  const lap = (bt: string) => { try { on(xetDau(bt, bien), `lap${Date.now()}`); } catch (e) { onMsg(e instanceof Error ? e.message : 'Không lập được bảng.'); } }, dong = (i: number, p: Partial<Hang>, k: string) => on({ ...x, hang: x.hang.map((h, j) => (j === i ? { ...h, ...p } : h)) }, `h${i}${k}`);
+  const doi = (i: number, j: number) => { const s = x.hang[i].s.slice(), at = DAU.findIndex((d) => d[0] === s[j]); s[j] = DAU[(at + 1) % DAU.length][0]; dong(i, { s }, `s${j}`); }, bo = <T,>(l: T[], i: number) => l.filter((_, j) => j !== i), them = <T,>(l: T[], i: number, v: T) => [...l.slice(0, i), v, ...l.slice(i)], n = x.xs.length;
+  return <>
+    <span className="vh-chips">{XD_MAU.map(([t, b]) => <button key={t} type="button" className="vh-chip" onClick={() => lap(b)}>{t}</button>)}</span>
+    <form className="vh-dong vh-xd" onSubmit={(e) => { e.preventDefault(); lap(x.bt); }}><OChu v={x.bt} on={(bt) => on({ ...x, bt }, 'bt')} label="Các biểu thức, mỗi dòng một biểu thức" ham dai /><button type="submit" className="btn btn-accent btn-sm">Lập bảng</button></form>
+    <div className="vh-bbt-cuon"><table className="vh-bbt"><tbody>
+      <tr><th scope="row">{bien}</th>{x.xs.flatMap((v, i) => [<td key={i}><input className="xl-in" aria-label={`Mốc ${i + 1}`} value={show(v)} onChange={(e) => on({ ...x, xs: x.xs.map((y, j) => (j === i ? back(e.target.value) : y)) }, `x${i}`)} /></td>, ...(i < n - 1 ? [<td key={`t${i}`} className="them"><button type="button" title="Thêm một mốc ở đây" aria-label={`Thêm mốc sau cột ${i + 1}`} onClick={() => on({ ...x, xs: them(x.xs, i + 1, ''), hang: x.hang.map((h) => ({ ...h, s: them(h.s, i + 1, h.s[i]), d: them(h.d, i, 't') })) }, `them${n}`)}><IcPlus size={13} /></button></td>] : [])])}<td /></tr>
+      {x.hang.map((h, i) => <tr key={i}><th scope="row"><input className="xl-in ten" aria-label={`Tên dòng ${i + 1}`} value={h.n} onChange={(e) => dong(i, { n: e.target.value }, 'n')} /></th>{x.xs.flatMap((_, j) => [<td key={j}>{j > 0 && j < n - 1 && <select className="xl-in" aria-label={`Dòng ${i + 1} tại mốc ${j + 1}`} value={h.d[j - 1]} onChange={(e) => dong(i, { d: h.d.map((y, q) => (q === j - 1 ? (e.target.value as Hang['d'][0]) : y)) }, `d${j}`)}><option value="t">┆</option><option value="0">0</option><option value="||">||</option></select>}</td>, ...(j < n - 1 ? [<td key={`s${j}`} className="dau"><button type="button" title="Bấm để đổi: + , − , gạch bỏ, trống" aria-label={`Dấu dòng ${i + 1}, khoảng ${j + 1}`} onClick={() => doi(i, j)}>{DAU.find((d) => d[0] === h.s[j])?.[1]}</button></td>] : [])])}<td className="bo">{x.hang.length > 1 && <button type="button" title="Xoá dòng này" aria-label={`Xoá dòng ${i + 1}`} onClick={() => on({ ...x, hang: bo(x.hang, i) }, `boh${x.hang.length}`)}><IcX size={12} /></button>}</td></tr>)}
+      <tr className="bo"><th scope="row"><span className="sr-only">Xoá mốc</span></th>{x.xs.flatMap((_, i) => [<td key={i}>{i > 0 && i < n - 1 && <button type="button" title="Xoá mốc này" aria-label={`Xoá mốc ${i + 1}`} onClick={() => on({ ...x, xs: bo(x.xs, i), hang: x.hang.map((h) => ({ ...h, s: bo(h.s, i), d: bo(h.d, i - 1) })) }, `box${n}`)}><IcX size={12} /></button>}</td>, ...(i < n - 1 ? [<td key={`t${i}`} />] : [])])}</tr>
+    </tbody></table></div>
+    <div className="vh-hang"><button type="button" className="btn btn-outline btn-sm" disabled={x.hang.length > 7} onClick={() => on({ ...x, hang: [...x.hang, { n: '', d: Array.from({ length: n - 2 }, () => 't' as const), s: Array.from({ length: n - 1 }, () => '+' as const) }] }, `themh${x.hang.length}`)}>Thêm dòng trống</button><p className="vh-ghi">Sửa ô nào hình đổi theo ngay. Bấm vào dấu để đổi + , − , gạch bỏ.</p></div>
+  </>;
+}
+export function BangBbt(p: { m: Bbt; on: On<Bbt>; onMsg(s: string): void }) {
+  const { m, on } = p, chon = (k: 'bt' | 'xd') => { if ((k === 'xd') !== !!m.xd) on({ ...m, xd: k === 'xd' ? xetDau(XD_MAU[0][1], m.v) : undefined }, 'loai'); };
+  const so = (k: 'cot1' | 'gian', ten: string, min: number) => <label className="vh-bat-tat">{ten} <input className="xl-in vh-so" type="number" min={min} max={8} step={0.1} placeholder="tự" title="Bỏ trống thì HEdu tự tính" value={m[k] ?? ''} onChange={(e) => on({ ...m, [k]: e.target.value === '' ? undefined : +e.target.value }, k)} /></label>;
+  return <div className="vh-nhap"><div className="vh-hang"><Chon label="Loại bảng" v={m.xd ? 'xd' : 'bt'} opts={[['bt', 'Bảng biến thiên'], ['xd', 'Bảng xét dấu']]} on={chon} />{so('cot1', 'Cột đầu rộng', 0.5)}{so('gian', 'Hai mốc cách', 0.8)}<Bat v={!m.bo} on={(x) => on({ ...m, bo: x ? undefined : true }, 'bo')}>Khung ngoài</Bat></div>{m.xd ? <BangXd x={m.xd} bien={m.v} on={(xd, key) => on({ ...m, xd }, key)} onMsg={p.onMsg} /> : <BangBt {...p} />}</div>;
+}
+function BangBt({ m, on, onMsg }: { m: Bbt; on: On<Bbt>; onMsg(s: string): void }) {
   const lap = (src: string, a = m.a, b = m.b, p: Partial<Bbt> = {}) => { try { const n = { ...m, ...p }, r = (n.dd ? khaoSat2(src, a, b) : khaoSat(src, a, b, n.chi)); on({ ...n, a, b, ...r, f: src }, `lap${Date.now()}`); } catch (e) { onMsg(e instanceof Error ? e.message : 'Không lập được bảng cho hàm số này.'); } };
   const col = (i: number, p: Partial<Cot>, k: string) => on({ ...m, cols: m.cols.map((c, j) => (j === i ? { ...c, ...p } : c)) }, `c${i}${k}`), sign = (key: 's' | 's2', i: number) => { const l = m[key].slice(), at = DAU.findIndex((d) => d[0] === (l[i] ?? '')); l[i] = DAU[(at + 1) % DAU.length][0]; on({ ...m, [key]: l }, `${key}${i}`); };
   const them = (i: number) => on({ ...m, cols: [...m.cols.slice(0, i + 1), trong(), ...m.cols.slice(i + 1)], s: [...m.s.slice(0, i + 1), m.s[i] ?? '+', ...m.s.slice(i + 1)], s2: [...m.s2.slice(0, i + 1), m.s2[i] ?? '', ...m.s2.slice(i + 1)] }, `them${m.cols.length}`), bo = (i: number) => on({ ...m, cols: m.cols.filter((_, j) => j !== i), s: m.s.filter((_, j) => j !== Math.min(i, m.s.length - 1)), s2: m.s2.filter((_, j) => j !== Math.min(i, m.s2.length - 1)) }, `bo${m.cols.length}`);
   const o = (i: number, k: 'x' | 'y' | 'y2', l: string) => <input className="xl-in" aria-label={`${l}, cột ${i + 1}`} value={show(m.cols[i][k])} onChange={(e) => col(i, { [k]: back(e.target.value) }, k)} />;
   const dauO = (key: 's' | 's2', i: number, l: string) => <td key={`${key}${i}`} className="dau"><button type="button" title="Bấm để đổi: + , − , gạch bỏ (không xác định), trống" aria-label={`${l}, khoảng ${i + 1}: ${m[key][i] === '+' ? 'dương' : m[key][i] === '-' ? 'âm' : m[key][i] === 'h' ? 'không xác định' : 'trống'}`} onClick={() => sign(key, i)}>{DAU.find((d) => d[0] === (m[key][i] ?? ''))?.[1]}</button></td>;
   const moc = (k: 'd' | 'dd', i: number, l: string) => <select className="xl-in" aria-label={`${l} tại mốc ${i + 1}`} value={m.cols[i][k]} onChange={(e) => col(i, { [k]: e.target.value as Cot['d'] }, k)}><option value="">–</option><option value="0">0</option><option value="||">||</option></select>;
-  return <div className="vh-nhap">
+  return <>
     <span className="vh-chips">{BBT_MAU.map(([n, f]) => <button key={n} type="button" className="vh-chip" onClick={() => lap(f, '', '')}>{n}</button>)}</span>
     <form className="vh-dong" onSubmit={(e) => { e.preventDefault(); lap(m.f); }}><span>Tên hàm</span><input className="xl-in vh-so" aria-label="Tên hàm" value={m.n} onChange={(e) => on({ ...m, n: e.target.value }, 'n')} /><b className="vh-y">=</b><OChu v={m.f} on={(f) => on({ ...m, f }, 'f')} label="Công thức hàm số" ham /><span>trên</span><input className="xl-in vh-so" placeholder="−∞" aria-label="Xét từ" value={show(m.a)} onChange={(e) => on({ ...m, a: back(e.target.value) }, 'a')} /><span>đến</span><input className="xl-in vh-so" placeholder="+∞" aria-label="Xét đến" value={show(m.b)} onChange={(e) => on({ ...m, b: back(e.target.value) }, 'b')} /><button type="submit" className="btn btn-accent btn-sm">Lập bảng</button></form>
     <div className="vh-hang"><Bat v={m.chi} on={(chi) => { if (m.f.trim()) lap(m.f, m.a, m.b, { chi, dd: chi ? false : m.dd }); else on({ ...m, chi }, 'chi'); }}>Chỉ xét dấu</Bat>{!m.chi && <Bat v={m.dd} on={(dd) => { if (dd && m.f.trim()) lap(m.f, m.a, m.b, { dd }); else on({ ...m, dd }, 'dd'); }}>Thêm dòng y″</Bat>}<Bat v={m.fx} on={(fx) => on({ ...m, fx, n: fx && m.n === 'y' ? `f(${m.v})` : !fx && /^f\(/.test(m.n) ? 'y' : m.n }, 'fx')}>Ghi f({m.v}) thay cho y</Bat><label className="vh-bat-tat">Biến <input className="xl-in vh-so" aria-label="Tên biến" value={m.v} onChange={(e) => on({ ...m, v: e.target.value || 'x' }, 'v')} /></label></div>
@@ -32,7 +53,7 @@ export function BangBbt({ m, on, onMsg }: { m: Bbt; on: On<Bbt>; onMsg(s: string
       <tr className="bo"><th scope="row"><span className="sr-only">Xoá cột</span></th>{m.cols.flatMap((_, i) => [<td key={i}>{m.cols.length > 2 && <button type="button" title="Xoá mốc này" aria-label={`Xoá mốc ${i + 1}`} onClick={() => bo(i)}><IcX size={12} /></button>}</td>, ...(i < m.cols.length - 1 ? [<td key={`t${i}`} />] : [])])}</tr>
     </tbody></table></div>
     <p className="vh-ghi">Gõ được: inf, sqrt(3)/2, 2/3, m+1. Ở ô y, mốc có || giữa bảng thì có hai ô: giới hạn bên trái và bên phải. <button type="button" className="linkbtn" onClick={() => on({ ...BBT0, cols: BBT0.cols.map((c) => ({ ...c, x: /inf/.test(c.x) ? c.x : '', y: '', d: c.d })), f: '' }, 'moi')}>Làm bảng trống</button></p>
-  </div>;
+  </>;
 }
 
 export function BangBd({ m, on, sel, onSel }: { m: Bd; on: On<Bd>; sel: string | null; onSel(s: string | null): void }) {

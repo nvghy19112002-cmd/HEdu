@@ -8,13 +8,13 @@ import { checkQuestion, type Issue } from '../lib/check';
 import { findDuplicates } from '../lib/dup';
 import { buildExTest, parseExTest, TEMPLATES, type ParsedQuestion } from '../lib/extest';
 import { questionCode, seqLabel } from '../lib/id';
-import { chenText } from '../lib/khochen';
+import { chenText, tikzTai, type TikzBlock } from '../lib/khochen';
 import { isDesktop } from '../lib/platform';
 import { KhoPicker, KhoSaveDialog } from './KhoDialogs';
 import { LintDialog } from './LintDialog';
 import { HistoryDialog } from './HistoryDialog';
 import { onQHistory, versionsOf } from '../lib/qhistory';
-import { FigureBuilder } from './FigureBuilder';
+import { VeHinhChen } from '../screens/VeHinh';
 import { getSettings } from '../lib/tikz';
 import { idStatus, LATEX_ID_LABEL, strictCode } from '../lib/idsync';
 import { sameCode, writeHeadId } from '../lib/idtex';
@@ -103,7 +103,7 @@ export function QuestionEditor({ editing, variant, onDirty, onSaved, onClose, le
   const [histOpen, setHistOpen] = useState(false);
   const [histN, setHistN] = useState(() => (editing ? versionsOf(editing.uid).length : 0));
   useEffect(() => { if (!editing) return; const f = () => setHistN(versionsOf(editing.uid).length); f(); return onQHistory(f); }, [editing?.uid]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [figOpen, setFigOpen] = useState(false);
+  const [ve, setVe] = useState<{ cu?: TikzBlock } | null>(null);
   const [loc, setLoc] = useState<Location>(init.loc);
   const [level, setLevel] = useState<Level>(init.level);
   const [tags, setTags] = useState<string[]>(init.tags);
@@ -133,6 +133,7 @@ export function QuestionEditor({ editing, variant, onDirty, onSaved, onClose, le
   // Đọc, kiểm tra, xem trước theo bản “trễ”: gõ liên tục thì giao diện không bị khựng.
   const slow = useDeferredValue(latex);
   const parsed = useMemo(() => parseExTest(slow), [slow]);
+  const hinhTai = useMemo(() => tikzTai(latex, pos.line), [latex, pos.line]);
   const issues = useMemo<Issue[]>(() => checkQuestion(parsed, slow), [parsed, slow]);
   const dups = useMemo(() => findDuplicates(slow, questions, editing?.uid), [slow, questions, editing?.uid]);
   const code = questionCode(loc, level);
@@ -443,7 +444,7 @@ export function QuestionEditor({ editing, variant, onDirty, onSaved, onClose, le
             <h2>Mã LaTeX</h2>
             <span className="qe-pos">ex_test · dòng {pos.line}, cột {pos.col}</span>
             {editing && <button type="button" className="btn btn-sm" onClick={() => setHistOpen(true)} title="Xem các bản cũ của câu này, so sánh và khôi phục">Lịch sử{histN ? ` (${histN})` : ''}</button>}
-            {isDesktop() && <button type="button" className="btn btn-sm" onClick={() => setFigOpen(true)} title="Vẽ bảng biến thiên, bảng xét dấu, đồ thị hàm số rồi chèn vào câu">Vẽ hình</button>}
+            <button type="button" className="btn btn-sm" onClick={() => setVe({ cu: hinhTai })} title={hinhTai ? 'Mở hình ở chỗ con trỏ trong màn Vẽ hình để sửa' : 'Mở màn Vẽ hình, vẽ xong đưa mã vào chỗ con trỏ. Muốn sửa hình có sẵn thì đặt con trỏ vào mã của hình đó.'}>{hinhTai ? 'Sửa hình này' : 'Vẽ hình'}</button>
             {isDesktop() && <button type="button" className="btn btn-sm" onClick={() => setLintOpen(true)} title="Kiểm ngoặc, dấu $ và các lỗi mã LaTeX hay gặp bằng ChkTeX">Kiểm lỗi mã</button>}
             {isDesktop() && <button type="button" className="btn btn-sm" onClick={() => setKhoDlg('chen')} title="Chọn một hình trong Kho hình và chèn vào chỗ con trỏ">Chèn hình từ Kho</button>}
             {isDesktop() && <button type="button" className="btn btn-sm" onClick={() => setKhoDlg('luu')} title="Lưu hình TikZ có trong câu này vào Kho hình">Lưu hình vào Kho</button>}
@@ -456,7 +457,7 @@ export function QuestionEditor({ editing, variant, onDirty, onSaved, onClose, le
             <textarea className="inp mono" rows={4} value={own} placeholder="Chưa có. Dán các dòng \newcommand… mà câu này cần." onChange={(e) => setOwn(e.target.value)} spellCheck={false} />
           </details>
           {histOpen && editing && <HistoryDialog title={`Lịch sử phiên bản của câu ${seqLabel(editing.seq)}`} current={latex} versions={versionsOf(editing.uid).map((v) => ({ key: String(v.at), label: new Date(v.at).toLocaleString('vi-VN'), load: async () => v.latex }))} onRestore={(t) => { setLatex(t); toast('Đã đưa bản cũ vào khung soạn. Xem lại rồi bấm Lưu để giữ.'); }} onClose={() => setHistOpen(false)} />}
-          {figOpen && <FigureBuilder onClose={() => setFigOpen(false)} onInsert={(c) => { setFigOpen(false); ed.current?.insertRaw(chenText({ code: c, extra_preamble: '' })); toast('Đã chèn hình vào chỗ con trỏ.'); }} onSaved={(m) => toast(m)} />}
+          {ve && <VeHinhChen ma={ve.cu?.code} nut={ve.cu ? 'Cập nhật vào câu' : 'Đưa vào câu'} onThoi={() => setVe(null)} onXong={(c) => { const { cu } = ve; setVe(null); if (cu ? ed.current?.replaceAt(cu.start, cu.code, c) : (ed.current?.insertRaw(chenText({ code: c, extra_preamble: '' })), true)) toast(cu ? 'Đã cập nhật hình trong câu.' : 'Đã chèn hình vào chỗ con trỏ.'); else toast('Mã của câu đã đổi nên chưa thay được hình. Hãy mở lại từ hình cần sửa.'); }} />}
           {lintOpen && <LintDialog text={latex} texBin={getSettings().texBin || undefined} onJump={(l) => ed.current?.selectLine(l)} onClose={() => setLintOpen(false)} />}
           {khoDlg === 'chen' && <KhoPicker onClose={() => setKhoDlg(null)} onPick={(h) => { setKhoDlg(null); ed.current?.insertRaw(chenText(h)); toast(`Đã chèn hình “${h.title}” vào chỗ con trỏ.`); }} />}
           {khoDlg === 'luu' && <KhoSaveDialog latex={latex} stem={parsed.stem} onClose={() => setKhoDlg(null)} onDone={(m) => { setKhoDlg(null); toast(m); }} />}

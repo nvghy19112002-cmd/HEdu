@@ -6,6 +6,8 @@ import { ON_BY_DEFAULT, type Field } from '../../lib/vehinh/forms';
 import type { Style, Vals } from '../../lib/vehinh/scene';
 import { IcPlus, IcX } from '../Icons';
 
+/** bỏ dấu, chữ thường: để tìm */
+export const bare = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase();
 export function OSo({ v, on, label, min, max, w }: { v: number | string | undefined; on(x: number): void; label: string; min?: number; max?: number; w?: number }) {
   const show = v === undefined || v === '' ? '' : typeof v === 'number' ? String(r3(v, 4)) : v, [t, setT] = useState(show), foc = useRef(false); useEffect(() => { if (!foc.current) setT(show); }, [show]);
   const x = num(t), ok = Number.isFinite(x) && (min === undefined || x >= min) && (max === undefined || x <= max), step = (d: number) => { const y = Number(r3((Number.isFinite(x) ? x : 0) + d, 4)), z = Math.max(min ?? -Infinity, Math.min(max ?? Infinity, y)); setT(String(z)); on(z); };

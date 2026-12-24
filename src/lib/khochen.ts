@@ -38,3 +38,6 @@ export function suggestTitle(stem: string, seq?: number): string {
   const head = words ? `Hình: ${words}` : 'Hình từ câu hỏi';
   return seq ? `${head} (câu ${seq})` : head;
 }
+
+/** Khối tikzpicture chứa dòng `line` (từ 1): để sửa đúng hình mà con trỏ đang đứng trong. */
+export const tikzTai = (latex: string, line: number): TikzBlock | undefined => tikzBlocks(latex).find((b) => line >= b.line && line < b.line + b.code.split('\n').length);

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { chenText, defsOf, suggestTitle, tikzBlocks } from './khochen';
+import { chenText, defsOf, suggestTitle, tikzBlocks, tikzTai } from './khochen';
 
 const t = (name: string, f: () => void) => { f(); console.log('  ✓ ' + name); };
 const FIG = '\\begin{tikzpicture}\n\\draw (0,0)--(1,1);\n\\end{tikzpicture}';
@@ -17,6 +17,7 @@ t('tìm khối tikzpicture, bỏ khối bị comment, ghi số dòng', () => {
   assert.equal(b[1].line, 7);
   assert.ok(b.every((x) => x.code.startsWith('\\begin{tikzpicture}') && x.code.endsWith('\\end{tikzpicture}')));
   assert.equal(tikzBlocks('không có hình').length, 0);
+  assert.deepEqual([2, 3, 5, 6, 8].map((l) => tikzTai(src, l)?.line), [undefined, 3, 3, undefined, 7]);
 });
 t('khai báo đi kèm hình lấy cùng bộ đọc với xem trước', () => {
   const d = defsOf('\\begin{ex}\n\\def\\r{2}\nĐề\n\\end{ex}');

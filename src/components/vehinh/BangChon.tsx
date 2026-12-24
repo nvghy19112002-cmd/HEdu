@@ -5,11 +5,11 @@ import { fnOf } from '../../lib/vehinh/expr';
 import { BIEN_DOI, bienDoi, FORM, hamLg, HAM_MAU, phuongTrinh, PT_MAU } from '../../lib/vehinh/forms';
 import { MAU_KHOI, MAU_PHANG, type Mau } from '../../lib/vehinh/mau';
 import { readTikz } from '../../lib/vehinh/read';
-import { Builder, is3d, newFig, type Axes, type Fig, type Vals } from '../../lib/vehinh/scene';
+import { Builder, is3d, newFig, type Axes, type Fig, type FigId, type Vals } from '../../lib/vehinh/scene';
 import { thumb } from '../../lib/vehinh/svg';
 import { VAT, VAT_GROUPS, vatCode } from '../../lib/vehinh/dovat';
 import { IcX } from '../Icons';
-import { Bat, Chon, OChu, OMau, OSo, Truong } from './Nhap';
+import { bare, Bat, Chon, OChu, OMau, OSo, Truong } from './Nhap';
 
 export type BangId = 'mau' | 'dothi' | 'mien' | 'pt' | 'lg' | 'dovat' | 'truc';
 export const BANG_TEN: Record<BangId, string> = { mau: 'Hình mẫu', dothi: 'Đồ thị', mien: 'Miền, khối', pt: 'Phương trình', lg: 'Lượng giác', dovat: 'Đồ vật', truc: 'Hệ trục' };
@@ -18,8 +18,15 @@ interface P { fig: Fig; sel: readonly string[]; /** dựng thêm vào hình; tr�
 const cache = new Map<string, string>();
 const anhMau = (m: Mau, d3: boolean): string => { const k = `${d3 ? 3 : 2}${m.id}`; let s = cache.get(k); if (s === undefined) { const f = newFig(d3 ? 'kg' : 'phang'); m.make(new Builder(f), 0, 0); s = thumb(readTikz(codeOf(f).text).prims, 92, 70, `m${k}`); cache.set(k, s); } return s; };
 const anhVat = (key: string): string => { let s = cache.get(`v${key}`); if (s === undefined) { s = thumb(readTikz(`\\begin{tikzpicture}\n${vatCode(key).join('\n')}\n\\end{tikzpicture}`).prims, 60, 54, `v${key}`); cache.set(`v${key}`, s); } return s; };
-const bare = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase();
 
+const GOI_Y: Record<Exclude<FigId, 'oxy'>, string[]> = { phang: ['tamgiac', 'tgvuong', 'tgduongcao', 'hinhvuong', 'ngoaitiep', 'duongtron'], kg: ['sabcd', 'sabc', 'lapphuong', 'lttgdeu', 'non', 'cau'], oxyz: ['hopcn', 'tudien', 'cau', 'matphang'] };
+const HAM_GOI = [['Bậc ba', 'x^3-3x+1'], ['Trùng phương', 'x^4/2-2x^2+1'], ['Phân thức', '(2x-1)/(x-1)'], ['Bậc hai', 'x^2-2x-1'], ['Hàm sin', '2sin(x)']];
+const anhHam = (f: string): string => { const k = `h${f}`; let s = cache.get(k); if (s === undefined) { const g = newFig('oxy'); g.ax = { ...g.ax, x: [-4, 4], y: [-4, 4], nums: false }; new Builder(g).add('ham', [], { f }, { w: 'very thick', c: 'blue' }); s = thumb(readTikz(codeOf(g).text).prims, 92, 70, k.replace(/\W/g, '')); cache.set(k, s); } return s; };
+/** vài hình hay dùng để bắt đầu nhanh khi trang còn trắng */
+export function GoiY({ kind, add }: { kind: FigId; add: P['add'] }) {
+  const d3 = kind === 'kg' || kind === 'oxyz', l: [string, string, (b: Builder, x: number, y: number) => void][] = kind === 'oxy' ? HAM_GOI.map(([n, f]) => [n, anhHam(f), (b) => { b.add('ham', [], { f }, { w: 'thick', c: 'blue' }); }]) : GOI_Y[kind].map((i) => { const m = (d3 ? MAU_KHOI : MAU_PHANG).find((x) => x.id === i)!; return [m.n, anhMau(m, d3), (b, x, y) => m.make(b, x, y)]; });
+  return <div className="vh-goi-y">{l.map(([n, a, f]) => <button key={n} type="button" onClick={() => add((b, x, y) => { f(b, x, y); })}><i dangerouslySetInnerHTML={{ __html: a }} /><span>{n}</span></button>)}</div>;
+}
 export function BangChon({ id, onClose, ...p }: P & { id: BangId; onClose(): void }) {
   return <section className={`vh-bang vh-bang-${id}`} aria-label={BANG_TEN[id]}><header><b>{id === 'mau' && is3d(p.fig) ? 'Khối mẫu' : BANG_TEN[id]}</b><button type="button" aria-label="Đóng bảng" title="Đóng (Esc)" onClick={onClose}><IcX size={15} /></button></header>
     <div className="vh-bang-than">{id === 'mau' ? <HinhMau {...p} /> : id === 'dothi' ? <DoThi {...p} /> : id === 'mien' ? <Mien {...p} /> : id === 'pt' ? <PhuongTrinh {...p} /> : id === 'lg' ? <LuongGiac {...p} /> : id === 'dovat' ? <DoVat {...p} /> : <HeTruc {...p} />}</div></section>;
