@@ -30,9 +30,10 @@ HÌNH: dựng lại bằng TikZ thuần trong tikzpicture, hình đi với đề
 
 KHÔNG CHẮC điều gì (chữ mờ, số khó đọc, nét khuất): ghi "% CAN_XAC_MINH: <ly do ngan, khong dau>" ngay dòng đó VÀ thêm một mục vào can_xac_minh. Không đoán rồi im lặng. Không sửa đề cho "đẹp".`;
 
-/** Bản cho "Đọc đề" (lô nhiều trang, bố cục đã duyệt): KHÔNG vẽ hình, đặt mốc để bước Dựng hình làm riêng. */
-const LO_HINH = String.raw`HÌNH: KHÔNG vẽ hình trong bước này. Tại vị trí mỗi hình/bảng biến thiên trong đề, đặt đúng MỘT dòng mốc theo số bố cục đã cho, vd %%%HINH-3%%% (là dòng chú thích, không cản biên dịch). Hình đi kèm phương án thì đặt mốc ngay sau \choice. Không \includegraphics.
-NHIỀU ẢNH: các ảnh là các trang LIÊN TIẾP của cùng một đề, theo thứ tự. Câu vắt trang thì chép trọn thành một câu. Nếu trong các ảnh có bảng đáp án in thì dùng nó để gắn \True / \shortans / ý đúng-sai cho đúng số câu; không chép bảng đáp án thành câu.`;
+/** Bản cho "Đọc đề" (lô nhiều trang, bố cục đã duyệt): KHÔNG vẽ hình, đặt mốc để bước Dựng hình làm riêng; KHÔNG dùng bảng đáp án, bước Gắn khoá làm riêng. */
+export const OCR_LO_TASK = { id: 'ocr-lo', version: 2, label: 'Chép đề theo lô trang' } as const;
+const LO_HINH = String.raw`HÌNH: KHÔNG vẽ hình trong bước này. Tại vị trí mỗi hình/bảng biến thiên trong đề, đặt đúng MỘT dòng mốc theo số bố cục đã cho, vd %%%HINH-3%%% (là dòng chú thích, không cản biên dịch). Phương án là hình: mốc nằm trên dòng riêng BÊN TRONG nhóm { } của phương án đó. Không \includegraphics.
+NHIỀU ẢNH: các ảnh là các trang LIÊN TIẾP của cùng một đề, theo thứ tự. Câu vắt trang thì chép trọn thành một câu. BẢNG ĐÁP ÁN: nếu trong ảnh có bảng đáp án in thì BỎ QUA hoàn toàn, không dùng để đặt \True hay \shortans, không chép thành câu (app đọc bảng đó ở bước riêng). \True chỉ đặt khi đáp án được gạch chân hoặc khoanh ngay tại câu; còn lại để trống, không cần ghi CAN_XAC_MINH về khóa.`;
 export const OCR_LO_SYSTEM = OCR_TRANG_SYSTEM.replace(/^HÌNH:.*$/m, () => LO_HINH);
 
 export const OCR_TRANG_USER = 'Chép trang trên theo quy tắc. Trả JSON đúng khuôn.';
