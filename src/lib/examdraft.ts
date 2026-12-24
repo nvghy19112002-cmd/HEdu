@@ -127,11 +127,18 @@ type Store = Pick<Storage, 'getItem' | 'setItem'>;
 
 /** Chữ ký nội dung đề (không gồm thứ chỉ thuộc giao diện). */
 export const draftSig = (d: Draft): string => JSON.stringify([d.rows, d.seed, d.policy, d.count, d.firstCode, d.shuffleQuestions, d.shuffleOptions, d.info, d.locked, d.rejected, d.exceptions, d.scoring, d.withKeys, d.usage, d.reuse, d.pins, d.fixedOpts, d.balanceKeys, d.groups, ...(d.held ? [d.held] : [])]);
+const AUTO_SUBJECT = /^Môn: Toán \d+$/;
+/** Dòng Môn theo lớp của các câu (đề lớp 10 không in "Toán 12"). Giữ nguyên nếu thầy cô đã ghi khác, hoặc đề lấy câu nhiều lớp. */
+export function subjectFor(subject: string, rows: readonly Row[], tax: Taxonomy): string {
+  const g = new Set(rows.map((r) => scopeParts(r.scope, tax)?.grade));
+  const [only] = g;
+  return g.size === 1 && only && AUTO_SUBJECT.test(subject) ? `Môn: Toán ${only}` : subject;
+}
 /** Đề chưa ai động vào: trống, hoặc đúng 22 ô mặc định mà màn Tạo đề tự điền khi mở. */
 export function isBlank(d: Draft): boolean {
   if (!d.rows.length) return true;
   if (Object.values(d.locked).some((x) => x.length) || d.rejected.length || d.mode !== 'random') return false;
-  if (d.info.title !== DEFAULT_INFO.title || d.info.subject !== DEFAULT_INFO.subject || d.info.note !== DEFAULT_INFO.note || d.info.minutes !== DEFAULT_INFO.minutes) return false;
+  if (d.info.title !== DEFAULT_INFO.title || !AUTO_SUBJECT.test(d.info.subject) || d.info.note !== DEFAULT_INFO.note || d.info.minutes !== DEFAULT_INFO.minutes) return false;
   const scope = d.rows[0].scope;
   if (scope.kind !== 'grade') return false;
   const key = (rs: readonly Row[]) => JSON.stringify(rs.map((r) => [r.type, r.level, r.count, r.scope.kind, r.scope.id]));

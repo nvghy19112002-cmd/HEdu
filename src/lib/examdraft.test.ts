@@ -1,6 +1,6 @@
 // Bản nháp Tạo đề: đọc dữ liệu hỏng không làm sập, câu chọn tay thành dòng khóa, mẫu đề 2025, tên phạm vi.
 import { applyForm, FORM_THPT } from './examslots';
-import { draftSig, isBlank, isUnsaved, KEY, loadShelf, removeParked, SHELF_KEY, switchDraft, lastGrade, newDraft, parseDraft, rowsFromPick, scopeLabel, scopeParts, template2025 } from './examdraft';
+import { subjectFor, draftSig, isBlank, isUnsaved, KEY, loadShelf, removeParked, SHELF_KEY, switchDraft, lastGrade, newDraft, parseDraft, rowsFromPick, scopeLabel, scopeParts, template2025 } from './examdraft';
 import { allocate, totalCenti, SCORING_2025, countsOf, collect } from './examgen';
 import { buildDefault } from './taxonomy';
 import type { Question } from './types';
@@ -20,6 +20,14 @@ console.log('Đọc bản nháp');
   const ex = parseDraft(JSON.stringify({ v: 1, exceptions: { u1: { at: 5, why: 'chon-tay' }, u2: 'sai', u3: { at: 'x' } } }));
   ok(Object.keys(ex.exceptions).join() === 'u1' && ex.exceptions.u1.at === 5, 'ngoại lệ do giáo viên xác nhận được lưu lại; bản ghi hỏng bị bỏ');
   ok(bad.policy === 'duyet' && bad.count === 24 && bad.info.minutes === 1 && typeof bad.info.title === 'string', 'giá trị lạ về mặc định hoặc bị chặn');
+}
+
+console.log('Dòng Môn theo lớp');
+{
+  const tx = buildDefault(), r10 = template2025(10);
+  ok(subjectFor('Môn: Toán 12', r10, tx) === 'Môn: Toán 10', 'đề lớp 10 ghi Toán 10');
+  ok(subjectFor('Môn: Toán nâng cao', r10, tx) === 'Môn: Toán nâng cao', 'thầy cô tự ghi thì giữ nguyên');
+  ok(subjectFor('Môn: Toán 12', [...r10, ...template2025(11)], tx) === 'Môn: Toán 12' && subjectFor('Môn: Toán 12', [], tx) === 'Môn: Toán 12', 'nhiều lớp hoặc chưa có câu: không đổi');
 }
 
 console.log('Mẫu đề 2025 và câu chọn tay');
