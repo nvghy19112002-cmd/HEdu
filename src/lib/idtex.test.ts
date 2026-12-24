@@ -3,7 +3,7 @@ import { comparePair, fingerprint } from './dup2';
 import { normalizeForDup } from './dup';
 import { parseExTest } from './extest';
 import { idlessVariants, readHead, sameExceptId, withoutHeadId, writeHeadId } from './idtex';
-import { affectedByTaxChange, codeClashes, idStatus, placeWithId, readLatexId, resolveCode, strictCode } from './idsync';
+import { affectedByTaxChange, codeClashes, newClash, idStatus, placeWithId, readLatexId, resolveCode, strictCode } from './idsync';
 import { buildDefault, indexOf, setNodeCode } from './taxonomy';
 import { locationOfForm } from './taxpath';
 import { buildRows } from './importbatch';
@@ -62,6 +62,7 @@ console.log('Kiểm mã theo cây (không đoán)');
   const sc = strictCode(loc, 'TH', dup);
   ok(!sc.ok && sc.problem === 'ma-trung', '… và không tạo ID6 mơ hồ');
   ok(codeClashes(dup).some((c) => c.kind === 'form' && c.names.length === 2) && codeClashes(tax).length === 0, 'liệt kê được nhóm mã trùng; cây mặc định không có');
+  ok(newClash(tax, dup)?.names.length === 2 && !newClash(dup, dup) && !newClash(dup, tax), 'đổi mã thành trùng thì chặn; cây đã trùng sẵn vẫn sửa về được');
 }
 
 console.log('Tạo ID6 chặt');

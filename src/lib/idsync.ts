@@ -198,6 +198,13 @@ export function codeClashes(tax: Taxonomy): CodeClash[] {
   return out;
 }
 
+/** Nhóm mã trùng do CHÍNH lần sửa này gây ra (nhóm trùng có sẵn từ trước không tính, để còn sửa được cây cũ); không có ⇒ undefined. */
+export function newClash(before: Taxonomy, after: Taxonomy): CodeClash | undefined {
+  const key = (c: CodeClash) => JSON.stringify([c.kind, c.parentName, c.code, c.names]);
+  const had = new Set(codeClashes(before).map(key));
+  return codeClashes(after).find((c) => !had.has(key(c)));
+}
+
 /**
  * Câu mà ID6 sẽ ĐỔI nếu cây đổi từ `before` sang `after` (đổi mã, chuyển nút…). Đổi tên không làm đổi ID ⇒ không liệt kê.
  * Dùng trước khi lưu cây để báo giáo viên: ID trong LaTeX của các câu này sẽ lệch tới khi đồng bộ.

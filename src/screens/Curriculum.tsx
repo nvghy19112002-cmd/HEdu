@@ -7,7 +7,7 @@ import { taxMaps } from '../lib/bankfilter';
 import { fullTree, nodeStats, type TreeNode } from '../lib/banktree';
 import { useTaxonomy } from '../lib/curriculum';
 import { lackText, THIN, topGrade } from '../lib/home';
-import { affectedByTaxChange, codeClashes } from '../lib/idsync';
+import { affectedByTaxChange, codeClashes, newClash } from '../lib/idsync';
 import { applyTaxonomy, applyTaxonomyKeepIds, useBank } from '../lib/store';
 import {
   addChild, childKind, countNodes, fromJson, KIND_LABEL, moveNode, removeNode, renameNode,
@@ -75,6 +75,9 @@ export function CurriculumScreen() {
   const [codeAsk, setCodeAsk] = useState<{ next: Taxonomy; n: number } | null>(null);
   const changeCode = (next: Taxonomy) => {
     if (next === tax) return;
+    // đi qua mã trùng thì câu mất ID tạm thời, đổi lại cũng không khớp nữa ⇒ chặn ngay
+    const dup = newClash(tax, next);
+    if (dup) { toast(`Mã “${dup.code}” đã dùng cho ${dup.names.map((x) => `“${x}”`).join(' và ')}. Hãy chọn mã khác.`); return; }
     const n = affectedByTaxChange(questions, tax, next);
     if (n === 0) change(next); else setCodeAsk({ next, n });
   };
