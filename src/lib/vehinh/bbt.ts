@@ -4,7 +4,10 @@ import { asymptotes } from './scene';
 
 export type Dau = '+' | '-' | '' | 'h';
 export interface Cot { x: string; /** tại đây y' … */ d: '' | '0' | '||'; y: string; /** giá trị bên phải khi hàm gián đoạn */ y2: string; /** y'' tại đây */ dd: '' | '0' | '||' }
-export interface Bbt { /** tên biến, tên hàm */ v: string; n: string; f: string; /** chỉ xét trên [a; b] */ a: string; b: string; cols: Cot[]; /** dấu y', y'' trên từng khoảng; h = không xác định */ s: Dau[]; s2: Dau[]; dd: boolean; chi: boolean; fx: boolean }
+export interface Bbt { /** tên biến, tên hàm */ v: string; n: string; f: string; /** chỉ xét trên [a; b] */ a: string; b: string; cols: Cot[]; /** dấu y', y'' trên từng khoảng; h = không xác định */ s: Dau[]; s2: Dau[]; dd: boolean; chi: boolean; fx: boolean; /** bảng xét dấu nhiều dòng; có = đang dùng thay cho bảng biến thiên */ xd?: Xd; /** chỉnh tay cỡ bảng, bỏ trống = tự tính: độ rộng cột đầu, khoảng cách hai mốc (cm); bo = không khung ngoài */ cot1?: number; gian?: number; bo?: boolean }
+/** một dòng xét dấu: ở mỗi mốc là 0, || (không xác định) hoặc vạch chấm; `s` = dấu trên từng khoảng */
+export interface Hang { n: string; d: ('0' | '||' | 't')[]; s: Dau[] }
+export interface Xd { bt: string; xs: string[]; hang: Hang[] }
 
 const N = (v: number): Ast => ({ k: 'num', v }), B = (op: '+' | '-' | '*' | '/' | '^', a: Ast, b: Ast): Ast => ({ k: 'bin', op, a, b }), Fn = (n: string, ...a: Ast[]): Ast => ({ k: 'fn', n, a });
 const has = (a: Ast, v: string): boolean => (a.k === 'var' ? a.n === v : a.k === 'neg' ? has(a.a, v) : a.k === 'bin' ? has(a.a, v) || has(a.b, v) : a.k === 'fn' ? a.a.some((x) => has(x, v)) : false);
@@ -108,11 +111,14 @@ const W = (s: string) => { const c = cell(s); return c ? `$${c}$` : ''; };
 export const BBT0: Bbt = { v: 'x', n: 'y', f: 'x^3-3x+1', a: '', b: '', cols: [{ x: '-\\infty', d: '', y: '-\\infty', y2: '', dd: '' }, { x: '-1', d: '0', y: '3', y2: '', dd: '' }, { x: '1', d: '0', y: '-1', y2: '', dd: '' }, { x: '+\\infty', d: '', y: '+\\infty', y2: '', dd: '' }], s: ['+', '-', '+'], s2: ['', '', ''], dd: false, chi: false, fx: false };
 export const deriv = (n: string, k = 1) => { const q = "'".repeat(k), m = /^(\w+)(\(.*\))$/.exec(n); return m ? `${m[1]}${q}${m[2]}` : `${n}${q}`; };
 
+/** dòng tuỳ chọn của bảng: số tự tính, hoặc số gõ tay nếu nằm trong khoảng dùng được */
+const co = (m: Bbt, lgt: number, esp: number) => { const g = (x: number | undefined, tu: number, a: number, b: number) => (x !== undefined && x >= a && x <= b ? x : tu); return `  \\tkzTabInit[nocadre${m.bo ? '' : '=false'}, lgt=${g(m.cot1, lgt, 0.5, 8)}, espcl=${g(m.gian, esp, 0.8, 8)}, deltacl=0.6]`; };
 export function bbtTex(m: Bbt): { text: string; /** cột ứng với từng dòng */ rows: string[] } {
+  if (m.xd) { const L = xdTex(m, m.xd); return { text: L.join('\n'), rows: L }; }
   const n = m.cols.length, name = m.fx && !/\(/.test(m.n) ? `f(${m.v})` : m.n, dn = (k: number) => deriv(name, k), tall = m.cols.some((c) => /frac/.test(cell(c.y) + cell(c.y2))) ? '2.6' : '2';
   const xh = m.cols.some((c) => /frac/.test(cell(c.x))) ? '1' : '0.7', line = (d: string[], s: Dau[]) => `  \\tkzTabLine{${d.flatMap((c, i) => [c === '||' ? 'd' : c === '0' ? '0' : '', ...(i < n - 1 ? [s[i]] : [])]).join(', ')}}`;
   const long = Math.max(...m.cols.map((c) => cell(c.y).replace(/\\[a-z]+|[{}]/g, '').length + cell(c.y2).replace(/\\[a-z]+|[{}]/g, '').length)), esp = n > 7 ? 1.7 : n > 5 ? 2 : long > 10 ? 3 : 2.5, lgt = name.length > 5 ? 1.6 : 1.2;
-  const L = ['\\begin{tikzpicture}', `  \\tkzTabInit[nocadre=false, lgt=${lgt}, espcl=${esp}, deltacl=0.6]`, `    {$${m.v}$/${xh}, ${m.chi ? `$${name}$/0.7` : `$${dn(1)}$/0.7${m.dd ? `, $${dn(2)}$/0.7` : ''}, $${name}$/${tall}`}}`, `    {${m.cols.map((c) => W(c.x)).join(', ')}}`, line(m.cols.map((c) => c.d), m.s)];
+  const L = ['\\begin{tikzpicture}', co(m, lgt, esp), `    {$${m.v}$/${xh}, ${m.chi ? `$${name}$/0.7` : `$${dn(1)}$/0.7${m.dd ? `, $${dn(2)}$/0.7` : ''}, $${name}$/${tall}`}}`, `    {${m.cols.map((c) => W(c.x)).join(', ')}}`, line(m.cols.map((c) => c.d), m.s)];
   if (!m.chi) {
     if (m.dd) L.push(line(m.cols.map((c) => c.dd), m.s2));
     const V = m.cols.map((c, i) => {
@@ -127,5 +133,21 @@ export function bbtTex(m: Bbt): { text: string; /** cột ứng với từng dò
   }
   L.push('\\end{tikzpicture}');
   return { text: L.join('\n'), rows: L };
+}
+/** xét dấu nhiều biểu thức trên cùng một bảng; mỗi dòng của `bt` là một biểu thức */
+export function xetDau(bt: string, v = 'x'): Xd {
+  const l = bt.split('\n').map((x) => x.trim()).filter(Boolean); if (!l.length) throw new Error('Hãy gõ ít nhất một biểu thức.'); if (l.length > 8) throw new Error('Mỗi bảng tối đa 8 dòng.');
+  const so = (x: string) => (/infty/.test(x) ? (x[0] === '-' ? -Infinity : Infinity) : ev(parse(x, []), {}));
+  const B1 = l.map((src) => { let t; try { t = parse(src, [v]); } catch (e) { throw new Error(`Dòng “${src}”: ${e instanceof Error ? e.message : 'chưa đúng'}`); } return { src, t, m: khaoSat(src, '', '', true).cols.filter((c) => !/infty/.test(c.x)).map((c) => ({ x: so(c.x), t: c.x, d: c.d })) }; });
+  const moc = [...B1.flatMap((b) => b.m.filter((c) => c.d))].sort((a, b) => a.x - b.x).filter((c, i, a) => !i || c.x - a[i - 1].x > 1e-6); if (moc.length > 9) throw new Error('Bảng có quá nhiều mốc.');
+  const X = moc.map((c) => c.x), mid = [...X.map((x, i) => (i ? (X[i - 1] + x) / 2 : x - 1)), X.length ? X[X.length - 1] + 1 : 0];
+  return { bt, xs: [NINF, ...moc.map((c) => c.t), INF], hang: B1.map((b) => ({ n: gon(texOf(b.src, [v])), d: X.map((x) => { const c = b.m.find((q) => Math.abs(q.x - x) < 1e-6 && q.d); return c ? (c.d as '0' | '||') : 't'; }), s: mid.map((x): Dau => { let y = NaN; try { y = ev(b.t, { [v]: x }); } catch { /* không xác định */ } return Number.isFinite(y) ? (y > 0 ? '+' : y < 0 ? '-' : '') : 'h'; }) })) };
+}
+/** ngoặc thường là đủ khi bên trong không có phân số */
+const gon = (t: string) => (/frac/.test(t) ? t : t.replace(/\\(left|right)(?=[()])/g, ''));
+function xdTex(m: Bbt, x: Xd): string[] {
+  const cao = (t: string) => (/frac/.test(t) ? '1' : '0.7'), dai = Math.max(...x.hang.map((h) => h.n.replace(/\\[a-z]+|[{}]/g, '').length)), n = x.xs.length;
+  return ['\\begin{tikzpicture}', co(m, Math.round(Math.min(6, Math.max(1.6, 0.21 * dai + 0.4)) * 10) / 10, n > 7 ? 1.4 : n > 5 ? 1.7 : 2.2), `    {$${m.v}$/${x.xs.some((c) => /frac/.test(cell(c))) ? '1' : '0.7'}, ${x.hang.map((h) => `$${h.n}$/${cao(h.n)}`).join(', ')}}`, `    {${x.xs.map(W).join(', ')}}`,
+    ...x.hang.map((h) => `  \\tkzTabLine{${['', ...h.s.flatMap((d, i) => [d, ...(i < h.s.length - 1 ? [h.d[i] === '||' ? 'd' : h.d[i] === '0' ? 'z' : 't'] : [])]), ''].join(', ')}}`), '\\end{tikzpicture}'];
 }
 export const BBT_MAU: [string, string][] = [['Bậc hai', 'x^2-2x-3'], ['Bậc ba', 'x^3-3x+1'], ['Trùng phương', 'x^4-2x^2+1'], ['Bậc nhất / bậc nhất', '(2x-1)/(x-1)'], ['Bậc hai / bậc nhất', '(x^2-x+1)/(x-1)'], ['√(4−x²)', 'sqrt(4-x^2)'], ['x·e⁻ˣ', 'x*e^(-x)'], ['x − ln x', 'x-ln(x)']];

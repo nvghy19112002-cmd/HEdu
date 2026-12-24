@@ -381,9 +381,9 @@ export function emit(f: Fig, g: Geo = evalFig(f)): Emitted {
   }
   if (f.kind === 'oxyz' && f.ax.on) axes3(x);
   const run = (o: Obj) => { const n = x.lines.length; try { KIND[o.k]?.(o, x, g); } catch { x.lines.length = n; } }; // công thức đang gõ dở: tạm không vẽ, khung thuộc tính báo lỗi
-  f.objs.filter((o) => isFill(o)).forEach(run);
+  f.objs.filter((o) => isFill(o) && !o.v.giau).forEach(run);
   if (f.kind === 'oxy' && f.ax.on) axes2(f).front.forEach((s) => x.put(s, AXES_ID));
-  const n0 = x.lines.length; f.objs.filter((o) => o.k !== 'pt' && !isFill(o)).forEach(run);
+  const n0 = x.lines.length; f.objs.filter((o) => o.k !== 'pt' && !isFill(o) && !o.v.giau).forEach(run);
   // không gian: mọi mảng tô nằm dưới mọi nét, để màu tô không làm nhạt cạnh
   if (d3) { const l = x.lines.splice(n0), up = (q: Line) => /^\\fill/.test(q.s) && g.o.get(q.ids[0])?.k !== 'raw'; x.lines.push(...l.filter(up), ...l.filter((q) => !up(q))); }
   labels(x, pts, g);
@@ -396,7 +396,7 @@ function axes3(x: Out): void {
   const o = { id: AXES_ID, k: 'seg', r: [], v: {}, st: { c: a.c } } as Obj;
   if (a.grid) for (let i = 0; i < 2; i++) { const w = i ? a.y : a.x, h = i ? a.x : a.y, s: string[] = []; for (let k = Math.ceil(w[0]); k <= w[1] - 0.2; k++) { const p: V3 = i ? [h[0], k, 0] : [k, h[0], 0], q: V3 = i ? [h[1], k, 0] : [k, h[1], 0]; s.push(`${x.at(p)}--${x.at(q)}`); } if (s.length) x.put(`\\draw[gray!40, very thin] ${s.join(' ')};`, AXES_ID); }
   for (const [p, q, n, s] of ends) x.edges([{ a: p, b: q, na: x.at(p).slice(1, -1), nb: x.at(q).slice(1, -1) }], o, ['->', ...(a.tip === 'Latex' ? ['>=latex'] : [])], ` node[${s}]{$${n}$}`);
-  if (!x.g.f.objs.some((p) => p.k === 'pt' && p.v.te !== 0 && vlen(x.g.P(p.id)) < 1e-6)) x.put(`\\node[above left] at (0,0,0) {$O$};`, AXES_ID);
+  if (!x.g.f.objs.some((p) => p.k === 'pt' && p.v.te !== 0 && !p.v.giau && vlen(x.g.P(p.id)) < 1e-6)) x.put(`\\node[above left] at (0,0,0) {$O$};`, AXES_ID);
   if (a.nums) (['x', 'y', 'z'] as const).forEach((k, i) => { const l: number[] = []; for (let t = a.step || 1; t < a[k][1] - 0.35; t += a.step || 1) l.push(t); if (l.length) x.put(`\\foreach \\t in {${l.map(n3).join(',')}} \\fill ${[`(\\t,0,0)`, `(0,\\t,0)`, `(0,0,\\t)`][i]} circle (0.7pt) node[${['above left', 'below', 'left'][i]}]{$\\t$};`, AXES_ID); });
 }
 
@@ -405,6 +405,7 @@ export function autoAngle(g: Geo, id: string): number {
   const at = g.proj(g.P(id)), ds: Pt[] = [];
   const to = (q: V3) => { if (!Number.isFinite(q[0])) return; const v = g.proj(q), d: Pt = [v[0] - at[0], v[1] - at[1]], l = Math.hypot(...d); if (l > 1e-6) ds.push([d[0] / l, d[1] / l]); };
   for (const o of g.f.objs) {
+    if (o.v.giau) continue;
     if (o.k === 'khoi') { const i = o.r.indexOf(id); if (i >= 0) for (const F of o.v.F as number[][]) { const j = F.indexOf(i); if (j >= 0) { to(g.P(o.r[F[(j + 1) % F.length]])); to(g.P(o.r[F[(j + F.length - 1) % F.length]])); } } }
     else if (o.k === 'poly' || o.k === 'gap') { const i = o.r.indexOf(id), n = o.r.length; if (i >= 0) { if (o.k === 'poly' || i > 0) to(g.P(o.r[(i + n - 1) % n])); if (o.k === 'poly' || i < n - 1) to(g.P(o.r[(i + 1) % n])); } }
     else if (o.k === 'seg') { const i = o.r.indexOf(id); if (i >= 0) { const q = g.P(o.r[1 - i]); to(q); if (i ? o.v.e1 : o.v.e0) to(vsub(vmul(g.P(id), 2), q)); } else { // điểm nằm giữa đoạn: nét chạy hai phía
@@ -427,7 +428,7 @@ function labels(x: Out, pts: Obj[], g: Geo): void {
   const grp = new Map<string, { ids: string[]; it: string[] }>(), solo: Obj[] = [];
   for (const o of pts) {
     const dotOn = o.v.ch !== 0, name = o.v.te !== 0;
-    if (!dotOn && !name) continue;
+    if ((!dotOn && !name) || o.v.giau) continue;
     if (name && o.v.lb) { solo.push(o); continue; }
     const c = o.st.c && o.st.c !== 'black' ? colorName(o.st.c) : '', k = `${dotOn ? 1 : 0}${name ? 1 : 0}|${c}|${name ? o.v.xa ?? 3 : 0}`;
     const e = grp.get(k) ?? { ids: [], it: [] }; grp.set(k, e); e.ids.push(o.id); e.it.push(name ? `${g.N(o.id)}/${n2(o.v.g ?? autoAngle(g, o.id))}` : g.N(o.id));

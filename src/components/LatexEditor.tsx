@@ -9,6 +9,8 @@ export interface LatexEditorHandle {
   focus(): void;
   /** Chèn NGUYÊN VĂN tại con trỏ (không đổi gì; '|' trong mã TikZ không phải dấu đặt con trỏ). Giữ được Ctrl+Z. */
   insertRaw(text: string): void;
+  /** Thay đoạn `from` nằm ĐÚNG ở vị trí `pos` bằng `to`, hoàn tác được bằng Ctrl+Z. false nếu ở đó không còn nguyên văn `from`. */
+  replaceAt(pos: number, from: string, to: string): boolean;
   /** Đưa con trỏ tới đầu dòng `line` (từ 1) và chọn cả dòng. */
   selectLine(line: number): void;
 }
@@ -117,6 +119,7 @@ export const LatexEditor = forwardRef<LatexEditorHandle, Props>(function LatexEd
 
   useImperativeHandle(ref, () => ({
     focus: () => ta.current?.focus(),
+    replaceAt(pos, from, to) { const el = ta.current; if (!el || !el.value.startsWith(from, pos)) return false; el.focus(); el.setSelectionRange(pos, pos + from.length); insertText(to); requestAnimationFrame(report); return true; },
     insertRaw(text) { if (ta.current) toBody(ta.current); insertText(text); requestAnimationFrame(report); },
     selectLine(line) {
       const el = ta.current;

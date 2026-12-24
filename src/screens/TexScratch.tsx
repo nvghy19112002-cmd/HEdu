@@ -19,12 +19,12 @@ import { blockInfos, ID_STATE_LABEL, scanScratch, type BlockInfo } from '../lib/
 import type { Diag } from '../lib/examcompile';
 import { missingPackages } from '../lib/missingpkg';
 import { invoke, isDesktop } from '../lib/platform';
-import { chenText } from '../lib/khochen';
+import { chenText, tikzTai, type TikzBlock } from '../lib/khochen';
 import { KhoPicker, KhoSaveDialog } from '../components/KhoDialogs';
 import { TikzSheet } from '../components/TikzSheet';
 import { openSlides } from '../lib/slideshow';
 import { khoLatex, scratchFigures, type ScratchFig } from '../lib/scratchtikz';
-import { FigureBuilder } from '../components/FigureBuilder';
+import { VeHinhChen } from './VeHinh';
 import { errorReport, scratchFiles, whereLabel, whereOf } from '../lib/scratchbuild';
 import { FIX_RULES, planFix, planSort } from '../lib/texfix';
 import { ScratchReplace } from '../components/ScratchReplace';
@@ -82,7 +82,7 @@ export function TexScratchScreen() {
     return () => { document.removeEventListener('mousedown', off); document.removeEventListener('keydown', k); };
   }, [draftOpen]);
   const [khoOpen, setKhoOpen] = useState(false);
-  const [figOpen, setFigOpen] = useState(false);
+  const [ve, setVe] = useState<{ cu?: TikzBlock } | null>(null);
   const [replaceOpen, setReplaceOpen] = useState(false);
   const [claudeOpen, setClaudeOpen] = useState(false);
   /** các câu đang tick (theo số thứ tự khối); thao tác "đã chọn" chỉ chạy trên các câu này */
@@ -507,7 +507,7 @@ export function TexScratchScreen() {
                 <button type="button" role="menuitem" onClick={() => { setToolsOpen(false); void openFiles(); }} disabled={!!blocked} autoFocus>Mở tệp .tex vào bàn nháp…</button>
                 <button type="button" role="menuitem" disabled={!text.trim()} onClick={() => { setToolsOpen(false); void saveFile(); }}>Lưu ra tệp .tex…{nScope ? ' (câu đã chọn)' : ''}</button>
                 <hr className="tsx-hr" />
-                <button type="button" role="menuitem" disabled={!!blocked || !isDesktop()} onClick={() => { setToolsOpen(false); setFigOpen(true); }} title="Vẽ bảng biến thiên, bảng xét dấu, đồ thị hàm số rồi chèn vào bàn nháp">Vẽ hình (bảng biến thiên, đồ thị)…</button>
+                <button type="button" role="menuitem" disabled={!!blocked} onClick={() => { setToolsOpen(false); setVe({ cu: tikzTai(ed.current?.text(KEY) ?? '', ed.current?.cursor(KEY)?.line ?? 0) }); }} title="Con trỏ đang ở trong mã một hình thì mở hình đó để sửa; không thì vẽ hình mới rồi chèn vào chỗ con trỏ">Vẽ hoặc sửa hình…</button>
                 <button type="button" role="menuitem" disabled={!!blocked || !isDesktop()} onClick={() => { setToolsOpen(false); setKhoOpen(true); }} title="Chọn một hình trong Kho hình và chèn vào chỗ con trỏ">Chèn hình từ Kho hình…</button>
                 <hr className="tsx-hr" />
                 <button type="button" role="menuitem" disabled={!nDone || !!chkBusy} onClick={() => { setToolsOpen(false); void runCheck(); }} title="Kiểm công thức, ngoặc, đáp án đúng, lời giải… như khi nhập vào Ngân hàng; chỉ báo, không sửa">Soát nội dung…{nScope ? ' (câu đã chọn)' : ''}</button>
@@ -688,7 +688,7 @@ export function TexScratchScreen() {
         </section>
       </div>
 
-      {figOpen && <FigureBuilder onClose={() => setFigOpen(false)} onInsert={(c) => { setFigOpen(false); if (ed.current?.insertAtCursor(KEY, chenText({ code: c, extra_preamble: '' }))) toast('Đã chèn hình vào chỗ con trỏ.'); else toast('Không chèn được: bàn nháp đang chỉ đọc.'); }} onSaved={(m) => toast(m)} />}
+      {ve && <VeHinhChen ma={ve.cu?.code} nut={ve.cu ? 'Cập nhật vào bàn nháp' : 'Đưa vào bàn nháp'} onThoi={() => setVe(null)} onXong={(c) => { const { cu } = ve; setVe(null); if (cu ? ed.current?.replaceAt(KEY, cu.start, cu.code, c) : ed.current?.insertAtCursor(KEY, chenText({ code: c, extra_preamble: '' }))) toast(cu ? 'Đã cập nhật hình.' : 'Đã chèn hình vào chỗ con trỏ.'); else toast(cu ? 'Bàn nháp đã đổi nên chưa thay được hình. Hãy mở lại từ hình cần sửa.' : 'Không chèn được: bàn nháp đang chỉ đọc.'); }} />}
       {khoSave && <KhoSaveDialog latex={khoSave.latex} stem={khoSave.n !== null ? (scan.blocks[khoSave.n - 1]?.text ?? '') : ''} seq={khoSave.n ?? undefined} onClose={() => setKhoSave(null)} onDone={(m) => { setKhoSave(null); toast(m); }} />}
       {khoOpen && <KhoPicker onClose={() => setKhoOpen(false)} onPick={(h) => { setKhoOpen(false); if (ed.current?.insertAtCursor(KEY, chenText(h))) toast(`Đã chèn hình “${h.title}” vào chỗ con trỏ.`); else toast('Không chèn được: bàn nháp đang chỉ đọc.'); }} />}
       {nameDlg && <NameDialog title={nameDlg.kind === 'new' ? 'Bàn nháp mới' : nameDlg.kind === 'rename' ? 'Đổi tên bàn nháp' : 'Lưu thành đề trong Thư viện'} initial={nameDlg.initial} confirmLabel={nameDlg.kind === 'new' ? 'Tạo' : nameDlg.kind === 'rename' ? 'Đổi tên' : 'Lưu thành đề'} hint={nameDlg.kind === 'exam' ? 'Tạo một đề mới trong mục Đề thi, câu chép nguyên văn. Bàn nháp không bị xoá hay đổi.' : undefined} onOk={(n) => void (nameDlg.kind === 'new' ? createDraft(n) : nameDlg.kind === 'rename' ? renameCurrent(n) : saveAsExam(n))} onCancel={() => setNameDlg(null)} />}

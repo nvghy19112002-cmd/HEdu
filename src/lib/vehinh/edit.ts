@@ -3,7 +3,7 @@
 import { num } from './expr';
 import { colorName, type Line } from './emit';
 import { group } from './expr';
-import { Builder, clone, is3d, safeName, vectors, type Fig, type Obj, type Style, type V3, type Vals } from './scene';
+import { Builder, clone, is3d, safeName, sapXep, vectors, type Fig, type Obj, type Style, type V3, type Vals } from './scene';
 import { readTikz, splitTop, type Pt } from './read';
 
 /** tách mã thành từng câu: lệnh kết thúc bằng ; (ngoài ngoặc), khối \begin…\end, dòng chú thích */
@@ -146,7 +146,7 @@ export function applyCode(f0: Fig, old: Line[], text: string): Fig {
   // điểm mất khỏi mã: bỏ nếu không còn ai dùng
   f.objs = f.objs.filter((o) => !drop.has(o.id)); const need = new Set(f.objs.flatMap((o) => [...o.r, ...(o.v.dt ?? []), ...(o.v.mp ?? [])])); f.objs = f.objs.filter((o) => !dead.has(o.id) || need.has(o.id));
   // điểm phải đứng sau những điểm nó dựa vào
-  const seen = new Set<string>(), sorted: Obj[] = [], by = new Map(f.objs.map((o) => [o.id, o])), go = (o: Obj) => { if (seen.has(o.id)) return; seen.add(o.id); o.r.forEach((r) => { const x = by.get(r); if (x) go(x); }); sorted.push(o); }; f.objs.forEach(go); f.objs = sorted;
+  f.objs = sapXep(f.objs);
   void colorName; return f;
 }
 /** điểm đặt bằng biểu thức gõ tay: tính lại vị trí theo mã hiện tại (biểu thức có thể dựa vào điểm khác) */

@@ -308,7 +308,7 @@ export const lowFirst = (g: Geo, q: V3[]): V3[] => { const low = q.reduce((m, p,
 export function occluder(g: Geo): (p: V3, skip?: string) => boolean {
   const hs: { id: string; h: Hit }[] = [];
   if (is3d(g.f) && g.f.hid) for (const x of g.f.objs) {
-    if (x.v.mo) continue; // khối trong suốt
+    if (x.v.mo || x.v.giau) continue; // khối trong suốt, khối đang ẩn
     if (x.k === 'khoi') for (const F of x.v.F as number[][]) { const q = F.map((i) => g.P(x.r[i])); if (q.every((p) => Number.isFinite(p[0]))) hs.push({ id: x.id, h: polyHit(q) }); }
     if (x.k === 'poly' && x.v.che) { const q = x.r.map((i) => g.P(i)); if (q.length > 2 && q.every((p) => Number.isFinite(p[0]))) hs.push({ id: x.id, h: polyHit(q) }); }
     if (x.k === 'mp' && x.v.che) { const q = planeCorners(x, g); if (q) hs.push({ id: x.id, h: polyHit(q) }); }
@@ -356,6 +356,11 @@ export class Builder {
 }
 
 export const clone = (f: Fig): Fig => structuredClone(f);
+/** xếp lại để đối tượng nào cũng đứng sau những thứ nó dựa vào, còn lại giữ thứ tự cũ */
+export function sapXep(objs: Obj[]): Obj[] {
+  const seen = new Set<string>(), out: Obj[] = [], by = new Map(objs.map((o) => [o.id, o])), go = (o: Obj) => { if (seen.has(o.id)) return; seen.add(o.id); o.r.forEach((r) => { const x = by.get(r); if (x) go(x); }); out.push(o); };
+  objs.forEach(go); return out;
+}
 
 /** các điểm tự do mà đối tượng dựa vào (kéo cả hình thì dời các điểm này) */
 export function roots(f: Fig, id: string): string[] {
