@@ -9,6 +9,7 @@ import { lacksPreamble } from './ewlayout';
 import type { ExamMode } from './examcompile';
 import { MAIN_HEAD } from './examgen';
 import { HEDU_THEME_ID, hymathFiles, themeFiles, themeOf } from './examtheme';
+import { DE_CK1 } from './hymath.them';
 import type { Question } from './types';
 
 export const WRAP_MAIN = 'hedu-boc.tex';
@@ -44,18 +45,21 @@ export const PDF_CORE_HEAD = String.raw`% Bản pdfLaTeX của lõi HyMath (HEdu
 \usepackage[most]{tcolorbox}
 `;
 
+/** Khối phông Termes trong PDF_CORE_HEAD; mẫu Đề chuẩn CK1 dùng Latin Modern thay cho khối này. */
+const PDF_TERMES = PDF_CORE_HEAD.slice(PDF_CORE_HEAD.indexOf('\\usepackage{tgtermes}'), PDF_CORE_HEAD.indexOf('\\NewDocumentCommand{\\setmainfont}'));
+
 const XE_FONTS = String.raw`\usepackage{fontspec}`;
 const XE_END = String.raw`\usepackage{ex_test}`;
 /** Các gói lõi XeLaTeX nạp trước ex_test, đúng thứ tự mà PDF_CORE_HEAD đã tính tới. Lõi đổi khác (bộ HyMath cập nhật) ⇒ không đổi, dịch XeLaTeX như cũ. */
 const XE_KNOWN = ['{fontspec}', '{amsmath}', '{unicode-math}', '[margin=17mm,top=24mm,bottom=22mm,headheight=22pt,headsep=7mm]{geometry}', '[table]{xcolor}', '{tikz}', '[most]{tcolorbox}'];
 
 /** Lõi `hymath-core.tex` bản pdfLaTeX: thay khối nạp phông XeLaTeX (từ \usepackage{fontspec} tới trước \usepackage{ex_test}). null nếu lõi không đúng dạng đã biết. */
-export function pdfCore(core: string): string | null {
+export function pdfCore(core: string, lm = false): string | null {
   const a = core.indexOf(XE_FONTS), b = core.indexOf(XE_END);
   if (a < 0 || b < a) return null;
   const pkgs = [...core.slice(a, b).matchAll(/\\usepackage(\S*)/g)].map((m) => m[1]);
   if (pkgs.length !== XE_KNOWN.length || pkgs.some((p, i) => p !== XE_KNOWN[i])) return null;
-  return core.slice(0, a) + PDF_CORE_HEAD + core.slice(b);
+  return core.slice(0, a) + (lm ? PDF_CORE_HEAD.replace(PDF_TERMES, () => '\\usepackage{lmodern}\n') : PDF_CORE_HEAD) + core.slice(b);
 }
 
 /** Bản pdfLaTeX dịch lỗi vì nội dung cần XeLaTeX (ký tự Unicode ngoài bảng mã T5, gói chỉ chạy với XeLaTeX/LuaLaTeX…) ⇒ dịch lại bằng XeLaTeX. */
@@ -114,7 +118,7 @@ export function wrapFiles(mainRel: string, text: string, themeId: string, mode: 
   if (hy && t.file) {
     const head = { path: WRAP_MAIN, text: hymathMain(name, t.file, mode, info) };
     const core = hy.find((f) => f.path === 'hymath-core.tex');
-    const pdf = engine === 'pdflatex' && core ? pdfCore(core.text) : null;
+    const pdf = engine === 'pdflatex' && core ? pdfCore(core.text, t.file === DE_CK1.file) : null;
     if (pdf === null) return { files: [head, ...hy], modes: true, engine: 'xelatex' };
     return { files: [head, ...hy.map((f) => (f === core ? { ...f, text: pdf } : f))], modes: true, engine: 'pdflatex' };
   }

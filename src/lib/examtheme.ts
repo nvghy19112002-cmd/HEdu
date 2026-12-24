@@ -5,8 +5,12 @@
 // Mẫu chọn ở Cài đặt áp cho tệp dữ liệu; đề có \documentclass giữ nguyên cách in của nó.
 import type { ExamInfo } from './examgen';
 import { HEDU_STY_VERSION, heduFiles } from './hedusty';
-import { HYMATH_CORE, HYMATH_THEMES } from './hymath.template';
+import { HYMATH_CORE, HYMATH_THEMES as GOC } from './hymath.template';
+import { DE_CK1, PHAN_TEX, THEM_MAU } from './hymath.them';
 import type { Question } from './types';
+
+/** 9 mẫu gốc + mẫu Đề chuẩn CK1 */
+export const HYMATH_THEMES = [...GOC, DE_CK1];
 
 export interface ExamTheme {
   id: string; name: string; version: string; desc: string;
@@ -18,16 +22,21 @@ export interface ExamTheme {
 export const HEDU_THEME_ID = 'hedu';
 /** mẫu mặc định cho tệp đề chỉ có dữ liệu */
 export const DEFAULT_THEME_ID = 'hymath-13-sky-panel';
+const MO_TA: Readonly<Record<string, string>> = {
+  'theme-13-sky-panel.tex': 'Khung xanh, tiêu đề phần dạng dải màu, bảng Đúng/Sai để tô.',
+  'theme-14-de-chuan-ck1.tex': 'Theo đề cuối kỳ của thầy cô: chữ đen, nhãn câu đỏ, tự ghi số câu và số trang từng mã.',
+  'theme-09-slate-folio.tex': 'Tối giản, ít màu, tiết kiệm mực.',
+};
 export const THEMES: readonly ExamTheme[] = [
   ...HYMATH_THEMES.map((t): ExamTheme => ({
     id: `hymath-${t.file.replace(/^theme-/, '').replace(/\.tex$/, '')}`, name: t.name, version: 'HyMath', kind: 'hymath', file: t.file,
-    desc: 'Mẫu HyMath: khung tiêu đề, đầu/chân trang, tiêu đề phần, ô đáp án theo mẫu. Biên dịch bằng XeLaTeX.',
+    desc: MO_TA[t.file] ?? 'Khung tiêu đề, đầu/chân trang, tiêu đề phần, ô đáp án theo mẫu.',
   })),
   { id: HEDU_THEME_ID, name: 'Mặc định HEdu (kiểu cũ)', version: HEDU_STY_VERSION, kind: 'hedu', desc: 'Bộ khai báo cũ của HEdu (hedu.sty), pdfLaTeX. Không có \\TieuDeDeSo.' },
 ];
 
-/** Mẫu đang cho dùng (chủ dự án chốt 09/11/2026: chỉ giữ Sky Panel; các mẫu khác để dành cho nút "Chọn mẫu" sau này). */
-export const ACTIVE_THEME_IDS: readonly string[] = [DEFAULT_THEME_ID];
+/** Mẫu đang cho dùng (chủ dự án chốt 25/12/2026: Sky Panel mặc định, thêm mẫu tối giản và mẫu theo đề CK1 của chủ dự án). */
+export const ACTIVE_THEME_IDS: readonly string[] = [DEFAULT_THEME_ID, 'hymath-14-de-chuan-ck1', 'hymath-09-slate-folio'];
 export const ACTIVE_THEMES: readonly ExamTheme[] = THEMES.filter((t) => ACTIVE_THEME_IDS.includes(t.id));
 
 export const themeOf = (id: string | null | undefined): ExamTheme => THEMES.find((t) => t.id === id) ?? THEMES.find((t) => t.id === DEFAULT_THEME_ID)!;
@@ -84,5 +93,8 @@ export function hymathFiles(themeId: string): { path: string; text: string }[] |
   const t = themeOf(themeId);
   const ht = t.kind === 'hymath' ? HYMATH_THEMES.find((x) => x.file === t.file) : undefined;
   if (!ht) return null;
-  return [...Object.entries(HYMATH_CORE).map(([path, text]) => ({ path, text })), { path: ht.file, text: ht.tex }];
+  return [
+    ...Object.entries(HYMATH_CORE).map(([path, text]) => ({ path, text: path === 'hymath-adapter.tex' ? text + PHAN_TEX : text })),
+    { path: ht.file, text: ht.tex + (THEM_MAU[ht.file] ?? '') },
+  ];
 }
