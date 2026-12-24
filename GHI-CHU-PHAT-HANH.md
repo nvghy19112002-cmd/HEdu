@@ -1,3 +1,30 @@
+## Có gì mới trong beta.67 (kênh beta): giao diện mới cho mọi màn, sửa hộp hỏi lại trên Windows, mở app nhanh hơn
+Gồm PR #298–#313 (so với beta.66). Không đổi cấu trúc ngân hàng câu hỏi, đề, ID hay mã LaTeX đã có. Đã thử bằng bộ kiểm thử và thao tác từng màn trên bản Windows với kho thử; CHƯA thử với kho thật, khoá Gemini thật, zoom Windows 125/150%. Nên sao lưu trước khi cập nhật (Cài đặt › Dữ liệu & sao lưu).
+
+**Nên cập nhật sớm vì lỗi này**
+- Từ beta.66 trở về trước, một số hộp hỏi lại trên Windows (ví dụ trước khi xoá) tự coi như đã bấm "Đồng ý". Nay app dùng hộp hỏi riêng: bấm Giữ lại hoặc Esc là không làm gì.
+
+**Giao diện mới**
+- **Trang chính**: đề đang soạn dở, việc cần xử lí, bảng chương × mức độ, đề gần đây. Thanh bên có chữ, mọi màn cách một lần bấm.
+- Nền **Sáng, Tối, Theo Windows** và 3 màu app (Cài đặt › Giao diện). Bản in và hình TikZ luôn trên giấy trắng.
+- Làm lại đủ các màn: Câu hỏi, Sửa câu, Soạn đề, Thư viện đề, Xuất đề, Nhập đề, Trình chiếu, Soạn TeX, Hình TikZ, Cần xử lí, Chương trình, Cài đặt, Thùng rác.
+
+**Đề thi**
+- Thư viện đề hiện đề thành tờ giấy thu nhỏ; ngăn bên có Thống kê, Xem đề, Ma trận, Thông tin.
+- Cất và mở lại **nhiều đề soạn dở**. Hộp Xuất đề xem trước được từng mã.
+- Sửa lỗi: khoá, đổi hoặc loại một câu làm các câu khác trong đề tự đổi theo.
+
+**Ngân hàng**
+- Kho rất lớn mở nhanh hơn: thử với 100.000 câu, thời gian mở app từ 15,7 giây còn 3,3 giây. Phần so câu trùng chạy dần phía sau.
+- Ô tìm ở màn Câu hỏi tìm trên toàn kho khi chưa chọn mục nào.
+- Sửa lỗi: dấu `\%` trong đề làm mất chữ phía sau trong danh sách.
+
+**Nhập Word**
+- Đọc đúng phương án đặt trong bảng và dòng "Đáp án: …" ở cuối câu (trắc nghiệm, đúng/sai, trả lời ngắn). Ảnh trong tệp Word vẫn chưa nhập được.
+
+**Trình chiếu**
+- Slide lớn kèm ghi chú cho giáo viên, F5 để chiếu. Hình lớn tự thu vừa khung nên không che mất đáp án.
+
 ## Có gì mới trong beta.66 (kênh beta): giao diện mới kiểu macOS, Duyệt nhờ Claude, nhập câu theo 3 ngăn
 Gồm PR #289–#296 (so với beta.65). Không đổi ngân hàng câu hỏi, đề, ID hay mã LaTeX đã có. Đã thử bằng bộ kiểm thử và mở các màn chính trên app Windows với kho thử 8.907 câu; CHƯA thử với kho thật, chưa thử xuất PDF/Word và zoom Windows 125/150% trên bản này. Nên sao lưu trước khi cập nhật (Cài đặt › Tổng quan › Tạo / khôi phục file sao lưu).
 
