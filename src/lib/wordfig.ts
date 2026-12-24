@@ -35,7 +35,8 @@ export function prepareBody(tex: string): { body: string; figs: WordFig[] } {
     last = end;
     re.lastIndex = end;
   }
-  return { body: out + src.slice(last), figs };
+  // \centering{hình} (viết nhầm nhưng TeX vẫn chạy): Pandoc bỏ cả nhóm nên mất hình trong Word
+  return { body: (out + src.slice(last)).replace(/\\centering\s*\{/g, '{'), figs };
 }
 
 /** Điền chiều rộng thật (cm) của từng hình sau khi đã dịch ra PNG. */
@@ -48,7 +49,9 @@ export function fillWidths(body: string, widthsCm: readonly number[]): string {
 const KNOWN = new Set(('made begin end item choice choiceTF shortans loigiai True immini heva hoac caulc cauds caukq cautl zlabel mbox name textbf textit emph underline text textrm textsf texttt ' +
   'includegraphics par newline linebreak noindent quad qquad hfill centering label ref cite footnote textsubscript textsuperscript ' +
   'dots ldots hline cline multicolumn multirow tiny small footnotesize large Large indent bigskip medskip smallskip hspace vspace newpage clearpage pagebreak ' +
-  'ensuremath dfrac tfrac frac sqrt color textcolor').split(/\s+/));
+  'ensuremath dfrac tfrac frac sqrt color textcolor ' +
+  // bộ chuyển Word đọc được, hoặc bỏ đi mà không mất chữ nào
+  'itemch itemchoice lq rq bf it break centerline framebox bgroup egroup arraybackslash allowdisplaybreaks setcounter ifdefined fi ExamEnd TieuDeDeSo TieuDeDeThi').split(/\s+/));
 
 function stripMath(s: string): string {
   return s

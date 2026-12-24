@@ -49,8 +49,10 @@ local function first_inlines(blocks)
   return nil
 end
 
+-- Bề rộng ước lượng của một phương án; Word chừa khoảng trắng hai bên + − = < > nên mỗi dấu tính thêm 2 kí tự
 local function plain_len(blocks)
-  return #S(pandoc.Div(blocks))
+  local s = S(pandoc.Div(blocks))
+  return #s + 2 * select(2, s:gsub('[%+%-=<>]', ''))
 end
 
 local function sty(name, text)
