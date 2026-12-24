@@ -1,6 +1,6 @@
 //! E3: đọc/sửa/tạo tệp trong một dự án đề của thư viện, an toàn dữ liệu. Thiết kế: claude/thiet-ke-de-thi.md (mục 2.6, 2.3).
 //! - Đọc qua `open_inside` (không đi theo liên kết/junction). Chỉ UTF-8; BOM và kiểu xuống dòng (LF/CRLF) được GHI NHỚ và trả đúng khi lưu:
-//!   mở rồi lưu mà không sửa thì byte không đổi. Tệp trộn CRLF/LF/CR lẻ, UTF-16, không phải UTF-8 ⇒ chỉ xem, KHÔNG sửa (không đoán).
+//!   mở rồi lưu mà không sửa thì byte không đổi. Tệp lẫn CRLF với LF vẫn mở, lưu thì thành LF (bản cũ được chụp lại). CR lẻ, UTF-16, không phải UTF-8 ⇒ chỉ xem, KHÔNG sửa (không đoán).
 //! - Lưu = so dấu vân với lúc mở (tệp đổi ngoài app ⇒ báo xung đột, không ghi đè) → chụp bản cũ vào `.hedu/versions` (tối đa 10) → ghi tạm → đổi tên.
 //! - Đề đã chốt không sửa trực tiếp. Bản nháp chưa lưu nằm ngoài dự án (`cache/exam-drafts`), không bao giờ ghi đè tệp thật.
 #![allow(dead_code)]
@@ -97,7 +97,7 @@ pub struct TextFile {
     pub mtime_ms: i64,
 }
 
-/// Giải mã byte → (chữ chuẩn hoá '\n', eol, bom). Không đoán: ngoài UTF-8 thuần với một kiểu xuống dòng thì Err.
+/// Giải mã byte → (chữ chuẩn hoá '\n', eol, bom). Không đoán: ngoài UTF-8 thuần hoặc có CR lẻ thì Err.
 pub fn decode(bytes: &[u8]) -> Result<(String, &'static str, bool), String> {
     if bytes.starts_with(&[0xFF, 0xFE]) || bytes.starts_with(&[0xFE, 0xFF]) {
         return Err("Tệp được lưu dạng UTF-16 nên không sửa trực tiếp trong HEdu (chỉ xem thông tin).".into());
@@ -113,8 +113,9 @@ pub fn decode(bytes: &[u8]) -> Result<(String, &'static str, bool), String> {
     if cr_total != crlf {
         return Err("Tệp có ký tự xuống dòng '\\r' đứng lẻ nên không sửa trực tiếp.".into());
     }
+    // Lẫn CRLF và LF (đề HEdu dựng trước beta.68 từ câu có CRLF): vẫn mở; chỉ khi người dùng bấm lưu thì tệp mới thành một kiểu LF.
     if crlf > 0 && lf_total != crlf {
-        return Err("Tệp trộn lẫn hai kiểu xuống dòng (CRLF và LF) nên không sửa trực tiếp để không làm đổi kiểu.".into());
+        return Ok((s.replace("\r\n", "\n"), "lf", bom));
     }
     if crlf > 0 {
         Ok((s.replace("\r\n", "\n"), "crlf", bom))
@@ -695,8 +696,12 @@ mod tests {
     }
 
     #[test]
+    fn lan_hai_kieu_xuong_dong_van_mo_duoc() {
+        assert_eq!(decode(b"a\r\nb\nc\r\n").unwrap(), ("a\nb\nc\n".to_string(), "lf", false));
+    }
+
+    #[test]
     fn tu_choi_tep_khong_dam_bao_nguyen_byte() {
-        assert!(decode(b"a\r\nb\nc\r\n").is_err(), "trộn CRLF và LF");
         assert!(decode(b"a\rb").is_err(), "CR lẻ");
         assert!(decode(b"\xFF\xFEa\x00").is_err(), "UTF-16");
         assert!(decode(b"\xE0\xE1 khong phai utf8").is_err());

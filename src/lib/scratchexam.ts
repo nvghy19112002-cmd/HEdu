@@ -4,6 +4,7 @@ import { heduFiles } from './hedusty';
 import { MAIN_TEX, type ProjectFile } from './texproject';
 import type { Question } from './types';
 import type { ScratchScan } from './texscratch';
+import { oneEol } from './examgen';
 
 /** Tên đề mặc định từ tên bàn nháp + ngày. */
 export function defaultExamName(draftName: string, now: Date = new Date()): string {
@@ -28,6 +29,6 @@ export function buildScratchExam(content: string, texts: readonly string[], shar
   return [
     { path: 'main.tex', text: MAIN_TEX },
     ...base,
-    { path: 'cauhoi.tex', text: content.endsWith('\n') ? content : `${content}\n` },
+    { path: 'cauhoi.tex', text: oneEol(content.endsWith('\n') ? content : `${content}\n`) },
   ];
 }

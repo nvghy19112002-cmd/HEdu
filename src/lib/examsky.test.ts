@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { schoolLine, skyExamFiles, skyVariantTex } from './examsky';
 import { DEFAULT_INTRO } from './examsetup';
 import { part_blocks_like } from './examsky.testutil';
-import type { ExamInfo, Variant } from './examgen';
+import { variantTex, type ExamInfo, type Variant } from './examgen';
+import { verbatimTex } from './texproject';
 
 const t = (name: string, f: () => void) => { f(); console.log('  ✓ ' + name); };
 const q1 = '\\begin{ex}Câu một\\choice{\\True a}{b}{c}{d}\\end{ex}';
@@ -45,4 +46,18 @@ t('mẫu kiểu cũ HEdu thì không dựng theo mẫu (dùng đường cũ)', (
 
 t('dòng tên đơn vị bỏ phần trống', () => {
   assert.equal(schoolLine({ ...info, dept: '  ', school: 'THPT B' } as ExamInfo), 'THPT B');
+});
+
+t('câu trong kho xuống dòng kiểu Windows: tệp đề chỉ còn một kiểu xuống dòng', () => {
+  const win: Variant = { ...v('101'), parts: { p1: [slot(q1.replace('\\choice', '\r\n\\choice'))], p2: [slot(q2)], p3: [], p4: [] } };
+  for (const s of [skyVariantTex(info, win, DEFAULT_INTRO), variantTex(info, win)]) {
+    assert.ok(!s.includes('\r'));
+    assert.ok(s.includes('Câu một\n\\choice'));
+  }
+  assert.ok(!verbatimTex([{ latex: '\\begin{ex}\r\na\r\n\\end{ex}' }, { latex: q1 }] as never).includes('\r'));
+});
+
+t('mẫu in nhận nhãn danh sách ngắn và các lệnh hay gặp trong kho', () => {
+  const all = skyExamFiles(info, [v('101')], { withKeys: false }, 'hymath-13-sky-panel', W, DEFAULT_INTRO)!.map((x) => x.text).join('\n');
+  for (const x of ['\\usepackage[shortlabels]{enumitem}', '\\providecommand{\\Bbb}', '\\providecommand{\\wideparen}', 'positioning,shadows}', '\\let\\@nolnerr\\relax']) assert.ok(all.includes(x), x);
 });
