@@ -197,7 +197,7 @@
 .bq-ty b { font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
 .bq-ty button:hover { background: var(--hover); } .bq-ty button[aria-pressed="true"], .bq-ty button[aria-pressed="true"] b { background: var(--pri-soft); color: var(--pri-ink); }
 .bq-ty .bq-clr { margin-left: auto; color: var(--pri-ink); }
-.bk-fit > .qlist > .qtools { padding: 6px 14px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); background: var(--paper-2); }
+.bk-fit > .qlist > .qtools { padding: 6px 14px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); background: var(--paper-2); } .bk-fit > .qlist > .qtools .qtools-r { flex: 0 1 auto; flex-wrap: wrap; justify-content: flex-start; } .bk-fit > .qlist > .qtools .pg-jump input { width: 60px; }
 .bk-fit > .qlist > .pager { padding: 6px 0 8px !important; border-top: 1px solid var(--line); }
 .bk-fit > .qlist > .bk2-empty { margin: 14px; } .bk-fit > .qlist > .bk-empty { border: 0; box-shadow: none; }
 /* danh sách phẳng */

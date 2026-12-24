@@ -118,7 +118,7 @@ export function HealthScreen() {
   const has = groups.filter((g) => g.uids.length > 0);
   const digits = Math.max(1, ...has.map((g) => nf.format(g.uids.length).length));
   const first = running && !doneAt; // lượt quét đầu: chưa có kết quả để hiện
-  const none = groups.filter((g) => !g.uids.length);
+  const none = groups.filter((g) => !g.uids.length && !(g.key === 'dup' && tri.pending));
   // chưa bấm nhóm nào thì mở nhóm nặng nhất, nhưng đợi quét xong để khung bên phải không nhảy
   const cur = pick === 'duyet' ? null : groups.find((g) => g.key === pick) ?? (first ? null : has[0] ?? null);
   const curQs = useMemo(() => (cur?.uids ?? []).flatMap((u) => byUid.get(u) ?? []), [cur?.uids, cur?.uids.length, byUid]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -165,7 +165,8 @@ export function HealthScreen() {
                 <b>{nf.format(g.uids.length)}</b><span><strong>{g.label}</strong><small>{g.hint}</small></span><i aria-hidden="true">›</i>
               </button>
             ))}
-            {!first && rep.total > 0 && !has.length && <p className="vc-note">Kho sạch: không có câu nào cần xem lại.</p>}
+            {!first && tri.pending && <p className="vc-note" role="status">Đang so câu trùng nhau…</p>}
+            {!first && !tri.pending && rep.total > 0 && !has.length && <p className="vc-note">Kho sạch: không có câu nào cần xem lại.</p>}
             {!first && rep.total > 0 && has.length > 0 && none.length > 0 && <p className="vc-note">Không có câu nào: {none.map((g) => g.label[0].toLowerCase() + g.label.slice(1)).join(', ')}.</p>}
           </div>
           <button type="button" className="vc-g vc-g-ap" aria-current={pick === 'duyet' ? 'true' : undefined} onClick={() => choose('duyet')}>

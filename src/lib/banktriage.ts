@@ -22,6 +22,8 @@ export interface TriageResult {
   count: Record<TriageKind, number>;
   /** số câu cần xử lí (một câu nhiều loại chỉ đếm một lần) */
   total: number;
+  /** còn đang so câu trùng ở phía sau: số "trùng" và tổng chưa đủ */
+  pending?: boolean;
 }
 
 /** Một lượt O(N) (+ so cặp trong từng nhóm cùng khoá, nhóm thường rất nhỏ). */

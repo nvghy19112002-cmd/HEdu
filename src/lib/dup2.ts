@@ -238,6 +238,9 @@ export function fingerprint(latex: string): Fingerprint {
   return f;
 }
 
+/** Như `fingerprint` nhưng không giữ lại: dùng khi quét cả kho chỉ để lấy khoá (giữ cả kho tốn hàng trăm MB). */
+export const fingerprintOnce = (latex: string): Fingerprint => fpCache.get(latex) ?? build(latex);
+
 function build(latex: string): Fingerprint {
   const p = parseExTest(latex);
   const figs: string[] = [];
