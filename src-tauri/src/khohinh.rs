@@ -3,6 +3,7 @@
 //! Nạp = đọc CHỈ ĐỌC một tệp kho MathHub (`tikz_nodes`, `tikz_items`), chép sang CSDL riêng theo lô; nạp lại không ghi đè hình đã có.
 #![allow(dead_code)]
 
+use rusqlite::functions::FunctionFlags;
 use rusqlite::types::Value;
 use rusqlite::{params, params_from_iter, Connection, OpenFlags};
 use serde::{Deserialize, Serialize};
@@ -444,6 +445,27 @@ fn like_escape(t: &str) -> String {
     t.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_")
 }
 
+/// Khoá xếp tên theo số: mỗi cụm chữ số bỏ số 0 đầu rồi kèm độ dài, để "Hình 2" đứng trước "Hình 10".
+fn khoa_ten(t: &str) -> String {
+    let mut out = String::with_capacity(t.len() + 8);
+    let mut so = String::new();
+    for ch in t.chars().chain(['\0']) {
+        if ch.is_ascii_digit() {
+            so.push(ch);
+            continue;
+        }
+        if !so.is_empty() {
+            let n = so.trim_start_matches('0');
+            out.push_str(&format!("{:03}{n}", n.len()));
+            so.clear();
+        }
+        if ch != '\0' {
+            out.push(ch);
+        }
+    }
+    out
+}
+
 /// Tìm theo chữ (không dấu, mọi từ phải khớp), mục cây (cả nhánh con), loại, lớp, trạng thái dịch.
 pub fn tim(dest: &Path, q: &str, node: Option<&str>, kind: Option<&str>, lop: Option<&str>, status: Option<&str>, thung_rac: bool, offset: i64, limit: i64) -> Result<KetQua, String> {
     let Some(c) = open_existing(dest)? else { return Ok(KetQua::default()) };
@@ -475,7 +497,8 @@ pub fn tim(dest: &Path, q: &str, node: Option<&str>, kind: Option<&str>, lop: Op
     let tong: i64 = c.query_row(&format!("{cte}SELECT COUNT(*) FROM item i{where_sql}"), params_from_iter(ps.iter()), |r| r.get(0)).map_err(|e| e.to_string())?;
     let lim = limit.clamp(1, MAX_LIMIT);
     let off = offset.max(0);
-    let sql = format!("{cte}SELECT i.id, i.title, i.node_id, i.grades, i.kind, i.status, LENGTH(i.code) FROM item i{where_sql} ORDER BY i.node_id, i.title, i.id LIMIT {lim} OFFSET {off}");
+    c.create_scalar_function("khoa_ten", 1, FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_DETERMINISTIC, |x| Ok(khoa_ten(&x.get::<String>(0)?))).map_err(|e| e.to_string())?;
+    let sql = format!("{cte}SELECT i.id, i.title, i.node_id, i.grades, i.kind, i.status, LENGTH(i.code) FROM item i{where_sql} ORDER BY i.node_id, khoa_ten(i.title), i.title, i.id LIMIT {lim} OFFSET {off}");
     let mut st = c.prepare(&sql).map_err(|e| e.to_string())?;
     let it = st
         .query_map(params_from_iter(ps.iter()), |r| Ok(Muc { id: r.get(0)?, title: r.get(1)?, node_id: r.get(2)?, grades: r.get(3)?, kind: r.get(4)?, status: r.get(5)?, code_len: r.get(6)? }))
@@ -1097,6 +1120,19 @@ mod tests {
         assert_eq!(code_hash("\\draw (0,0)--(1,1); % ghi chú\n"), code_hash("\\draw   (0,0)--(1,1);\r\n"));
         assert_ne!(code_hash("\\draw (0,0)--(1,1);"), code_hash("\\draw (0,0)--(1,2);"));
         assert_ne!(code_hash("50\\% a"), code_hash("50"), "\\% là ký tự thật, không phải chú thích");
+    }
+
+    #[test]
+    fn xep_ten_theo_so() {
+        let d = tmp("so");
+        let (src, dest) = (d.join("n.db"), d.join("kho.db"));
+        // mã hình phải khác nhau, trùng mã thì kho gộp làm một
+        let t = |i, n, c| (i, "g10", n, c, "10");
+        make_src(&src, &[t("a", "Hình 10", "\\draw (0,0)--(1,1);"), t("b", "Hình 2", "\\draw (0,0)--(2,1);"), t("c", "Hình 2b", "\\draw (0,0)--(3,1);"), t("d", "Hình 01", "\\draw (0,0)--(4,1);"), t("e", "Bài 3. Hình 12", "\\draw (0,0)--(5,1);"), t("f", "Bài 3. Hình 9", "\\draw (0,0)--(6,1);")]);
+        nap(&dest, &src, |_, _| {}).unwrap();
+        let ten = |off, lim| tim(&dest, "", None, None, None, None, false, off, lim).unwrap().muc.into_iter().map(|m| m.title).collect::<Vec<_>>();
+        assert_eq!(ten(0, 50), ["Bài 3. Hình 9", "Bài 3. Hình 12", "Hình 01", "Hình 2", "Hình 2b", "Hình 10"]);
+        assert_eq!([ten(0, 3), ten(3, 3)].concat(), ten(0, 50), "sang trang không lặp, không sót");
     }
 
     #[test]
