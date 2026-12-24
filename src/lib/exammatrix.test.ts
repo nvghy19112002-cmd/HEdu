@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { matrixBook, parseMatrixSpec, rowPlace } from './exammatrix';
+import { matrixBook, parseMatrixSpec, plainKey, rowPlace } from './exammatrix';
+import { scoreItem } from './examstats';
 import { buildDefault } from './taxonomy';
 import type { Question } from './types';
 
@@ -56,6 +57,12 @@ t('bảng ma trận: số câu, điểm theo thang của đề, tỉ lệ, dòng
   assert.deepEqual(tail, [6, 2.5, 100]);
   assert.ok(m.merges!.some((x) => x[0] === head && x[2] === head && x[3] - x[1] === 4), 'nhóm loại câu gộp theo số mức độ');
   assert.ok(m.freeze && m.landscape);
+});
+t('đáp số bỏ mã LaTeX: bảng ma trận và thống kê sau thi so đúng số', () => {
+  assert.deepEqual(['$13{,}4$', '13{,}4', '$1\\,250$', ' $-5$ ', '0,8', 'ĐSĐS', undefined].map(plainKey), ['13,4', '13,4', '1250', '-5', '0,8', 'ĐSĐS', '']);
+  const j = JSON.parse(spec); j.maDe[0].phan.p3 = [{ uid: 'k', dapAn: '$13{,}4$' }];
+  const it = parseMatrixSpec(JSON.stringify(j))!.perCode[0].items.find((x) => x.uid === 'k')!, sc = { p1: 25, p2: 100, p3: 50, p4: 100 };
+  assert.deepEqual(['13,4', '13.4', '13'].map((a) => scoreItem({ q: 'III.1', ...it }, a, sc).frac), [1, 1, 0]);
 });
 t('trang câu trong đề dùng thông tin từ ngân hàng khi có', () => {
   const spc = parseMatrixSpec(spec)!;

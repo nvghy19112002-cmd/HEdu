@@ -25,7 +25,7 @@ reqwest = { version = "0.13", default-features = false, features = ["json", "rus
 rustls = { version = "0.23", default-features = false, features = ["ring"] }
 keyring = { version = "3", features = ["windows-native"] }
 tokio = { version = "1", features = ["time", "sync", "rt", "macros"] }
-rusqlite = { version = "0.40.2", features = ["bundled"] }
+rusqlite = { version = "0.40.2", features = ["bundled", "functions"] }
 sha2 = "0.10.9"
 # PR 3: ZIP gói xuất. Đã nằm sẵn trong Cargo.lock (cùng bản 4.6.1 qua tauri-plugin-updater, không bật nén): chỉ khai báo trực tiếp, không thêm crate mới
 zip = { version = "4.6.1", default-features = false, features = ["deflate-flate2-zlib-rs"] }

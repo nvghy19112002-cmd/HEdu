@@ -125,6 +125,20 @@ fn doc_hedu_de_json() {
 }
 
 #[test]
+fn dap_so_bo_ma_latex_truoc_khi_ra_tep_cham() {
+    for (a, b) in [("$13{,}4$", "13,4"), ("13{,}4", "13,4"), ("$1\\,250$", "1250"), (" $-5$ ", "-5"), ("0,8", "0,8"), ("ĐSĐS", "ĐSĐS"), ("?", "?")] {
+        assert_eq!(plain_key(a), b);
+    }
+    let s = parse_spec(r#"{"v":1,"hatGiong":1,"maDe":[{"ma":"101","phan":{"p3":[{"uid":"a","dapAn":"$13{,}4$"}]}}]}"#).unwrap();
+    assert_eq!(s.codes[0].parts[2][0].1, "13,4");
+    assert!(answers_csv(&s.codes[0]).contains("\"13,4\""), "{}", answers_csv(&s.codes[0]));
+    // tệp đề vẫn ghi nguyên mã LaTeX: đối chiếu không được báo lệch, nhưng khác số thì phải báo
+    let ex = |k: &str| format!("\\caulc\n\\cauds\n\\caukq\n\\begin{{ex}}\nTính. \\shortans{{{k}}}\n\\end{{ex}}\n");
+    assert_eq!(check_answers(&s.codes[0], &ex("$13{,}4$")), Ok(()));
+    assert!(check_answers(&s.codes[0], &ex("$13$")).is_err());
+}
+
+#[test]
 fn goi_giao_vien_day_du_va_doc_lai_khop() {
     let s = spec2();
     let dest = tmp("gv");

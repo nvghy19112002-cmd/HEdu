@@ -48,6 +48,11 @@ pub fn valid_code(c: &str) -> bool {
     !c.is_empty() && c.len() <= 8 && c.chars().all(|x| x.is_ascii_alphanumeric())
 }
 
+/// Đáp án để người và phần mềm chấm đọc: bỏ mã LaTeX ("$13{,}4$" → "13,4", "$1\,250$" → "1250"). Phải khớp `plainKey` ở exammatrix.ts.
+pub fn plain_key(k: &str) -> String {
+    k.replace("{,}", ",").replace("\\,", "").replace('$', "").trim().to_string()
+}
+
 /// Đọc `hedu-de.json` do Tạo đề ghi. Thiếu hoặc sai cấu trúc ⇒ lỗi rõ ràng, không đoán.
 pub fn parse_spec(text: &str) -> Result<Spec, String> {
     let v: serde_json::Value = serde_json::from_str(text).map_err(|e| format!("hedu-de.json không đọc được: {e}"))?;
@@ -72,7 +77,7 @@ pub fn parse_spec(text: &str) -> Result<Spec, String> {
             for it in m.pointer(&format!("/phan/{p}")).and_then(|x| x.as_array()).map(|a| a.as_slice()).unwrap_or(&[]) {
                 let uid = it.get("uid").and_then(|x| x.as_str()).ok_or("Có câu thiếu UID trong hedu-de.json.")?;
                 let key = it.get("dapAn").and_then(|x| x.as_str()).ok_or("Có câu thiếu đáp án trong hedu-de.json.")?;
-                parts[i].push((uid.to_string(), key.to_string()));
+                parts[i].push((uid.to_string(), plain_key(key)));
             }
         }
         codes.push(CodeSpec { code: code.to_string(), parts });
@@ -392,7 +397,7 @@ pub fn check_answers(c: &CodeSpec, de_tex: &str) -> Result<(), String> {
         for (k, blk) in part.iter().enumerate() {
             let got = block_answer(i, blk);
             if let Some((_, want)) = c.parts[i].get(k) {
-                if &got != want {
+                if plain_key(&got) != plain_key(want) {
                     return Err(format!("de-{}.tex, {} câu {}: đáp án trong tệp là «{got}», hedu-de.json ghi «{want}».", c.code, names[i], k + 1));
                 }
             }

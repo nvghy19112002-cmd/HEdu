@@ -25,6 +25,9 @@ const obj = (v: unknown): Record<string, unknown> => (v && typeof v === 'object'
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 
 /** Đọc hedu-de.json; sai cấu trúc ⇒ null (đề không có ma trận để xuất). */
+/** Đáp án để người và phần chấm đọc: bỏ mã LaTeX ("$13{,}4$" → "13,4", "$1\,250$" → "1250"). Phải khớp `plain_key` ở examexport.rs. */
+export const plainKey = (k: unknown): string => (typeof k === 'string' ? k.replace(/\{,\}/g, ',').replace(/\\,|\$/g, '').trim() : '');
+
 export function parseMatrixSpec(text: string): MatrixSpec | null {
   let j: Record<string, unknown>;
   try { j = obj(JSON.parse(text)); } catch { return null; }
@@ -40,14 +43,14 @@ export function parseMatrixSpec(text: string): MatrixSpec | null {
   const md = Array.isArray(j.maDe) ? j.maDe : [];
   const f = obj(md[0]);
   const parts = { p1: [], p2: [], p3: [], p4: [] } as Record<PartKey, { uid: string; key: string }[]>;
-  for (const p of PARTS) for (const s of Array.isArray(obj(f.phan)[p]) ? (obj(f.phan)[p] as unknown[]) : []) { const o = obj(s); if (typeof o.uid === 'string') parts[p].push({ uid: o.uid, key: typeof o.dapAn === 'string' ? o.dapAn : '' }); }
+  for (const p of PARTS) for (const s of Array.isArray(obj(f.phan)[p]) ? (obj(f.phan)[p] as unknown[]) : []) { const o = obj(s); if (typeof o.uid === 'string') parts[p].push({ uid: o.uid, key: plainKey(o.dapAn) }); }
   const perCode = md.map((m) => {
     const o = obj(m), ph = obj(o.phan);
     const typed = PARTS.flatMap((p) => (Array.isArray(ph[p]) ? (ph[p] as unknown[]) : []).map((s) => ({ part: p, s: obj(s) })));
     const items = typed.map((x) => x.s);
     return {
       code: typeof o.ma === 'string' ? o.ma : '', n: items.length, uids: items.map((s) => (typeof s.uid === 'string' ? s.uid : '')), noKey: items.filter((s) => typeof s.dapAn !== 'string' || !s.dapAn.trim()).length,
-      items: typed.map((x) => ({ part: x.part, uid: typeof x.s.uid === 'string' ? x.s.uid : '', key: typeof x.s.dapAn === 'string' ? x.s.dapAn : '' })),
+      items: typed.map((x) => ({ part: x.part, uid: typeof x.s.uid === 'string' ? x.s.uid : '', key: plainKey(x.s.dapAn) })),
     };
   });
   const pol = j.chinhSach, tt = obj(j.thongTin), phut = num(tt.minutes);
