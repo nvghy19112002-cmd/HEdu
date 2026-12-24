@@ -305,6 +305,22 @@ async fn qimg_collect(app: AppHandle, folder: String, names: Vec<String>) -> Res
     tauri::async_runtime::spawn_blocking(move || qimg::collect(&root, std::path::Path::new(&folder), &names)).await.map_err(|e| e.to_string())
 }
 
+/// Đọc một ảnh trong kho ảnh câu hỏi để bỏ vào gói chia sẻ (base64). None = không có hoặc ảnh hỏng.
+#[tauri::command]
+async fn qimg_read(app: AppHandle, file: String) -> Result<Option<String>, String> {
+    let root = paths(&app)?;
+    let root = root.root().to_path_buf();
+    tauri::async_runtime::spawn_blocking(move || qimg::read_b64(&root, &file)).await.map_err(|e| e.to_string())
+}
+
+/// Cất một ảnh từ gói chia sẻ vào kho ảnh câu hỏi; chỉ nhận khi đúng loại ảnh và tên khớp nội dung.
+#[tauri::command]
+async fn qimg_put(app: AppHandle, file: String, b64: String) -> Result<(), String> {
+    let root = paths(&app)?;
+    let root = root.root().to_path_buf();
+    tauri::async_runtime::spawn_blocking(move || qimg::put_b64(&root, &file, &b64)).await.map_err(|e| e.to_string())?
+}
+
 /// Kiểm tra máy đã có TeX Live chưa; trả về dòng phiên bản của pdflatex.
 #[tauri::command]
 async fn tikz_probe(app: AppHandle, tex_bin: Option<String>) -> Result<String, tikz::TikzErr> {
@@ -488,6 +504,8 @@ pub fn run() {
             restore_backup,
             tikz_render,
             qimg_collect,
+            qimg_read,
+            qimg_put,
             tikz_cancel,
             tikz_probe,
             tikz_clear_cache,
