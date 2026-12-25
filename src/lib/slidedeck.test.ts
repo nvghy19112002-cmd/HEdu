@@ -58,16 +58,16 @@ await t('đổi chỗ câu trong bộ; cách chiếu đọc an toàn; trộn gi�
   assert.equal(estimateSecs(['tn', 'ds', 'tln'], DEFAULT_PLAY), 360);
 });
 
-await t('trình chiếu: đáp án cho ghi chú giáo viên; chữ thu nhỏ khi câu dài', async () => {
+await t('trình chiếu: đáp án cho ghi chú giáo viên; chữ to nhất còn vừa khung', async () => {
   const { parseExTest } = await import('./extest');
-  const { answerText, slideFit } = await import('./slideshow');
+  const { answerText, bestFit, FIT_MIN } = await import('./slideshow');
   const p = (x: string) => parseExTest(`\\begin{ex}${x}\\end{ex}`);
   assert.equal(answerText(p('Câu \\choice{1}{\\True 2}{3}{4}')), 'B');
   assert.equal(answerText(p('Câu \\choice{1}{2}{3}{4}')), null);
   assert.equal(answerText(p('Câu \\choiceTF{\\True a}{b}{\\True c}{d}')), 'Đ S Đ S');
   assert.equal(answerText(p('Câu \\shortans{12,5}')), '12,5');
   assert.equal(answerText(p('Chứng minh rằng tam giác cân.')), null);
-  assert.equal(slideFit(p('Câu ngắn \\choice{1}{2}{3}{4}')), 1);
-  assert.equal(slideFit(p('Câu ngắn \\begin{tikzpicture}' + '\\draw (0,0)--(1,1);'.repeat(99) + '\\end{tikzpicture}')), 1, 'mã hình không tính là chữ');
-  assert.equal(slideFit(p('dài '.repeat(900))), 0.55);
+  assert.equal(bestFit(() => true), 1);
+  assert.equal(bestFit((z) => z <= 0.72), 0.7);
+  assert.equal(bestFit(() => false), FIT_MIN, 'câu quá dài: giữ cỡ còn đọc được, phần dư thì cuộn');
 });
