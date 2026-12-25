@@ -464,8 +464,11 @@ export function ImportScreen() {
   const pasting = useRef(false);
   const showSrc = !multi && (!rows.length || srcOpen);
   const [sideOpen, setSideOpen] = useState(false); // cửa sổ hẹp: cột phải mở bằng nút
-  const [recent, setRecent] = useState<{ at: number; name: string; imported: number }[]>([]);
-  useEffect(() => { let off = false; void loadLog().then((l) => { if (!off) setRecent([...l].sort((a, b) => b.at - a.at).slice(0, 3)); }); return () => { off = true; }; }, [result]);
+  const [recent, setRecent] = useState<{ at: number; name: string; imported: number; batchTag?: string }[]>([]);
+  useEffect(() => { let off = false; void loadLog().then((l) => { if (!off) setRecent([...l].sort((a, b) => b.at - a.at).slice(0, 8)); }); return () => { off = true; }; }, [result]);
+  const showBatch = (tag: string) => { saveSession({ f0: { ...emptyFilters(), tag, all: true }, text: '', wide: false, sort: DEFAULT_SORT, page: 0 }); go({ screen: 'bank' }); };
+  /** Lô nào còn câu trong kho thì bấm được để xem lại câu của lô đó. */
+  const liveTags = useMemo(() => new Set(questions.flatMap((q) => q.tags ?? [])), [questions]);
   const canImport = anaDone && !checking && sum.holdN === 0 && importCount > 0 && vsum.unchecked === 0;
   /** Câu có ID nhưng không dùng được: "%[2D1H1] — Mã thiếu Dạng" (lý do từ bộ đọc chung). */
   const headIdNote = (latex: string): string | null => {
@@ -602,12 +605,15 @@ export function ImportScreen() {
   const filtering = statusF !== 'all' || onlyBad || onlyIdBD || texOnlyBad || !!pkgFilter || fileF !== 'all';
   const stepNow = result ? 4 : !rows.length ? 0 : confirm ? 3 : anaDone ? 2 : 1;
   const pickFiles = () => { if (isDesktop()) void chooseFiles().then(loadPaths); else file.current?.click(); };
-  const dropZone = (
-    <>
+  const drop = (
       <button type="button" className={`nd-drop${dragOver ? ' over' : ''}`} disabled={!!loadProg} onClick={pickFiles}>
         <IcImport size={20} />
         <span><b>{isDesktop() ? 'Kéo thả hoặc bấm để chọn tệp' : 'Mở file .tex'}</b><small>{isDesktop() ? 'Một hay nhiều tệp .tex, .docx hoặc cả thư mục' : 'Tệp .tex hoặc .txt'}</small></span>
       </button>
+  );
+  const dropZone = (
+    <>
+      {drop}
       <div className="head-actions nd-pickers">
         {isDesktop() && <button type="button" className="btn btn-sm" disabled={!!loadProg} onClick={() => { void chooseFolder().then((d) => (d ? loadPaths([d]) : undefined)); }}>Chọn thư mục…</button>}
         <button type="button" className="btn btn-sm nd-quiet" disabled={wordBusy || !!loadProg || !isDesktop()} title={isDesktop() ? 'Đọc đề Word (.docx, .doc) kể cả công thức MathType, đổi sang ex_test' : 'Chỉ có trong bản cài trên Windows'} onClick={() => { void openWord(); }}>{wordBusy ? 'Đang đọc Word…' : 'Mở file Word'}</button>
@@ -641,7 +647,7 @@ export function ImportScreen() {
           <div className="head-actions"><button type="button" className="btn btn-accent" onClick={() => { showLot(lots.list, lots.idx + 1); setResult(null); }}>Tiếp lô {lots.idx + 2} / {lots.list.length} →</button></div>
         </div></div>
       )}
-          <ImportReportView report={result.report} full logSaved={result.logSaved} onBank={() => { setResult(null); go({ screen: 'bank' }); }} onShowBatch={result.report.batchTag ? () => { saveSession({ f0: { ...emptyFilters(), tag: result.report.batchTag!, all: true }, text: '', wide: false, sort: DEFAULT_SORT, page: 0 }); setResult(null); go({ screen: 'bank' }); } : undefined} onClose={() => { setResult(null); if (lots) clearAll(); }} />
+          <ImportReportView report={result.report} full logSaved={result.logSaved} onBank={() => { setResult(null); go({ screen: 'bank' }); }} onShowBatch={result.report.batchTag ? () => { const t = result.report.batchTag!; setResult(null); showBatch(t); } : undefined} onClose={() => { setResult(null); if (lots) clearAll(); }} />
         </div></div>
       )}
       {!result && <div className="nd-body">
@@ -760,7 +766,13 @@ export function ImportScreen() {
             <input ref={file} type="file" accept=".tex,.txt" hidden onChange={async (e) => { const f = e.target.files?.[0]; if (f) { setSrc(await readFile(f)); setSrcOpen(false); } e.target.value = ''; }} />
             {showSrc && (
               <div className="nd-src">
-                {!rows.length && <>{dropZone}<h2 className="nd-h">Hoặc dán mã LaTeX</h2></>}
+                {!rows.length && <>{drop}
+                  <div className="nd-ways">
+                    {isDesktop() && <button type="button" disabled={!!loadProg} onClick={() => { void chooseFolder().then((d) => (d ? loadPaths([d]) : undefined)); }}><b>Cả thư mục…</b><small>Lấy mọi tệp đề trong thư mục</small></button>}
+                    <button type="button" disabled={wordBusy || !!loadProg || !isDesktop()} onClick={() => { void openWord(); }}><b>{wordBusy ? 'Đang đọc Word…' : 'Đề Word…'}</b><small>{isDesktop() ? 'Giữ cả công thức MathType' : 'Chỉ có trong bản cài trên Windows'}</small></button>
+                    <button type="button" disabled={!!loadProg} onClick={() => go({ screen: 'docde' })}><b>Đề PDF hoặc ảnh</b><small>Chép lại thành câu ở màn Đọc đề</small></button>
+                  </div>
+                  <h2 className="nd-h">Hoặc dán mã LaTeX</h2></>}
                 <textarea value={src} onPaste={(e) => { const t = e.currentTarget; pasting.current = !src.trim() || t.selectionEnd - t.selectionStart >= src.length; }} onChange={(e) => { setSrcOpen(!pasting.current); pasting.current = false; setSrc(e.target.value); }} placeholder={'\\begin{ex}%[2D1N1-1]\n  Đề bài ...\n  \\choice\n  {\\True A}{B}{C}{D}\n\\end{ex}'} aria-label="Mã LaTeX cần nhập" spellCheck={false} />
                 <div className="nd-src-foot">
                   <span className="sys-hint">Mỗi câu nằm trong <span className="mono">\begin{'{ex}'} … \end{'{ex}'}</span>. Câu có sẵn mã như <span className="mono">%[2D1H1-1]</span> tự vào đúng bài và mức độ. HEdu so từng câu với ngân hàng và với các câu khác trong tệp, rồi để bạn quyết định câu nào nhập.</span>
@@ -1086,7 +1098,10 @@ export function ImportScreen() {
           </>}
           <section>
             <div className="nd-h-row"><h2 className="nd-h">Nhập gần đây</h2><button type="button" className="btn btn-sm nd-quiet" onClick={() => { requestPane('backup', 'Nhật ký nhập'); go({ screen: 'system' }); }} title="Cài đặt › Sao lưu › Nhật ký nhập">Lịch sử nhập</button></div>
-            {recent.length ? <ul className="nd-recent">{recent.map((x) => <li key={x.at}><b>{autoName(x.name) ? `${x.imported} câu` : x.name || 'Không đặt tên'}</b><small>{autoName(x.name) ? '' : `${x.imported} câu, `}{whenText(x.at)}</small></li>)}</ul> : <p className="sys-hint">Chưa có lần nhập nào.</p>}
+            {recent.length ? <ul className="nd-recent">{recent.map((x) => {
+              const n = `${x.imported.toLocaleString('vi-VN')} câu`, body = <><b>{autoName(x.name) ? n : x.name || 'Không đặt tên'}</b><small>{autoName(x.name) ? '' : `${n}, `}{whenText(x.at)}</small></>;
+              return <li key={x.at}>{x.batchTag && liveTags.has(x.batchTag) ? <button type="button" title="Xem các câu của lần nhập này" onClick={() => showBatch(x.batchTag!)}>{body}</button> : body}</li>;
+            })}</ul> : <p className="sys-hint">Chưa có lần nhập nào.</p>}
           </section>
         </aside>
       </div>}
