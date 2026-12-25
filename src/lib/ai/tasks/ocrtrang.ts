@@ -93,9 +93,19 @@ export function checkCau(tex: string, dang: OcrCau['dang']): string[] {
   if (/\{\s*[^{}\s][^{}]*\\True/.test(t)) e.push('\\True không đứng đầu nhóm');
   if (/\\(?:heva|hoac)(?![A-Za-z])(?!\s*\{)/.test(t)) e.push('\\heva hoặc \\hoac có chữ lạ chen trước ngoặc {');
   if ((t.replace(/(?<!\\)%[^\n]*/g, '').match(/(?<!\\)\$/g) ?? []).length % 2) e.push('lẻ một dấu $');
+  const ngoai = t.replace(/(?<!\\)%[^\n]*/g, '').replace(/(?<!\\)\$(?:\\.|[^$\\])*\$|\\\[[\s\S]*?\\\]|\\\([\s\S]*?\\\)|\\begin\{(align|gather|equation|eqnarray|tikzpicture)(\*?)\}[\s\S]*?\\end\{\1\2\}/g, '');
+  if (/\\(?:heva|hoac|dfrac|sqrt|left|le|ge)(?![A-Za-z])/.test(ngoai)) e.push('có công thức nằm ngoài dấu $');
   if (/\\includegraphics|\\usepackage|\\documentclass|\\frac(?![a-z])/.test(t)) e.push('có lệnh bị cấm (\\includegraphics, \\usepackage, \\frac…)');
   return e;
 }
+
+/** Có model thoát hai lần nên dấu xuống dòng thành hai chữ "\n": cả câu nằm trên một dòng, app không thấy \choice. Chỉ sửa khi câu không có dòng thật nào; \ne, \nu… giữ nguyên. */
+const xuongDong = (t: string): string => (t.includes('\n') ? t : t.replace(/(?<!\\)((?:\\\\)*)\\n(?![a-z])/g, '$1\n'));
+
+const canNgoac = (t: string): boolean => { let d = 0; for (const [x] of t.matchAll(/\\.|[{}]/gs)) { if (x === '{') d++; else if (x === '}' && --d < 0) return false; } return d === 0; };
+/** Phương án chỉ gồm công thức mà AI quên $ ({\heva{…}}) hoặc viết hỏng ({\$\heva{…}\}$}) ⇒ {$…$}. Có chữ thường xen vào thì để yên, checkCau báo. */
+const toanPhuongAn = (t: string): string => t.replace(/^([ \t]*\{)(\\True[ \t]+)?(?:\\\$)?(\\(?:heva|hoac|left|dfrac|sqrt)(?![A-Za-z])[^$\n]*?)(?:\\\}\$)?(\}[ \t]*)$/gm, (m, a: string, dung: string | undefined, x: string, z: string) =>
+  (canNgoac(x) && !/\p{L}{2}/u.test(x.replace(/\\[A-Za-z]+/g, '')) ? `${a}${dung ?? ''}$${x}$${z}` : m));
 
 /** Đọc JSON trả về của một trang. Hỏng ⇒ ném lỗi (trang đó đánh "lỗi", không làm hỏng cả lượt). */
 export function parseTrang(text: string): OcrTrang {
@@ -106,14 +116,15 @@ export function parseTrang(text: string): OcrTrang {
     const dang = (['tn', 'ds', 'tln', 'tl'] as const).find((x) => x === c.dang) ?? 'tl';
     // AI tự nhận không thấy khoá in (hoặc bỏ trống) mà vẫn đặt \True, điền đáp số ⇒ nó tự giải: gỡ đi. Bảng đáp án thì bước Gắn khoá đọc riêng.
     const tuGiai = /^$|^kh[oô]ng|b[aả]ng/i.test(String(c.dau_khoa ?? '').trim().normalize('NFC'));
-    const tex = typeof c.tex !== 'string' ? '' : tuGiai ? c.tex.replace(/\\True(?![A-Za-z])[ \t]*/g, '').replace(/(\\shortans(?:\[[^\]]*\])?)\{[^{}]*(?:\{,\}[^{}]*)?\}/g, '$1{}') : c.tex;
+    const tho = typeof c.tex === 'string' ? xuongDong(c.tex) : '';
+    const tex = tuGiai ? tho.replace(/\\True(?![A-Za-z])[ \t]*/g, '').replace(/(\\shortans(?:\[[^\]]*\])?)\{[^{}]*(?:\{,\}[^{}]*)?\}/g, '$1{}') : tho;
     const hinh = Array.isArray(c.hinh) ? c.hinh.filter((b): b is [number, number, number, number] =>
       Array.isArray(b) && b.length === 4 && b.every((n) => Number.isInteger(n) && n >= 0 && n <= 1000) && b[0] < b[2] && b[1] < b[3]) : [];
     const cx = Array.isArray(c.can_xac_minh) ? c.can_xac_minh.filter((s): s is string => typeof s === 'string') : [];
     const phan = (['I', 'II', 'III', 'IV'] as const).find((x) => x === c.phan) ?? '';
     if (i === cuoi && v.cau_dang_do === true) cx.push('Câu này có thể chưa hết, phần sau nằm ở trang kế.');
     // AI đôi khi viết \$...\$ quanh công thức; đô la thật thì bên trong không có lệnh toán.
-    const texSua = tex.replace(/\\\$([^$\n]*?\\[A-Za-z][^$\n]*?)\\\$/g, (_, x: string) => '$' + x + '$')
+    const texSua = toanPhuongAn(tex).replace(/\\\$([^$\n]*?\\[A-Za-z][^$\n]*?)\\\$/g, (_, x: string) => '$' + x + '$')
       // mốc hình viết lệch (%%HINH-4===) hoặc nằm giữa dòng (là chú thích nên nuốt chữ phía sau) ⇒ mốc đúng, một dòng riêng
       .replace(/[ \t]*\n?[ \t]*%{2,}[ \t]*HINH-(\d+)[ \t%=]*\n?[ \t]*/g, '\n  %%%HINH-$1%%%\n  ').replace(/(%%%HINH-\d+%%%\n)[ \t]*\n/g, '$1');
     return { soNguon: String(c.so_nguon ?? ''), phan, dang, tex: texSua, hinh, canXacMinh: cx, loi: checkCau(texSua, dang) };

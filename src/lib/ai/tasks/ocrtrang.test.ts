@@ -49,5 +49,22 @@ ok(/DỮ LIỆU/.test(OCR_TRANG_SYSTEM) && /\\loigiai\{ \}/.test(OCR_TRANG_SYSTE
 ok(JSON.stringify(parsePageRange('1-3, 5', 8)) === '[1,2,3,5]' && parsePageRange('', 3)?.length === 3 && JSON.stringify(parsePageRange('5;2-3,3', 6)) === '[2,3,5]', 'khoảng trang "1-3, 5"');
 ok(parsePageRange('0', 5) === null && parsePageRange('3-1', 5) === null && parsePageRange('9', 5) === null && parsePageRange('a', 5) === null, 'khoảng trang sai ⇒ null');
 
+// Các lỗi Gemini thật mắc ngày 26/12/2026 (chữ trong ví dụ là tự đặt)
+{
+  const L = String.raw;
+  const doc = (tex: string, them = {}) => parseTrang(JSON.stringify({ trang_co_de: true, cau: [{ so_nguon: '1', phan: 'I', dang: 'tn', dau_khoa: 'khong', tex, ...them }] })).cau[0];
+  const pa = (x: string, de = 'Hỏi gì?') => [L`\begin{ex}`, '  ' + de, L`  \choice`, '  {' + x + '}', '  {$1$}', '  {$2$}', '  {$3$}', L`  \loigiai{ }`, L`\end{ex}`].join('\n');
+  const mot = doc(L`\begin{ex}\n  Cho $\heva{x \ne 1 \\ y \ge 2}$, $\nu$.\n  \choice\n  {$1$}\n  {$2$}\n  {$3$}\n  {$4$}\n  \loigiai{ }\n\end{ex}`);
+  ok(mot.tex.split('\n').length === 9 && mot.tex.includes(L`\ne 1 \\ y`) && mot.tex.includes(L`$\nu$`) && !mot.loi.length, 'xuống dòng bị viết thành hai chữ \\n ⇒ dòng thật; \\ne, \\nu giữ nguyên');
+  ok(doc(pa(L`\heva{x>1 \\ y<2}`)).tex.includes(L`{$\heva{x>1 \\ y<2}$}`), 'phương án là hệ mà quên $ ⇒ thêm $');
+  ok(doc(pa(L`\left(0;\dfrac{1}{2}\right)`)).tex.includes(L`{$\left(0;\dfrac{1}{2}\right)$}`), 'phương án \\left(…\\right) quên $ ⇒ thêm $');
+  const hong = doc(pa(L`\$\heva{x>1 \\ y<2}\}$`));
+  ok(hong.tex.includes(L`{$\heva{x>1 \\ y<2}$}`) && !hong.loi.length, 'phương án viết \\$…\\}$ ⇒ $…$');
+  ok(doc(pa(L`\True \heva{x>1 \\ y<2}`), { dau_khoa: 'gach chan A' }).tex.includes(L`{\True $\heva{x>1 \\ y<2}$}`), '\\True vẫn đứng đầu, ngoài $');
+  const chu = doc(pa(L`\dfrac{1}{2} quãng đường`));
+  ok(!chu.tex.includes(L`$\dfrac`) && chu.loi.some((x) => x.includes('ngoài dấu $')), 'công thức lẫn chữ thường ⇒ không tự sửa, có báo');
+  ok(!doc(pa('$5$', L`Xét \[x \ge 1\] và \begin{align*} x &\le 2 \end{align*}`)).loi.length, 'công thức trong \\[…\\] và align không bị báo nhầm');
+}
+
 if (fail) process.exit(1);
 console.log('ai/tasks/ocrtrang: đạt hết.');
