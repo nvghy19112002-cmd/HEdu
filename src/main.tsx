@@ -3,6 +3,7 @@ import 'katex/dist/katex.min.css';
 import './styles.css';
 import './macos.css';
 import './muc.css';
+import './muc-cau-hoi.css';
 import './muc-kho-hinh.css';
 import './muc-viec.css';
 import './muc-nhap-de.css';
