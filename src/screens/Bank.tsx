@@ -1,226 +1,251 @@
-// Màn hình Ngân hàng câu hỏi.
-import { openSlides } from '../lib/slideshow';
-// Bố cục: thanh trái "Mục lục & bộ lọc" (Lớp → Phân môn → Chương → Bài → Dạng; Mức độ, Loại, Hình, Kiểm duyệt); cột phải tìm kiếm và xem câu.
-// Mọi lựa chọn đều hiện sẵn số câu (đếm theo chiều) để biết chỗ nào đang thiếu.
-import { useEffect, useMemo, useRef, useState } from 'react';
+// Màn Câu hỏi: duyệt ngân hàng theo mục lục Lớp → Phân môn → Chương → Bài → Dạng.
+// Cột trái chọn mục và lọc; giữa là danh sách câu xếp theo mục lục; phải là chi tiết câu đang chọn. Mọi lựa chọn đều có sẵn số câu.
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../app-context';
-import { featureOn } from '../lib/features';
-import { QuestionView } from '../components/QuestionView';
-import { QuestionDrawer } from '../components/QuestionDrawer';
-import { loadPerPage, loadSort, loadViewMode, PER_PAGE_CHOICES, savePerPage, saveSort, saveViewMode, type PerPage, type ViewMode } from '../lib/bankview';
-import { loadSession, saveSession } from '../lib/banksession';
-import { IcCopy, IcEdit, IcMore, IcSearch, IcTrash } from '../components/Icons';
-import { parseExTest } from '../lib/extest';
-import { place, useTaxonomy } from '../lib/curriculum';
-import { gradeLabel, shortName } from '../lib/taxonomy';
-import { questionCode, seqLabel } from '../lib/id';
-import { duplicateQuestion, setReview, useBank, updateMany } from '../lib/store';
-import { moveManyToTrash, moveToTrash, trashBlockReason, undoMoveToTrash } from '../lib/trashflow';
-import { BIG_OP, ensureRestorePoint } from '../lib/dbbackup';
-import { decisionsLoaded, loadDecisions } from '../lib/dupdecisions';
-import { TRIAGE_KINDS, TRIAGE_LABEL, triageOk, type TriageKind } from '../lib/banktriage';
-import { BankSidebar } from '../components/BankSidebar';
-import { nodeStats } from '../lib/banktree';
-import { useNoIdOf, useTriage } from '../lib/usetriage';
-import { BankEmpty } from '../components/BankEmpty';
-import { ConfirmDialog } from '../components/ConfirmDialog';
+import { ask, type AskOptions } from '../components/Ask';
 import { AutoIdDialog } from '../components/AutoIdDialog';
-import { BatchTagDialog, BatchTrashDialog } from '../components/BatchDialogs';
-import { applyFollowId, applyIdSync, AUTO_ID_MAX, clearAutoIdUndo, getAutoIdUndo, syncCounts, undoAutoId, undoConflicts, type AutoIdUndo } from '../lib/idapply';
-import { idStatus } from '../lib/idsync';
-import { withReview } from '../lib/batchops';
-import { exportSizeMB } from '../lib/texexport';
-import { verbatimTex } from '../lib/texproject';
-import { ExportChoiceDialog } from '../components/ExportChoiceDialog';
-import { addMany, exportVerdict, pageState, prune, removeMany, selCounts, SELECT_ALL_CONFIRM_OVER, toggleOne, EXPORT_MAX } from '../lib/selection';
-import { SORT_LABEL, SORT_MODES, sortedCopy, type SortMode } from '../lib/qsort';
-import { attrCount, chapterBranchMap, levelsActive, clearAttrs, computeFacets, emptyFilters, facetCtx, NOID_UNKNOWN, sanitize, scopeChosen, taxMaps, type BankFilters } from '../lib/bankfilter';
-import { getRec } from '../lib/idreview';
-import { fold, parseBankQuery, queryOk } from '../lib/banksearch';
-import { DupCheck } from '../components/DupCheck';
-import { QuestionModal } from '../components/QuestionModal';
-import { BankCards, type CardBadge } from '../components/BankCards';
+import { BankCards, type CardActions, type CardBadge } from '../components/BankCards';
 import { BankDetail } from '../components/BankDetail';
-import { useCtxHidden } from '../lib/ctxcol';
-import { BankMoreFilters, type IdFilter } from '../components/BankMoreFilters';
-import { ReviewBadge } from '../components/ReviewControl';
-import { IdStateBadge, useEffectiveOf } from '../components/IdReviewControl';
-import { VerifyQueue } from '../components/VerifyQueue';
+import { cssZoom, Down, Drop, Menu, nf } from '../components/BankDrop';
+import { BankEmpty } from '../components/BankEmpty';
+import { BankHead, Item } from '../components/BankHead';
+import type { IdFilter } from '../components/BankMoreFilters';
+import { BankSidebar } from '../components/BankSidebar';
+import { BatchTagDialog, BatchTrashDialog } from '../components/BatchDialogs';
 import { ClaudeIdDialog } from '../components/ClaudeIdDialog';
 import { ClaudeReviewDialog } from '../components/ClaudeReviewDialog';
+import { DupCheck } from '../components/DupCheck';
+import { ExportChoiceDialog } from '../components/ExportChoiceDialog';
+import { IcChev, IcColumn, IcGrid, IcRows, IcSearch } from '../components/Icons';
+import { useEffectiveOf } from '../components/IdReviewControl';
+import { QuestionDrawer } from '../components/QuestionDrawer';
+import { QuestionModal } from '../components/QuestionModal';
+import { VerifyQueue } from '../components/VerifyQueue';
+import { attrCount, chapterBranchMap, clearAttrs, computeFacets, emptyFilters, facetCtx, levelsActive, NOID_UNKNOWN, pickGrade, pickNoId, rankIn, sanitize, scopeChosen, taxMaps, type BankFilters } from '../lib/bankfilter';
+import { fold, parseBankQuery, queryOk } from '../lib/banksearch';
+import { loadSession, saveSession } from '../lib/banksession';
+import { depthOf, findToc, nodeStats, pickPath, selectedKey, statN, thinCounts, tocNo, tocOf, tocSibling, tocTitle, type TocNode } from '../lib/banktree';
+import { TRIAGE_LABEL, triageOk, type TriageKind } from '../lib/banktriage';
+import { loadListWidth, loadPerPage, loadSort, loadTocPref, loadViewMode, PER_PAGE_CHOICES, saveListWidth, savePerPage, saveSort, saveTocPref, saveViewMode, type PerPage, type TocPref, type ViewMode } from '../lib/bankview';
+import { withReview } from '../lib/batchops';
+import { setCtxHidden, useCtxHidden } from '../lib/ctxcol';
+import { place, useTaxonomy } from '../lib/curriculum';
+import { BIG_OP, ensureRestorePoint } from '../lib/dbbackup';
+import { decisionsLoaded, loadDecisions } from '../lib/dupdecisions';
+import { parseExTest } from '../lib/extest';
+import { featureOn } from '../lib/features';
+import { questionCode, seqLabel } from '../lib/id';
+import { applyFollowId, applyIdSync, AUTO_ID_MAX, clearAutoIdUndo, getAutoIdUndo, syncCounts, undoAutoId, undoConflicts, type AutoIdUndo } from '../lib/idapply';
+import { idStatus } from '../lib/idsync';
+import { SORT_LABEL, SORT_MODES, sortedCopy, type SortMode } from '../lib/qsort';
+import { addMany, EXPORT_MAX, exportVerdict, pageState, prune, removeMany, selCounts, SELECT_ALL_CONFIRM_OVER, toggleOne } from '../lib/selection';
+import { openSlides } from '../lib/slideshow';
+import { duplicateQuestion, setReview, updateMany, useBank } from '../lib/store';
+import { gradeLabel, shortName } from '../lib/taxonomy';
+import { exportSizeMB } from '../lib/texexport';
+import { verbatimTex } from '../lib/texproject';
+import { moveManyToTrash, moveToTrash, trashBlockReason, undoMoveToTrash } from '../lib/trashflow';
+import { LEVELS, REVIEW_LABEL, type Question, type ReviewStatus, type Taxonomy } from '../lib/types';
+import { useNoIdOf, useTriage } from '../lib/usetriage';
 import { scopeCounts } from '../lib/verifyqueue';
-import { LEVELS, LEVEL_LABEL, REVIEW_LABEL, TYPES, TYPE_LABEL, type Question, type ReviewStatus } from '../lib/types';
 
-// Chữ tìm kiếm của từng câu được nhớ theo ĐỐI TƯỢNG câu: sửa/gắn nhãn hàng loạt chỉ tạo đối tượng mới cho câu bị đổi,
-// nên không phải dựng lại chỉ mục của cả 60.000 câu (~1 giây) sau mỗi thao tác.
-let searchCache = new WeakMap<Question, string>();
-let searchCacheTax: unknown = null; // mã ID hiển thị phụ thuộc cây chương trình ⇒ đổi cây thì bỏ nhớ
-function searchable(q: Question): string {
-  const hit = searchCache.get(q);
+// Chữ để tìm và "ID khác vị trí" của từng câu được nhớ theo ĐỐI TƯỢNG câu: sửa hay duyệt chỉ tạo đối tượng mới cho câu bị đổi,
+// nên không phải đọc lại cả kho sau mỗi thao tác. Cả hai phụ thuộc cây chương trình ⇒ đổi cây thì bỏ nhớ.
+let seen: { tax: Taxonomy | null; text: WeakMap<Question, string>; off: WeakMap<Question, boolean>; done: readonly Question[] | null } = { tax: null, text: new WeakMap(), off: new WeakMap(), done: null };
+const memoOf = (tax: Taxonomy) => (seen.tax === tax ? seen : (seen = { tax, text: new WeakMap(), off: new WeakMap(), done: null }));
+function searchable(q: Question, tax: Taxonomy): string {
+  const m = memoOf(tax).text, hit = m.get(q);
   if (hit !== undefined) return hit;
-  const v = searchableRaw(q);
-  searchCache.set(q, v);
+  const p = parseExTest(q.latex);
+  const v = fold([p.stem, ...p.options.map((o) => o.text), p.solution ?? '', questionCode(q, q.level), q.tags.join(' ')].join(' ').replace(/\\[a-zA-Z]+/g, ' '));
+  m.set(q, v);
   return v;
 }
-function searchableRaw(q: Question): string {
-  const p = parseExTest(q.latex);
-  return fold([p.stem, ...p.options.map((o) => o.text), p.solution ?? '', questionCode(q, q.level), q.tags.join(' ')].join(' ').replace(/\\[a-zA-Z]+/g, ' '));
+function misplaced(q: Question, tax: Taxonomy): boolean {
+  const m = memoOf(tax).off;
+  let v = m.get(q);
+  if (v === undefined) { v = idStatus(q, tax).state === 'lech'; m.set(q, v); }
+  return v;
+}
+/** Đọc dần cả kho lúc rảnh (mỗi lượt ~10 ms) để mở màn là thấy câu ngay, tới lúc gõ tìm thì đã có sẵn chữ. Trả về kho đã đọc xong. */
+function useWarmBank(questions: readonly Question[], tax: Taxonomy): readonly Question[] | null {
+  const [done, setDone] = useState(() => memoOf(tax).done);
+  useEffect(() => {
+    let i = 0;
+    let t = setTimeout(function step() {
+      const s = performance.now();
+      while (i < questions.length && performance.now() - s < 10) { const q = questions[i++]; searchable(q, tax); misplaced(q, tax); }
+      if (i < questions.length) t = setTimeout(step, 0); else { memoOf(tax).done = questions; setDone(questions); }
+    }, 0);
+    return () => clearTimeout(t);
+  }, [questions, tax]);
+  return done;
 }
 
-const nf = new Intl.NumberFormat('vi-VN');
+const VERIFY: Partial<Record<string, string>> = { gv: 'Dạng: GV đã xác minh', may: 'Dạng: máy xếp', 'xem-lai': 'Dạng: cần xem lại' };
+/** hẹp hơn mức này thì cột chọn mục thành ngăn trượt; cột rộng ít nhất TOC_W; danh sách và chi tiết cần chừng này mới đứng cạnh nhau */
+const DRAWER_UNDER = 680, TOC_W = 256, LIST_MIN = 340, DETAIL_MIN = 410;
 
 export function BankScreen() {
   const { go, toast, showFile, nav } = useApp();
   const { questions } = useBank();
   const { tax } = useTaxonomy();
+  const toc = tocOf(tax);
 
-  const sess = useRef(loadSession()).current; // quay lại từ màn khác thì giữ bộ lọc/tìm/sắp xếp/trang (chỉ trong bộ nhớ)
+  const sess = useRef(loadSession()).current; // quay lại từ màn khác thì giữ bộ lọc, chữ tìm, sắp xếp, trang (chỉ trong bộ nhớ)
   const [f0, setF0] = useState<BankFilters>(() => sess?.f0 ?? emptyFilters()); // vị trí + thuộc tính; luôn đi qua sanitize trước khi dùng
-  const [text, setText] = useState(() => sess?.text ?? '');
-  const [wide, setWide] = useState(() => sess?.wide ?? false); // tìm trong toàn bộ ngân hàng thay vì mục đang chọn (chỉ có hiệu lực khi đang có chữ tìm)
+  const [text, setTextState] = useState(() => sess?.text ?? '');
+  const [applied, setApplied] = useState(text); // chữ đang áp dụng: gõ xong một nhịp mới tìm, kho lớn vẫn gõ mượt
+  const [wide, setWide] = useState(() => sess?.wide ?? false); // tìm trong toàn kho thay vì mục đang chọn (chỉ có hiệu lực khi đang có chữ tìm)
   const [showSol, setShowSol] = useState(false);
   const [sel, setSel] = useState<Set<string>>(new Set());
-  const [ask, setAsk] = useState<null | { title: string; body: string; label: string; run: () => void }>(null);
   const [batch, setBatch] = useState<null | 'trash' | 'autoid' | 'tag'>(null); // hộp thoại thao tác hàng loạt
   const [autoUndo, setAutoUndo] = useState<AutoIdUndo | null>(() => getAutoIdUndo()); // Hoàn tác Gán ID (trong phiên)
   const [batchBusy, setBatchBusy] = useState(false);
   const [undo, setUndo] = useState<null | { qs: Question[]; n: number }>(null); // dải "Hoàn tác" sau khi chuyển vào Thùng rác
   const busyRef = useRef(false); // chống bấm liên tiếp trước khi giao diện kịp khoá nút
-  const moreBtnRef = useRef<HTMLButtonElement>(null);
-  const [moreSel, setMoreSel] = useState(false); // menu "Thao tác khác" của thanh chọn
-  const [dupSel, setDupSel] = useState(false); // mở Kiểm tra trùng với phạm vi "các câu đang chọn"
-  const [confirmDel, setConfirmDel] = useState<string | null>(null);
-  /** câu đang mở trong cửa sổ xem (bấm vào thẻ) */
-  const [viewUid, setViewUid] = useState<string | null>(null);
-  const [viewEdit, setViewEdit] = useState(false); // đang sửa câu ngay trong cửa sổ xem
+  const [viewUid, setViewUid] = useState<string | null>(null); // câu đang mở trong cửa sổ xem lớn
+  const [viewEdit, setViewEdit] = useState(false); // đang sửa câu ngay trong cửa sổ đó
   const [openUid, setOpenUid] = useState<string | null>(nav.openUid ?? null); // câu đang sửa ở ngăn bên phải
   const opened = openUid ? questions.find((q) => q.uid === openUid) : undefined;
   const [page, setPage] = useState(() => sess?.page ?? 0);
   const [perPage, setPerPageState] = useState<PerPage>(loadPerPage);
-  const PER_PAGE: number = perPage;
   const [sort, setSortState] = useState<SortMode>(() => sess?.sort ?? loadSort());
+  const [activeUid, setActiveUid] = useState<string | null>(null);
+  /** câu cần nhảy tới khi danh sách đã đổi (vừa soạn xong, từ Kiểm tra trùng, hoàn tác duyệt…); miss = báo khi câu nằm ngoài danh sách */
+  const [seek, setSeek] = useState<{ uid: string; miss?: boolean } | null>(nav.focusUid ? { uid: nav.focusUid, miss: true } : null);
+  const [flashUid, setFlashUid] = useState<string | null>(null);
+  const [dupOpen, setDupOpen] = useState<null | 'all' | 'sel'>(null); // Kiểm tra trùng: cả kho hoặc chỉ các câu đang chọn
+  const [vqOpen, setVqOpen] = useState(false); // hàng đợi xác minh từng câu
+  const [cidOpen, setCidOpen] = useState(false); // Gán ID nhờ Claude
+  const [crvOpen, setCrvOpen] = useState(false); // Duyệt nội dung nhờ Claude
+  const [keysOpen, setKeysOpen] = useState(false);
+  const [moreHits, setMoreHits] = useState(false);
+  const [pref, setPrefState] = useState<TocPref>(loadTocPref);
+  const setPref = (p: Partial<TocPref>) => { const n = { ...pref, ...p }; setPrefState(n); saveTocPref(n); };
   const setSort = (m: SortMode) => { setSortState(m); saveSort(m); setPage(0); };
   const setPerPage = (n: PerPage) => { setPerPageState(n); savePerPage(n); setPage(0); };
-  const qlistRef = useRef<HTMLElement>(null);
-  // đo chiều cao đầu trang để khung Bảng (Mục lục | bảng | xem trước) vừa khít phần còn lại của cửa sổ
-  const headRef = useRef<HTMLElement>(null);
-  const [headH, setHeadH] = useState(64);
+  const setText = (v: string) => { setTextState(v); setMoreHits(false); if (!v.trim()) { setApplied(v); setPage(0); } };
   useEffect(() => {
-    const el = headRef.current;
-    if (!el) return;
-    const ro = new ResizeObserver(() => setHeadH(el.offsetTop + el.offsetHeight)); // px bố cục (không bị CSS zoom co lại), tính cả dải chuyển màn phía trên
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-  /** Chuyển trang; từ pager cuối danh sách thì cuộn về đầu danh sách để thấy câu đầu trang mới. */
-  const goPage = (n: number, scroll = false) => { setPage(n); if (scroll) requestAnimationFrame(() => { const el = qlistRef.current; if (el) window.scrollTo({ top: Math.max(0, el.getBoundingClientRect().top + window.scrollY - 8) }); }); };
-  /** câu vừa được nhảy tới (từ Kiểm tra trùng): cuộn tới thẻ và nháy sáng một lần */
-  const [flashUid, setFlashUid] = useState<string | null>(null);
-  const [dupOpen, setDupOpen] = useState(false); // màn Kiểm tra trùng
-  const [menuUid, setMenuUid] = useState<string | null>(null); // menu ba chấm của thẻ
-
-  const index = useMemo(() => {
-    if (searchCacheTax !== tax) { searchCache = new WeakMap(); searchCacheTax = tax; }
-    return new Map(questions.map((q) => [q.uid, searchable(q)]));
-  }, [questions, tax]);
+    if (text === applied) return;
+    const t = setTimeout(() => { setApplied(text); setPage(0); }, 120);
+    return () => clearTimeout(t);
+  }, [text, applied]);
 
   const f = useMemo(() => sanitize(tax, f0), [tax, f0]);
   const setF = (n: BankFilters) => { setPage(0); setF0(n); };
-  const hasText = text.trim().length > 0;
-  const query = useMemo(() => parseBankQuery(text), [text]);
-  // gõ số thứ tự (#2086) là tìm đúng câu đó ⇒ luôn tìm trong toàn kho, không phụ thuộc mục đang chọn
-  // chưa chọn mục nào mà gõ chữ thì cũng tìm toàn kho (không bắt chọn mục trước)
-  const unscoped = !scopeChosen(f);
-  const wideOn = (hasText && (wide || unscoped)) || query.seqs.length > 0;
+  const hasText = applied.trim().length > 0;
+  const query = useMemo(() => parseBankQuery(applied), [applied]);
+  // gõ số câu (#2086) là tìm đúng câu đó nên luôn tìm toàn kho; chưa chọn mục nào mà gõ chữ thì cũng tìm toàn kho
+  const unscoped = !scopeChosen(f), forceWide = unscoped || query.seqs.length > 0;
+  const wideOn = hasText && (wide || forceWide);
+  const at = toc.by.get(selectedKey(f) ?? '') ?? null;
   const gradeObj = tax.grades.find((g) => g.id === f.gradeId) ?? null;
   const chapter = gradeObj?.branches.flatMap((b) => b.chapters).find((c) => c.id === f.chapterId) ?? null;
   const lesson = chapter?.lessons.find((l) => l.id === f.lessonId) ?? null;
 
-  // Trạng thái xác minh Dạng: lọc cùng lượt với chữ tìm, để MỌI số đếm (cây, thống kê, Tổng) khớp đúng danh sách đang hiện
+  // Trạng thái xác minh Dạng và "Cần xử lí" lọc cùng lượt với chữ tìm, để MỌI số đếm khớp đúng danh sách đang hiện
   const effOf = useEffectiveOf();
   const [idF, setIdF] = useState<IdFilter>('all');
   const qByUid = useMemo(() => new Map(questions.map((q) => [q.uid, q])), [questions]);
   const noIdOf = useNoIdOf();
-  // Nút "Cần xử lí · n": trùng nội dung + Chưa có ID + thiếu lời giải, đếm trên TOÀN kho (không theo bộ lọc)
-  const tri = useTriage(questions);
+  const tri = useTriage(questions); // đếm trên TOÀN kho, không theo bộ lọc
   const [triF, setTriF] = useState<TriageKind | 'all' | null>(nav.triage ?? null);
-  const [triMenu, setTriMenu] = useState(false);
-  const [toolMenu, setToolMenu] = useState(false); // menu Công cụ ở thanh trên
   /** Một lượt duyệt: danh sách hiện ra + số đếm theo chiều cho mọi ô lọc. */
   const facets = useMemo(() => {
-    const idOk = (uid: string) => {
-      if (triF && !triageOk(tri, uid, triF)) return false;
-      if (idF === 'all') return true;
+    const anyText = query.words.length > 0 || query.seqs.length > 0;
+    const ok = !anyText && !triF && idF === 'all' ? () => true : (uid: string) => {
       const q = qByUid.get(uid);
-      if (!q) return false;
+      if (!q || (triF && !triageOk(tri, uid, triF))) return false;
+      if (anyText && !queryOk(query, query.words.length ? searchable(q, tax) : '', q.seq)) return false;
+      if (idF === 'all') return true;
       const e = effOf(q);
       return idF === 'chua-phan-loai' ? e.unclassified : !e.unclassified && e.form === idF;
     };
-    return computeFacets(questions, f, facetCtx(tax, (uid) => queryOk(query, index.get(uid)!, qByUid.get(uid)?.seq ?? -1) && idOk(uid), wideOn, sort, noIdOf, scopeChosen(f)));
-  }, [questions, f, query, wideOn, tax, index, sort, idF, qByUid, effOf, noIdOf, triF, tri]);
-  // Thống kê từng mục trên toàn kho cho mục lục (mức độ, thiếu lời giải, đã duyệt); không theo bộ lọc
-  const treeStats = useMemo(() => nodeStats(questions, taxMaps(tax), noIdOf as never), [questions, tax, noIdOf]);
-  const uidSet = useMemo(() => new Set(questions.map((q) => q.uid)), [questions]);
-  // câu đã xoá thì khỏi tập chọn; tập chọn rỗng thì thoát chế độ "chỉ xem đã chọn"
-  useEffect(() => { setSel((s) => prune(s, uidSet) as Set<string>); }, [uidSet]);
-  const selectedQs = useMemo(() => sortedCopy(questions.filter((q) => sel.has(q.uid)), sort), [questions, sel, sort]);
+    return computeFacets(questions, f, facetCtx(tax, ok, wideOn, sort, noIdOf, scopeChosen(f)));
+  }, [questions, f, query, wideOn, tax, sort, idF, qByUid, effOf, noIdOf, triF, tri]);
   const list = facets.list;
-  const resultUids = useMemo(() => new Set(list.map((q) => q.uid)), [list]);
-  const [vqOpen, setVqOpen] = useState(false); // hàng đợi xác minh từng câu (PR 1E)
-  const [cidOpen, setCidOpen] = useState(false); // Gán ID nhờ Claude (AI ngoài)
-  const [crvOpen, setCrvOpen] = useState(false); // Duyệt nội dung nhờ Claude
-  const vqCount = useMemo(() => scopeCounts(list, effOf)['tat-ca'], [list, effOf]);
+  // Thống kê từng mục trên toàn kho (mức độ, thiếu lời giải, đã duyệt); không theo bộ lọc
+  const stats = useMemo(() => nodeStats(questions, taxMaps(tax), noIdOf), [questions, tax, noIdOf]);
+  const thin = useMemo(() => thinCounts(toc, stats), [toc, stats]);
+  // câu đã xoá thì khỏi tập chọn
+  useEffect(() => { setSel((s) => (s.size ? prune(s, new Set(questions.map((q) => q.uid))) as Set<string> : s)); }, [questions]);
+  const selectedQs = useMemo(() => (sel.size ? sortedCopy(questions.filter((q) => sel.has(q.uid)), sort, rankIn(tax, noIdOf)) : []), [questions, sel, sort, tax, noIdOf]);
+  const warm = useWarmBank(questions, tax);
+  /** Câu có ID hợp lệ trong LaTeX nhưng nằm khác vị trí (thường do lúc nhập HEdu chưa đọc được ID, câu vào vị trí mặc định). */
+  const lechUids = useMemo(() => (warm ?? []).filter((q) => misplaced(q, tax)).map((q) => q.uid), [warm, tax]);
 
-  const pages = Math.max(1, Math.ceil(list.length / PER_PAGE));
+  const pages = Math.max(1, Math.ceil(list.length / perPage));
   const cur = Math.min(page, pages - 1);
   useEffect(() => { saveSession({ f0, text, wide, sort, page: cur }); }, [f0, text, wide, sort, cur]);
-  const shown = list.slice(cur * PER_PAGE, cur * PER_PAGE + PER_PAGE);
+  const shown = useMemo(() => list.slice(cur * perPage, cur * perPage + perPage), [list, cur, perPage]);
   const shownUids = useMemo(() => shown.map((q) => q.uid), [shown]);
-  const counts = selCounts(sel, shownUids, resultUids);
+  const counts = useMemo(() => selCounts(sel, shownUids, sel.size ? new Set(list.map((q) => q.uid)) : new Set()), [sel, shownUids, list]);
   const pState = pageState(sel, shownUids);
-  const masterRef = useRef<HTMLInputElement>(null);
-  useEffect(() => { if (masterRef.current) masterRef.current.indeterminate = pState === 'some'; }, [pState]);
-  useEffect(() => {
-    if (!flashUid) return;
-    const el = document.querySelector<HTMLElement>(`.card[data-uid="${flashUid}"]`);
-    if (!el) return;
-    el.scrollIntoView({ block: 'center', behavior: 'smooth' });
-    const t = setTimeout(() => setFlashUid(null), 2200);
-    return () => clearTimeout(t);
-  }, [flashUid, shown]);
-  // Menu ba chấm: bấm ra ngoài thì đóng
-  useEffect(() => {
-    if (!menuUid) return;
-    const h = (e: MouseEvent) => { if (!(e.target as HTMLElement).closest?.('.more')) { setMenuUid(null); setConfirmDel(null); } };
-    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); setMenuUid(null); setConfirmDel(null); } };
-    document.addEventListener('mousedown', h);
-    document.addEventListener('keydown', k);
-    return () => { document.removeEventListener('mousedown', h); document.removeEventListener('keydown', k); };
-  }, [menuUid]);
 
-  /** Từ màn Kiểm tra trùng: chuyển tới đúng câu trong Ngân hàng (cuộn tới thẻ, nháy sáng) để giáo viên tự xoá có xác nhận. */
-  const gotoQuestion = (uid: string) => {
-    const q = questions.find((x) => x.uid === uid);
-    if (!q) return;
-    setDupOpen(false); setWide(false); setText('');
-    const ni = noIdOf(q);
-    if (ni !== null) {
-      setF0({ ...emptyFilters(), noId: 'all' });
-      const sc = questions.filter((x) => noIdOf(x) !== null).sort((a, b) => b.updatedAt - a.updatedAt);
-      setPage(Math.floor(Math.max(0, sc.findIndex((x) => x.uid === uid)) / PER_PAGE));
-      setFlashUid(uid);
-      toast(`Đã chuyển tới ${seqLabel(q.seq)} (Chưa có ID). Muốn xoá: nút ⋯ → Xoá câu (có hỏi lại).`);
-      return;
-    }
-    const tm = taxMaps(tax);
-    setF0({ ...emptyFilters(), gradeId: tm.chapterGrade.get(q.chapterId) ?? tm.gradeByNum.get(q.grade) ?? null, branchId: chapterBranchMap(tax).get(q.chapterId) ?? null, chapterId: q.chapterId || null, lessonId: q.lessonId || null, all: !(tm.chapterGrade.get(q.chapterId) ?? tm.gradeByNum.get(q.grade)) });
-    const sc = questions.filter((x) => x.grade === q.grade && (!q.chapterId || x.chapterId === q.chapterId) && (!q.lessonId || x.lessonId === q.lessonId)).sort((a, b) => b.updatedAt - a.updatedAt);
-    setPage(Math.floor(Math.max(0, sc.findIndex((x) => x.uid === uid)) / PER_PAGE));
-    setFlashUid(uid);
-    toast(`Đã chuyển tới ${seqLabel(q.seq)}. Muốn xoá: nút ⋯ → Xoá câu (có hỏi lại).`);
+  // ---- bố cục theo bề rộng thật của khung ----
+  const box = useRef<HTMLDivElement>(null);
+  const [w, setW] = useState(() => document.querySelector('main')?.clientWidth ?? window.innerWidth);
+  useLayoutEffect(() => {
+    const el = box.current!, fit = () => setW(el.offsetWidth), ro = new ResizeObserver(fit);
+    fit();
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const [mode, setMode] = useState<ViewMode>(loadViewMode);
+  const pickMode = (m: ViewMode) => { setMode(m); saveViewMode(m); };
+  const slim = w < DRAWER_UNDER, ctxHid = useCtxHidden(), docked = !slim && !ctxHid;
+  const wideEnough = w - 42 - (docked ? TOC_W + 10 : 0) >= LIST_MIN + DETAIL_MIN;
+  const [drawer, setDrawer] = useState(false);
+  const tocBtn = useRef<HTMLButtonElement>(null);
+  const closeDrawer = () => { setDrawer(false); tocBtn.current?.focus(); };
+  useEffect(() => { if (!slim) setDrawer(false); }, [slim]);
+  useEffect(() => {
+    if (!drawer) return;
+    box.current?.querySelector<HTMLElement>('.ch-toc [data-dd]')?.focus();
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); closeDrawer(); } };
+    document.addEventListener('keydown', k);
+    return () => document.removeEventListener('keydown', k);
+  }, [drawer]); // eslint-disable-line react-hooks/exhaustive-deps
+  /** Mở bảng chọn của một cấp (từ dòng "dạng mỏng" trên đầu trang). */
+  const openLevel = (i: number) => {
+    setPref({ hideEmpty: false }); // dạng mỏng gồm cả dạng chưa có câu nào
+    if (slim) setDrawer(true); else if (ctxHid) setCtxHidden(false);
+    setTimeout(() => box.current?.querySelector<HTMLElement>(`[data-dd="${i}"]`)?.click(), 0);
   };
 
-  /** Câu mới ở vị trí đang duyệt: chỉ khi đã chọn Lớp và không đang tìm toàn kho; mức độ chỉ gợi ý khi chọn đúng một mức. */
+  // ---- đi tới mục, đi tới câu ----
+  const goNode = (n: TocNode | null, keepText = false) => {
+    setWide(false);
+    if (!keepText || query.seqs.length) setText('');
+    setF(n ? pickPath(f, n.path) : pickGrade(f, null));
+  };
+  const prevNode = wideOn ? null : tocSibling(toc, at, -1, facets.node), nextNode = wideOn ? null : tocSibling(toc, at, 1, facets.node);
+  const noIdNum = typeof f.noId === 'number' ? f.noId : null;
+  const noIdGrade = noIdNum === null ? null : toc.grades.find((g) => g.num === noIdNum) ?? null;
+  // nút "Chưa phân loại": đang ở lớp nào thì đếm lớp đó, lớp đó không có thì đếm cả kho
+  const noIdHere = f.noId ?? (at && facets.noIdBy.get(at.grade.num) ? at.grade.num : 'all');
+  const noIdCount = noIdHere === 'all' ? facets.noId : facets.noIdBy.get(noIdHere) ?? 0;
+  /** Chuyển tới đúng một câu: mở mục chứa câu, tới đúng trang, nháy sáng. */
+  const gotoQuestion = (uid: string) => {
+    const q = qByUid.get(uid);
+    if (!q) return;
+    setDupOpen(null); setWide(false); setText(''); setIdF('all'); setTriF(null);
+    const unplaced = noIdOf(q) !== null, tm = taxMaps(tax), g = tm.chapterGrade.get(q.chapterId) ?? tm.gradeByNum.get(q.grade) ?? null;
+    setF(unplaced ? { ...emptyFilters(), noId: 'all' } : { ...emptyFilters(), gradeId: g, branchId: chapterBranchMap(tax).get(q.chapterId) ?? null, chapterId: q.chapterId || null, lessonId: q.lessonId || null, all: !g });
+    setSeek({ uid });
+    toast(`Đã chuyển tới câu ${seqLabel(q.seq)}${unplaced ? ' (chưa phân loại)' : ''}.`);
+  };
+  useEffect(() => {
+    if (!seek) return;
+    const i = list.findIndex((q) => q.uid === seek.uid);
+    if (i >= 0) { setPage(Math.floor(i / perPage)); setActiveUid(seek.uid); setFlashUid(seek.uid); }
+    else if (seek.miss) toast('Câu vừa lưu nằm ngoài mục đang xem.', { label: 'Mở câu đó', run: () => gotoQuestion(seek.uid) });
+    setSeek(null);
+  }, [seek, list]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!flashUid) return; const t = setTimeout(() => setFlashUid(null), 2200); return () => clearTimeout(t); }, [flashUid]);
+
+  /** Câu mới ở vị trí đang xem: chỉ khi đã chọn Lớp và không đang tìm toàn kho; mức độ chỉ gợi ý khi chọn đúng một mức. */
   const newHere = () => {
     if (wideOn || !gradeObj || f.noId != null) { go({ screen: 'editor', fromBank: true }); return; }
     const branch = gradeObj.branches.find((b) => b.id === f.branchId);
@@ -232,50 +257,21 @@ export function BankScreen() {
     go({ screen: 'editor', fromBank: true, newAt: { grade: gradeObj.grade, chapterId: ch?.id ?? '', lessonId: ls?.id ?? '', formId: fm?.id ?? '', level, label } });
   };
 
-  // Từ màn Soạn quay về: dừng ở câu vừa lưu nếu nó nằm trong bộ lọc hiện tại
-  const focusDone = useRef(false);
-  useEffect(() => {
-    if (focusDone.current || !nav.focusUid) return;
-    focusDone.current = true;
-    const i = list.findIndex((q) => q.uid === nav.focusUid);
-    if (i >= 0) { setPage(Math.floor(i / PER_PAGE)); setFlashUid(nav.focusUid); }
-    else toast('Câu vừa lưu nằm ngoài bộ lọc hiện tại. Bấm “Đặt lại toàn bộ” để thấy tất cả.');
-  }, [nav.focusUid, list, toast, PER_PAGE]);
+  const nFilter = attrCount(f) + (idF !== 'all' ? 1 : 0);
+  const filtered = nFilter > 0 || hasText || triF !== null;
+  const clearFilters = () => { setF(clearAttrs(f)); setIdF('all'); setTriF(null); };
+  const resetAll = () => { setF(emptyFilters()); setText(''); setWide(false); setIdF('all'); setTriF(null); };
+  /** Nút Cần xử lí: lọc trên toàn kho (số trong menu là của toàn kho); chưa chọn mục nào thì xem cả kho. */
+  const pickTri = (k: TriageKind | 'all' | null) => { setTriF(k); setPage(0); if (k && !scopeChosen(f)) setF0({ ...f0, all: true }); };
 
-  const clearFilters = () => setF(clearAttrs(f));
-  const resetEverything = () => { setF(emptyFilters()); setText(''); setWide(false); };
-  const nAttr = attrCount(f);
-  const canReset = f.gradeId != null || f.noId != null || nAttr > 0 || hasText || wide;
-
-  // Thanh trái: gắn cố định khi đủ rộng và đang mở; ngược lại là ngăn trượt (cùng một thành phần, cùng trạng thái).
-  const [narrow, setNarrow] = useState(() => typeof window !== 'undefined' && window.innerWidth < 1000);
-  useEffect(() => { const h = () => setNarrow(window.innerWidth < 1000); window.addEventListener('resize', h); return () => window.removeEventListener('resize', h); }, []);
-  // Bảng gọn (mặc định) hoặc thẻ; Ctrl+B ẩn/hiện cột Mục lục
-  const [mode, setMode] = useState<ViewMode>(() => loadViewMode());
-  const pickMode = (m: ViewMode) => { setMode(m); saveViewMode(m); };
-  const ctxHid = useCtxHidden();
-  const docked = !narrow && !ctxHid;
-  const [activeUid, setActiveUid] = useState<string | null>(null); // dòng/thẻ câu xem gần nhất — còn tô sáng sau khi đóng cửa sổ
-  const [drawerOpen, setDrawerOpen] = useState(false);
-  const openerRef = useRef<HTMLButtonElement>(null);
-  useEffect(() => { if (docked && drawerOpen) setDrawerOpen(false); }, [docked, drawerOpen]);
-  useEffect(() => {
-    if (!drawerOpen) return;
-    document.querySelector<HTMLElement>('.fside.is-drawer .fs-top button')?.focus();
-    const k = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !document.querySelector('.fm-pop')) { e.preventDefault(); setDrawerOpen(false); openerRef.current?.focus(); }
-    };
-    document.addEventListener('keydown', k);
-    return () => document.removeEventListener('keydown', k);
-  }, [drawerOpen]);
-
-  const noFilter = f.gradeId == null && f.noId == null && nAttr === 0 && !hasText;
-  const resultsName = noFilter ? 'toàn bộ ngân hàng' : 'kết quả đang lọc';
-  const selectPage = () => setSel(addMany(sel, shownUids));
-  const deselectPage = () => setSel(removeMany(sel, shownUids));
-  const doSelectAll = () => { setSel(addMany(sel, list.map((q) => q.uid))); toast(`Đã chọn thêm ${nf.format(list.length)} câu (${resultsName}). Tổng đang chọn sẽ hiện ở thanh phía trên.`); };
+  // ---- chọn câu, thao tác hàng loạt ----
+  // Đổi mục, đổi bộ lọc hay chữ tìm GIỮ NGUYÊN các câu đã chọn; thanh thao tác báo rõ số câu ở mục khác,
+  // và mọi thao tác hàng loạt đều nêu tổng số câu sẽ bị tác động trước khi chạy.
+  const sure = (o: AskOptions & { run(): void }) => { void ask(o).then((yes) => { if (yes) o.run(); }); };
+  const doSelectAll = () => { setSel(addMany(sel, list.map((q) => q.uid))); };
   const selectAllResults = () => {
-    if (list.length > SELECT_ALL_CONFIRM_OVER) setAsk({ title: `Chọn ${nf.format(list.length)} câu?`, body: `Sẽ chọn tất cả ${nf.format(list.length)} câu trong ${resultsName}, ở mọi trang. Các câu đã chọn trước đó vẫn giữ.`, label: `Chọn ${nf.format(list.length)} câu`, run: doSelectAll });
+    const n = nf.format(list.length);
+    if (list.length > SELECT_ALL_CONFIRM_OVER) sure({ title: `Chọn ${n} câu?`, text: `Chọn tất cả ${n} câu đang có trong danh sách, ở mọi trang. Các câu đã chọn trước đó vẫn giữ.`, ok: `Chọn ${n} câu`, run: doSelectAll });
     else doSelectAll();
   };
   /** Chạy một thao tác hàng loạt: ghi MỘT lần, báo trung thực "Đã lưu X/Y" hoặc "Chưa lưu được". Giữ nguyên lựa chọn. */
@@ -306,9 +302,8 @@ export function BankScreen() {
     if (!u) return;
     const n = undoConflicts(u, new Map(questions.map((q) => [q.uid, q]))).length;
     if (n === 0) { void runAutoUndo(u); return; }
-    setAsk({ title: `Hoàn tác cập nhật ID cho ${nf.format(u.items.length - n)} câu?`, body: `${nf.format(n)} câu đã bị sửa tiếp (vị trí, mức độ hoặc nội dung) hoặc đã xoá sau lần gán — các câu đó GIỮ NGUYÊN, không bị ghi đè.`, label: 'Hoàn tác', run: () => { void runAutoUndo(u); } });
+    sure({ title: `Hoàn tác cập nhật ID cho ${nf.format(u.items.length - n)} câu?`, text: `${nf.format(n)} câu đã bị sửa tiếp (vị trí, mức độ hoặc nội dung) hoặc đã xoá sau lần gán — các câu đó GIỮ NGUYÊN, không bị ghi đè.`, ok: 'Hoàn tác', run: () => { void runAutoUndo(u); } });
   };
-  /** Dữ liệu cũ: thêm `%[ID]` theo vị trí vào LaTeX của câu chưa có ID. Câu có ID (khớp, lệch hay lỗi) không bị đụng. */
   /** câu đang chọn đã có vị trí thật (câu Chưa có ID không bao giờ được thêm ID theo vị trí giữ chỗ) */
   const placedSel = useMemo(() => selectedQs.filter((q) => noIdOf(q) === null), [selectedQs, noIdOf]);
   const noIdSel = selectedQs.length - placedSel.length;
@@ -317,19 +312,17 @@ export function BankScreen() {
     const n = syncCounts(placedSel);
     const other = n.lech + n['id-loi'] + n['vi-tri-loi'];
     if (n['chua-co-id'] === 0) { toast(`Không có câu nào cần thêm ID: ${nf.format(n.khop)} câu đã khớp${other ? `, ${nf.format(other)} câu có ID lệch/lỗi — mở từng câu để chọn bên đúng` : ''}.${noIdNote}`); return; }
-    setAsk({
+    sure({
       title: `Thêm ID vào LaTeX cho ${nf.format(n['chua-co-id'])} câu?`,
-      body: `HEdu ghi %[ID] theo vị trí + mức độ đang lưu ngay sau \\begin{ex} của ${nf.format(n['chua-co-id'])} câu chưa có ID; nội dung câu, kiểm duyệt, nhãn không đổi. ${nf.format(n.khop)} câu đã khớp: giữ nguyên.${other ? ` ${nf.format(n.lech)} câu có ID khác vị trí, ${nf.format(n['id-loi'])} câu có ID lỗi, ${nf.format(n['vi-tri-loi'])} câu có vị trí chưa ra được ID: KHÔNG đụng — mở từng câu để xử lý.` : ''}${noIdNote} Có thể Hoàn tác ngay sau đó.`,
-      label: `Thêm ID cho ${nf.format(n['chua-co-id'])} câu`,
+      text: `HEdu ghi %[ID] theo vị trí + mức độ đang lưu ngay sau \\begin{ex} của ${nf.format(n['chua-co-id'])} câu chưa có ID; nội dung câu, kiểm duyệt, nhãn không đổi. ${nf.format(n.khop)} câu đã khớp: giữ nguyên.${other ? ` ${nf.format(n.lech)} câu có ID khác vị trí, ${nf.format(n['id-loi'])} câu có ID lỗi, ${nf.format(n['vi-tri-loi'])} câu có vị trí chưa ra được ID: KHÔNG đụng — mở từng câu để xử lý.` : ''}${noIdNote} Có thể Hoàn tác ngay sau đó.`,
+      ok: `Thêm ID cho ${nf.format(n['chua-co-id'])} câu`,
       run: () => { void runIdSync(); },
     });
   };
-  /** Câu có ID hợp lệ trong LaTeX nhưng nằm khác vị trí (thường do lúc nhập HEdu chưa đọc được ID, câu vào vị trí mặc định). */
-  const lechUids = useMemo(() => questions.filter((q) => idStatus(q, tax).state === 'lech').map((q) => q.uid), [questions, tax]);
-  const askFollowId = () => setAsk({
+  const askFollowId = () => sure({
     title: `Đưa ${nf.format(lechUids.length)} câu về vị trí theo ID trong LaTeX?`,
-    body: `Các câu này có ID hợp lệ trong mã LaTeX (vd %[0D3H1-2]) nhưng đang nằm ở vị trí khác — thường do lúc nhập HEdu chưa đọc được ID nên xếp vào vị trí mặc định. HEdu chuyển vị trí và mức độ về đúng như ID; nội dung LaTeX không đổi. Có thể Hoàn tác ngay sau đó.`,
-    label: `Đưa ${nf.format(lechUids.length)} câu về đúng vị trí`,
+    text: `Các câu này có ID hợp lệ trong mã LaTeX (vd %[0D3H1-2]) nhưng đang nằm ở vị trí khác — thường do lúc nhập HEdu chưa đọc được ID nên xếp vào vị trí mặc định. HEdu chuyển vị trí và mức độ về đúng như ID; nội dung LaTeX không đổi. Có thể Hoàn tác ngay sau đó.`,
+    ok: `Đưa ${nf.format(lechUids.length)} câu về đúng vị trí`,
     run: () => { void runFollowId(); },
   });
   const runFollowId = async () => {
@@ -381,17 +374,6 @@ export function BankScreen() {
     toast(r.strayInTrash ? `Đã khôi phục ${nf.format(r.restored)} câu về Ngân hàng. Lưu ý: còn bản trong Thùng rác (không mất gì), có thể dọn ở màn Thùng rác.` : `Đã khôi phục ${nf.format(r.restored)} câu về Ngân hàng.`);
   };
   useEffect(() => { if (!undo) return; const t = setTimeout(() => setUndo(null), 30000); return () => clearTimeout(t); }, [undo]);
-  // Đổi bộ lọc / chữ tìm GIỮ NGUYÊN lựa chọn (chọn vài câu Trắc nghiệm rồi lọc sang Đúng/Sai để chọn tiếp). Thanh chọn báo rõ số câu nằm ngoài
-  // bộ lọc hiện tại; mọi thao tác hàng loạt đều nêu tổng số câu sẽ bị tác động trước khi chạy.
-  // Menu "Thao tác khác": bấm ra ngoài hoặc Esc thì đóng (Esc trả focus về nút)
-  useEffect(() => {
-    if (!moreSel) return;
-    const h = (e: MouseEvent) => { if (!(e.target as HTMLElement).closest?.('.selbar-more')) setMoreSel(false); };
-    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); setMoreSel(false); moreBtnRef.current?.focus(); } };
-    document.addEventListener('mousedown', h);
-    document.addEventListener('keydown', k);
-    return () => { document.removeEventListener('mousedown', h); document.removeEventListener('keydown', k); };
-  }, [moreSel]);
   const [exportPick, setExportPick] = useState(false);
   const runFileOnly = () => {
     setExportPick(false);
@@ -401,33 +383,76 @@ export function BankScreen() {
   const exportSelected = () => {
     const n = selectedQs.length, v = exportVerdict(n);
     if (v === 'refuse') { toast(`Mỗi lần xuất .tex tối đa ${nf.format(EXPORT_MAX)} câu (đang chọn ${nf.format(n)}). Hãy bỏ bớt hoặc xuất theo từng chương.`); return; }
-    if (v === 'warn') { setAsk({ title: `Xuất ${nf.format(n)} câu ra .tex?`, body: `File khoảng ${exportSizeMB(selectedQs).toFixed(1)} MB và hộp xem có thể chậm. Nên xuất theo từng chương nếu không cần tất cả một lần.`, label: 'Vẫn xuất', run: runExport }); return; }
+    if (v === 'warn') { sure({ title: `Xuất ${nf.format(n)} câu ra .tex?`, text: `File khoảng ${exportSizeMB(selectedQs).toFixed(1)} MB và hộp xem có thể chậm. Nên xuất theo từng chương nếu không cần tất cả một lần.`, ok: 'Vẫn xuất', run: runExport }); return; }
     runExport();
   };
 
-  // Khung xem trước cạnh bảng (kiểu MathHub): chỉ khi xem dạng Bảng và cửa sổ đủ rộng; hẹp thì bấm dòng mở cửa sổ như cũ.
-  const [vw, setVw] = useState(() => window.innerWidth);
-  useEffect(() => { const r = () => setVw(window.innerWidth); window.addEventListener('resize', r); return () => window.removeEventListener('resize', r); }, []);
-  const prevOn = mode === 'table' && vw >= 1180 && shown.length > 0;
-  const prevQ = prevOn ? (shown.find((q) => q.uid === activeUid) ?? shown[0]) : null;
-  const prevIdx = prevQ ? list.findIndex((q) => q.uid === prevQ.uid) : -1;
-  /** ↑/↓ ở bảng: chuyển câu đang xem theo cả danh sách đang lọc, sang trang khi cần */
+  // ---- câu đang xem ----
+  const prevOn = mode === 'table' && wideEnough && shown.length > 0;
+  const prevQ = mode === 'table' && shown.length ? shown.find((q) => q.uid === activeUid) ?? shown[0] : null;
+  const prevIdx = useMemo(() => (prevQ ? list.findIndex((q) => q.uid === prevQ.uid) : -1), [list, prevQ]);
+  /** ↑/↓: sang câu trước, câu sau theo cả danh sách đang lọc, sang trang khi cần */
   const stepPrev = (d: number) => {
     const i = prevIdx + d;
     if (prevIdx < 0 || i < 0 || i >= list.length) return;
     setActiveUid(list[i].uid);
-    setPage(Math.floor(i / PER_PAGE));
+    setPage(Math.floor(i / perPage));
   };
   const viewIdx = viewUid ? list.findIndex((q) => q.uid === viewUid) : -1;
   const viewQ = viewIdx >= 0 ? list[viewIdx] : null;
-  /** mở cửa sổ xem một câu; dòng/thẻ đó được tô sáng cho tới khi chọn câu khác */
-  const openView = (uid: string) => { setViewUid(uid); setActiveUid(uid); };
-  /** Câu trước/sau trong cửa sổ xem, theo cả danh sách đang lọc; trang nền đi theo để đóng cửa sổ là thấy đúng chỗ. */
+  /** mở cửa sổ xem một câu; dòng đó vẫn được tô sáng sau khi đóng */
+  const openView = (uid: string, edit = false) => { setViewUid(uid); setActiveUid(uid); if (edit) setViewEdit(true); };
   const stepView = (d: number) => {
     const i = viewIdx + d;
     if (i < 0 || i >= list.length) return;
     openView(list[i].uid);
-    setPage(Math.floor(i / PER_PAGE));
+    setPage(Math.floor(i / perPage));
+  };
+
+  /** Đổi trạng thái duyệt; nếu câu rời khỏi bộ lọc đang bật thì báo nhẹ. */
+  const changeReview = async (q: Question, s: ReviewStatus | undefined): Promise<boolean> => {
+    const ok = await setReview(q.uid, s);
+    if (ok && f.review !== 'all' && (s ?? 'unreviewed') !== f.review) toast(`Câu ${seqLabel(q.seq)} chuyển sang “${REVIEW_LABEL[s ?? 'unreviewed']}” nên không còn trong bộ lọc này.`);
+    return ok;
+  };
+  /** Duyệt xong thì sang luôn câu kế để duyệt liền mạch, có Hoàn tác. Bấm vào câu đã duyệt là bỏ duyệt. */
+  const approve = async (q: Question) => {
+    if (q.review === 'approved') { await changeReview(q, undefined); return; }
+    const was = q.review, i = list.findIndex((x) => x.uid === q.uid), leaves = f.review !== 'all' && f.review !== 'approved';
+    const next = list[i + 1] ?? (leaves ? list[i - 1] : undefined);
+    setActiveUid(next?.uid ?? q.uid);
+    if (next) setPage(Math.floor((list[i + 1] ? i + (leaves ? 0 : 1) : i - 1) / perPage));
+    if (!await setReview(q.uid, 'approved')) { setActiveUid(q.uid); return; } // app tự báo không ghi được đĩa
+    toast(`Đã duyệt câu ${seqLabel(q.seq)}.`, { label: 'Hoàn tác', run: () => { void setReview(q.uid, was).then(() => setSeek({ uid: q.uid })); } });
+  };
+  /** Chuyển một câu vào Thùng rác (có hỏi) và bỏ khỏi các câu đang chọn. */
+  const removeQuestion = async (q: Question) => {
+    const no = seqLabel(q.seq), block = await trashBlockReason([q]);
+    if (block) { toast(block); return; }
+    if (!await ask({ title: `Chuyển câu ${no} vào Thùng rác?`, text: 'Lấy lại được từ màn Thùng rác.', ok: 'Chuyển vào Thùng rác', danger: true })) return;
+    const mv = await moveManyToTrash([q]);
+    if (!mv.ok) { toast(mv.why === 'trash-write' ? 'Không lưu được thùng rác nên CHƯA xoá câu. Hãy thử lại hoặc tạo file sao lưu trước.' : mv.message); return; }
+    setSel((s) => removeMany(s, [q.uid]));
+    toast(`Đã chuyển câu ${no} vào Thùng rác.`, { label: 'Mở Thùng rác', run: () => go({ screen: 'trash' }) });
+  };
+  const duplicate = (uid: string) => { const c = duplicateQuestion(uid); if (c) { setSeek({ uid: c.uid }); toast(`Đã nhân bản thành câu ${seqLabel(c.seq)}, nhớ sửa số liệu.`); } };
+  const slides = (qs: Question[]) => openSlides('Ngân hàng', qs.map((q) => ({ latex: q.latex, uid: q.uid })));
+  const canExam = featureOn('exam');
+
+  const nodeOf = useMemo(() => (q: Question): TocNode | null => (noIdOf(q) !== null ? null : toc.by.get(`f:${q.formId}`) ?? toc.by.get(`l:${q.lessonId}`) ?? toc.by.get(`c:${q.chapterId}`) ?? null), [toc, noIdOf]);
+  const codeOf = (q: Question): string | null => (noIdOf(q) !== null ? null : questionCode(q, q.level));
+  const verifyOf = (q: Question): string | null => { const e = effOf(q); return e.unclassified ? null : VERIFY[e.form] ?? null; };
+  /** Nhãn trạng thái: Cần sửa > Chưa có ID > Trùng > Thiếu lời giải > Đã duyệt > Chưa kiểm tra. Đang ở mục Chưa phân loại thì khỏi nhắc "Chưa có ID" ở từng câu. */
+  const badgeOf = (q: Question): CardBadge => {
+    if (q.review === 'needs_fix') return { tone: 'bad', label: REVIEW_LABEL.needs_fix };
+    const ks = (tri.kinds.get(q.uid) ?? []).filter((k) => k !== 'noid' || f.noId == null);
+    if (ks.length) return { tone: 'warn', label: TRIAGE_LABEL[ks.includes('noid') ? 'noid' : ks[0]] };
+    return q.review === 'approved' ? { tone: 'ok', label: REVIEW_LABEL.approved } : { tone: 'draft', label: REVIEW_LABEL.unreviewed };
+  };
+  const byUid = (fn: (q: Question) => void) => (uid: string) => { const q = qByUid.get(uid); if (q) fn(q); };
+  const actions: CardActions = {
+    toggle: (uid) => setSel(toggleOne(sel, uid)), pick: (uid) => (prevOn ? setActiveUid(uid) : openView(uid)), big: (uid) => openView(uid), edit: (uid) => openView(uid, true),
+    approve: byUid((q) => { void changeReview(q, q.review === 'approved' ? undefined : 'approved'); }), duplicate, slides: byUid((q) => slides([q])), remove: byUid((q) => { void removeQuestion(q); }),
   };
 
   const searchRef = useRef<HTMLInputElement>(null);
@@ -435,329 +460,168 @@ export function BankScreen() {
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
       const t = e.target as HTMLElement;
-      if (t.closest?.('input, textarea, select, [contenteditable="true"], [role="dialog"]') || document.querySelector('[aria-modal="true"]')) return;
-      if (e.key === '/') { e.preventDefault(); searchRef.current?.focus(); searchRef.current?.select(); }
-      else if (prevQ && (e.key === 'ArrowDown' || e.key === 'ArrowUp') && !t.closest?.('.fside, [role="tree"], [role="menu"], [role="listbox"]:not(.bk2-list)')) { e.preventDefault(); stepPrev(e.key === 'ArrowDown' ? 1 : -1); }
-      else if (prevQ && e.key === 'Enter' && !t.closest?.('button, a, [role="button"]')) { e.preventDefault(); openView(prevQ.uid); }
-      else if (prevQ && (e.key === 'e' || e.key === 'E')) { e.preventDefault(); openView(prevQ.uid); setViewEdit(true); }
-      else if (e.key === 'PageDown' && cur < pages - 1) { e.preventDefault(); goPage(cur + 1, true); }
-      else if (e.key === 'PageUp' && cur > 0) { e.preventDefault(); goPage(cur - 1, true); }
+      if (t.closest?.('input:not([type="checkbox"]), textarea, select, [contenteditable="true"], [role="dialog"], .ch-dd') || document.querySelector('[aria-modal="true"]')) return;
+      const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+      const run = k === '/' ? () => { searchRef.current?.focus(); searchRef.current?.select(); }
+        : k === '?' ? () => setKeysOpen(true)
+        : k === '[' && prevNode ? () => goNode(prevNode, true)
+        : k === ']' && nextNode ? () => goNode(nextNode, true)
+        : k === 'PageDown' && cur < pages - 1 ? () => setPage(cur + 1)
+        : k === 'PageUp' && cur > 0 ? () => setPage(cur - 1)
+        : !prevQ ? null
+        : k === 'ArrowDown' ? () => stepPrev(1)
+        : k === 'ArrowUp' ? () => stepPrev(-1)
+        : k === 'Enter' && !t.closest?.('button, a, summary, [role="button"]') ? () => openView(prevQ.uid)
+        : k === 'e' ? () => openView(prevQ.uid, true)
+        : k === 'd' && !e.repeat ? () => { if (prevQ.review === 'approved') stepPrev(1); else void approve(prevQ); }
+        : null;
+      if (run) { e.preventDefault(); run(); }
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   });
 
-  const renderCard = (q: Question) => {
-    const p = parseExTest(q.latex);
-    const on = sel.has(q.uid);
-    const ni = noIdOf(q);
-    const at = ni !== null ? undefined : place(q.lessonId) ?? place(q.chapterId);
-    return (
-      <article key={q.uid} data-uid={q.uid} className={`card${on ? ' is-selected' : ''}${flashUid === q.uid ? ' is-flash' : ''}${activeUid === q.uid ? ' is-active' : ''} lv-${q.level}`}>
-        <input type="checkbox" checked={on} aria-label={`Chọn câu ${seqLabel(q.seq)}`} onChange={() => setSel(toggleOne(sel, q.uid))} />
-        <div className="card-body">
-          <div className="card-meta">
-            <span className="mono card-no">{seqLabel(q.seq)}</span>
-            <span className={`pill t-${q.type}`}>{TYPE_LABEL[q.type]}</span>
-            <span className={`pill l-${q.level}`}>{LEVEL_LABEL[q.level]}</span>
-            {noIdOf(q) !== null
-              ? <span className="code-tag is-noid" title="Chưa được đặt vào Dạng nào — không có ID">Chưa có ID</span>
-              : <span className="code-tag" title={questionCode(q, q.level)}>{questionCode(q, q.level)}</span>}
-            <div className="card-acts">
-              <button type="button" className="ico" aria-label="Sửa câu" title="Sửa" onClick={() => { openView(q.uid); setViewEdit(true); }}><IcEdit size={17} /></button>
-              <div className="more">
-                <button type="button" className="ico" aria-label="Thêm thao tác" aria-haspopup="menu" aria-expanded={menuUid === q.uid} title="Nhân bản, xoá…" onClick={() => { setConfirmDel(null); setMenuUid(menuUid === q.uid ? null : q.uid); }}><IcMore size={17} /></button>
-                {menuUid === q.uid && (
-                  <div className="more-menu" role="menu" onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setMenuUid(null); } }}>
-                    <button type="button" role="menuitem" onClick={() => { setMenuUid(null); const c = duplicateQuestion(q.uid); if (c) { toast(`Đã nhân bản thành ${seqLabel(c.seq)} — nhớ sửa số liệu.`); } }}><IcCopy size={16} />Nhân bản</button>
-                    {confirmDel === q.uid
-                      ? <button type="button" role="menuitem" className="danger" onClick={() => { setMenuUid(null); removeQuestion(q); }} autoFocus><IcTrash size={16} />Bấm lần nữa để xoá</button>
-                      : <button type="button" role="menuitem" className="danger" onClick={() => setConfirmDel(q.uid)}><IcTrash size={16} />Xoá câu</button>}
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-          <div className="card-where" title={at ? `${at.chapter?.name ?? ''} › ${at.lesson?.name ?? ''}` : undefined}><span className="cw-path">{ni !== null ? (ni !== NOID_UNKNOWN ? `Lớp ${ni} · chưa chọn Dạng` : 'Chưa rõ lớp · chưa chọn Dạng') : at ? `${shortName(at.chapter?.name ?? '')} › ${shortName(at.lesson?.name ?? '')}` : 'Chưa gán vị trí'}</span><ReviewBadge q={q} />{ni === null && <IdStateBadge eff={effOf(q)} />}{q.tags.map((t) => <span key={t} className="tag" title={t}>{t}</span>)}</div>
-          <div className="card-content" role="button" tabIndex={0} aria-label={`Xem đầy đủ câu ${seqLabel(q.seq)}`} title="Bấm để xem đầy đủ"
-            onClick={() => openView(q.uid)}
-            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openView(q.uid); } }}>
-            <QuestionView p={p} variant="compact" showSolution={showSol} raw={q.latex} />
-          </div>
-        </div>
-      </article>
-    );
-  };
+  // ---- các mảnh giao diện ----
+  const head = wideOn ? { no: '', name: 'Kết quả tìm trong toàn kho' }
+    : f.noId != null ? { no: '', name: `Chưa phân loại${f.noId === 'all' ? '' : f.noId === NOID_UNKNOWN ? ', chưa rõ lớp' : `, Lớp ${f.noId}`}` }
+    : at ? { no: tocNo(at), name: at.name } : { no: '', name: f.all ? 'Toàn bộ ngân hàng' : 'Câu hỏi' };
+  const thinHere = at && at.kind !== 'form' && !wideOn && !filtered ? thin.get(at.key) ?? 0 : 0;
+  const hits = useMemo(() => findToc(toc, applied, at?.grade.key ?? null), [toc, applied, at]);
+  const hitMax = moreHits ? 30 : 3;
+  const viewKey = `${selectedKey(f)}|${f.noId}|${applied}|${wideOn}|${sort}|${cur}|${perPage}|${nFilter}|${triF}|${mode}`;
+  const other = counts.outScope, away = counts.outPage - counts.outScope;
 
-  /** Đổi kiểm duyệt; nếu câu rời khỏi bộ lọc đang bật thì báo nhẹ (câu đang xem tự chuyển sang câu hợp lệ kế tiếp). */
-  const changeReview = async (q: Question, s: ReviewStatus | undefined): Promise<boolean> => {
-    const ok = await setReview(q.uid, s);
-    if (ok && f.review !== 'all' && (s ?? 'unreviewed') !== f.review) toast(`${seqLabel(q.seq)} chuyển sang “${REVIEW_LABEL[s ?? 'unreviewed']}” nên không còn trong bộ lọc này.`);
-    return ok;
-  };
+  const selbar = sel.size > 0 && (
+    <div className="ch-sel" role="region" aria-label="Thao tác với các câu đã chọn">
+      <b>Đã chọn {nf.format(counts.total)} câu{(away > 0 || other > 0) && <small title="Đổi mục, đổi trang hay bộ lọc vẫn giữ các câu đã chọn">{[away > 0 && `${nf.format(away)} ở trang khác`, other > 0 && `${nf.format(other)} ở mục khác`].filter(Boolean).join(', ')}</small>}</b>
+      {canExam && <button type="button" className="ch-btn pri" onClick={() => go({ screen: 'exam', examPick: selectedQs.map((q) => q.uid) })}>Thêm vào đề</button>}
+      <button type="button" className="ch-btn" onClick={() => slides(selectedQs)} title="Chiếu các câu đã chọn lên màn hình lớp, hoặc lưu thành bộ trình chiếu">Trình chiếu…</button>
+      <button type="button" className="ch-btn" onClick={exportSelected} title="Xuất các câu đã chọn ra tệp .tex, theo kiểu sắp xếp đang chọn">Xuất .tex</button>
+      <Menu label={<>Thao tác khác<Down /></>}>
+        <Item onClick={() => setCidOpen(true)} title="Xuất lô gồm đúng các câu đang chọn cho Claude (gán hoặc kiểm tra lại Dạng, mức độ)">Gán ID nhờ Claude…</Item>
+        <Item title={`Gợi ý vị trí theo các câu đã có trong ngân hàng, xem trước rồi mới áp dụng; tối đa ${AUTO_ID_MAX} câu mỗi lượt`} onClick={() => { if (sel.size > AUTO_ID_MAX) toast(`Gán ID tự động: mỗi lượt tối đa ${nf.format(AUTO_ID_MAX)} câu (đang chọn ${nf.format(sel.size)}). Hãy bỏ bớt rồi làm từng lượt.`); else if (!placedSel.length) toast('Các câu đang chọn đều Chưa có ID: Gán ID tự động không áp dụng — dùng Gán ID nhờ Claude hoặc chọn Dạng trong Sửa câu.'); else setBatch('autoid'); }}>Gán ID tự động…</Item>
+        <Item onClick={() => setCrvOpen(true)} title="Xuất lô gồm đúng các câu đang chọn cho Claude duyệt nội dung">Duyệt nhờ Claude…</Item>
+        <hr />
+        <Item onClick={() => setDupOpen('sel')} title="Quét trùng trong các câu đã chọn">Kiểm tra trùng</Item>
+        <Item onClick={() => setBatch('tag')}>Gắn nhãn…</Item>
+        <Item onClick={() => sure({ title: `Đánh dấu “Cần sửa” cho ${nf.format(sel.size)} câu?`, text: 'Chỉ đổi trạng thái duyệt, nội dung câu giữ nguyên. (HEdu không duyệt hàng loạt: việc duyệt do thầy cô xác nhận từng câu.)', ok: 'Đánh dấu Cần sửa', run: () => { void runBatch(withReview('needs_fix'), 'đánh dấu Cần sửa'); } })}>Đánh dấu “Cần sửa”</Item>
+        <Item onClick={() => sure({ title: `Đưa ${nf.format(sel.size)} câu về “Chưa kiểm tra”?`, text: 'Các câu đang “Đã duyệt” hoặc “Cần sửa” sẽ trở về “Chưa kiểm tra”. Nội dung câu giữ nguyên.', ok: 'Về Chưa kiểm tra', run: () => { void runBatch(withReview(undefined), 'đưa về Chưa kiểm tra'); } })}>Về “Chưa kiểm tra”</Item>
+        <Item onClick={askIdSync}>Đồng bộ ID vào LaTeX…</Item>
+        <hr />
+        <Item danger onClick={() => { void openTrashBatch(); }}>Chuyển vào Thùng rác…</Item>
+      </Menu>
+      <Menu label={<>Bỏ chọn<Down /></>}>
+        <Item disabled={!counts.inPage} n={nf.format(counts.inPage)} onClick={() => setSel(removeMany(sel, shownUids))}>Câu ở trang này</Item>
+        {other > 0 && <Item n={nf.format(other)} onClick={() => { const here = new Set(list.map((q) => q.uid)); setSel(new Set([...sel].filter((u) => here.has(u)))); }}>Câu ở mục khác</Item>}
+        <Item n={nf.format(counts.total)} onClick={() => setSel(new Set())}>Tất cả</Item>
+      </Menu>
+    </div>
+  );
 
-  /** Xoá một câu (vào Thùng rác) và bỏ khỏi ô chọn. */
-  const removeQuestion = async (q: Question) => {
-    setConfirmDel(null);
-    const block = await trashBlockReason([q]);
-    if (block) { toast(block); return; }
-    const mv = await moveManyToTrash([q]);
-    if (!mv.ok) { toast(mv.why === 'trash-write' ? 'Không lưu được thùng rác nên CHƯA xoá câu. Hãy thử lại hoặc tạo file sao lưu trước.' : mv.message); return; }
-    setSel((s) => { const n = new Set(s); n.delete(q.uid); return n; });
-    toast(`Đã chuyển ${seqLabel(q.seq)} vào Thùng rác.`, { label: 'Mở Thùng rác', run: () => go({ screen: 'trash' }) });
-  };
+  const sidebar = (
+    <BankSidebar f={f} facets={facets} onF={setF} idF={idF} onIdF={(v) => { setPage(0); setIdF(v); }} nFilter={nFilter} onClear={clearFilters} canFilter={!unscoped || wideOn}
+      picker={{ toc, at, noId: f.noId == null ? undefined : noIdGrade, all: !!f.all && f.noId == null && !at, counts: facets.node, wait: facets.nodeWait, total: facets.gradeAll, waitTotal: facets.waitAll, stats, thin: filtered ? null : thin, hideEmpty: pref.hideEmpty, onHideEmpty: (v) => setPref({ hideEmpty: v }), onPick: (n) => goNode(n, true) }}
+      noId={{ n: noIdCount, on: f.noId != null && !wideOn, onPick: () => { setWide(false); setF(pickNoId(f, noIdHere)); } }}
+      pins={pref.pins.flatMap((k) => toc.by.get(k) ?? [])} drawer={docked ? undefined : { n: list.length, onClose: closeDrawer }} />
+  );
 
-
-  const codeOf = (q: Question): string | null => (noIdOf(q) !== null ? null : questionCode(q, q.level));
-  /** Nhãn trạng thái trên thẻ: Cần sửa > Chưa có ID > Trùng > Thiếu lời giải > Đã duyệt / Chưa kiểm tra */
-  const badgeOf = (q: Question): CardBadge => {
-    if (q.review === 'needs_fix') return { tone: 'bad', label: REVIEW_LABEL.needs_fix };
-    const ks = tri.kinds.get(q.uid);
-    if (ks?.length) return { tone: 'warn', label: TRIAGE_LABEL[ks.includes('noid') ? 'noid' : ks[0]] };
-    return q.review === 'approved' ? { tone: 'ok', label: REVIEW_LABEL.approved } : { tone: 'draft', label: REVIEW_LABEL.unreviewed };
-  };
-  /** Nút Cần xử lí: lọc trên toàn kho (số trong menu là của toàn kho) — chưa chọn mục nào thì xem cả kho. */
-  const pickTri = (k: TriageKind | 'all' | null) => {
-    setTriMenu(false);
-    setTriF(k);
-    setPage(0);
-    if (k && !scopeChosen(f)) setF0({ ...f0, all: true });
-  };
-  useEffect(() => {
-    if (!triMenu && !toolMenu) return;
-    const h = (e: MouseEvent) => { if (!(e.target as HTMLElement).closest?.('.bk2-pop')) { setTriMenu(false); setToolMenu(false); } };
-    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); setTriMenu(false); setToolMenu(false); } };
-    document.addEventListener('mousedown', h);
-    document.addEventListener('keydown', k);
-    return () => { document.removeEventListener('mousedown', h); document.removeEventListener('keydown', k); };
-  }, [triMenu, toolMenu]);
-
-  const heading = wideOn ? 'Kết quả tìm trong toàn kho' : f.noId != null ? `Chưa có ID${f.noId === 'all' ? '' : f.noId === NOID_UNKNOWN ? ' · chưa rõ lớp' : ` · Lớp ${f.noId}`}` : chapter && gradeObj ? chapter.name : gradeObj ? gradeLabel(gradeObj) : 'Toàn bộ ngân hàng';
+  const top = <>
+    {hits.length > 0 && (
+      <div className="ch-hits">
+        <h2>Mục có tên khớp</h2>
+        {hits.slice(0, hitMax).map((n) => <button key={n.key} type="button" className="ch-pr" onClick={() => goNode(n)} title={`Mở ${tocTitle(n)}`}><b>{n.no || '•'}</b><span><Mark text={n.name} find={applied} />{n.grade !== at?.grade && <small>{n.grade.name}</small>}</span><em>{nf.format(statN(stats.get(n.key)))}</em></button>)}
+        {hits.length > hitMax && !moreHits && <button type="button" className="ch-lk" onClick={() => setMoreHits(true)}>Xem thêm {Math.min(hits.length, 30) - 3} mục</button>}
+      </div>
+    )}
+    {f.noId != null && !wideOn && list.length > 0 && (
+      <p className="ch-hint">Các câu này chưa có ID nên chưa nằm trong bài nào. Mở từng câu để chọn dạng, hoặc <button type="button" className="ch-lk" onClick={() => setCidOpen(true)}>gán ID nhờ Claude…</button>
+        {noIdNum !== null && facets.noId > list.length && <> <button type="button" className="ch-lk" onClick={() => setF(pickNoId(f, 'all'))}>Xem của mọi lớp ({nf.format(facets.noId)})</button></>}</p>
+    )}
+  </>;
 
   return (
-    <>
-      <header ref={headRef} className="page-head bank-head bk2-head">
-        <div className="bk2-row">
-          <div className="bk2-title">
-            <h1 title={heading}>{heading}</h1>
-            <span className="bk2-crumb">{nf.format(list.length || hasText || nAttr || triF || scopeChosen(f) ? list.length : questions.length)} câu{!wideOn && f.noId == null && chapter && gradeObj ? ` trong ${gradeLabel(gradeObj)}` : ''}{triF ? ` · Cần xử lí: ${triF === 'all' ? 'tất cả' : TRIAGE_LABEL[triF].toLowerCase()}` : ''}</span>
-          </div>
-          <span className="bk2-sp" />
-          <div className="bk2-pop bk2-tools">
-            <button type="button" className="btn btn-sm" aria-haspopup="menu" aria-expanded={toolMenu} onClick={() => setToolMenu(!toolMenu)} title="Kiểm tra trùng, xác minh, nhờ Claude">Công cụ ▾</button>
-            {toolMenu && (
-              <div className="bk2-menu" role="menu">
-                <button type="button" role="menuitem" autoFocus onClick={() => { setToolMenu(false); setDupOpen(true); }}>Kiểm tra trùng</button>
-                <button type="button" role="menuitem" disabled={vqCount === 0} onClick={() => { setToolMenu(false); setVqOpen(true); }} title="Xem từng câu, xác nhận Dạng/mức độ bằng phím tắt">Xác minh Dạng / mức độ<span className="bk2-mn">{nf.format(vqCount)}</span></button>
-                <hr />
-                <button type="button" role="menuitem" onClick={() => { setToolMenu(false); setCidOpen(true); }} title="Xuất lô câu cần gán ID cho Claude, nhập đề xuất về hàng đợi Xác minh">Gán ID nhờ Claude…</button>
-                <button type="button" role="menuitem" onClick={() => { setToolMenu(false); setCrvOpen(true); }} title="Xuất lô câu Chưa kiểm tra cho Claude kiểm đề, đáp án, lời giải">Duyệt nhờ Claude…</button>
-              </div>
-            )}
-          </div>
-          <button type="button" className="btn" onClick={() => go({ screen: 'import' })}>Nhập đề</button>
-          <button type="button" className="btn btn-accent bk2-new" onClick={newHere} title="Soạn câu mới; nếu đang xem một chương/bài thì điền sẵn vị trí đó">+ Câu mới</button>
-        </div>
-        {sel.size > 0 && (
-          <div className="selbar" role="region" aria-label="Thao tác với các câu đã chọn">
-            <span className="selbar-n">
-              <b>Đã chọn {nf.format(counts.total)} câu</b>
-              <small>{nf.format(counts.inPage)} ở trang này{counts.outPage - counts.outScope > 0 ? ` · ${nf.format(counts.outPage - counts.outScope)} ở trang khác` : ''}{counts.outScope > 0 ? ` · ${nf.format(counts.outScope)} ở bộ lọc khác (vẫn giữ)` : ''}</small>
+    <div ref={box} className={`ch${w < 900 ? ' is-nar' : ''}${wideOn ? ' is-wide' : ''}`}>
+      <BankHead {...head} shown={list.length} scope={unscoped ? null : { total: facets.inScope, approved: facets.okInScope }} bank={questions.length} wide={wideOn} filtered={filtered}
+        where={at && at !== at.grade && !wideOn ? at.grade.name : ''}
+        pin={at && !wideOn ? { on: pref.pins.includes(at.key), onToggle: () => { const on = pref.pins.includes(at.key); setPref({ pins: on ? pref.pins.filter((k) => k !== at.key) : [...pref.pins, at.key] }); toast(on ? 'Đã bỏ ghim.' : 'Đã ghim vào cột bên trái.'); } } : null}
+        onClearFilter={() => { clearFilters(); setText(''); setWide(false); }} thin={thinHere ? { n: thinHere, onOpen: () => openLevel(depthOf(at!) + 1) } : null}
+        prev={prevNode} next={nextNode} onGo={(n) => goNode(n, true)} tri={tri} triF={triF} onTri={pickTri} onImport={() => go({ screen: 'import' })} onNew={newHere} selbar={selbar || null}
+        tools={<>
+          <Item onClick={() => setDupOpen('all')}>Kiểm tra trùng</Item>
+          <VerifyItem list={list} effOf={effOf} onClick={() => setVqOpen(true)} />
+          <hr />
+          <Item onClick={() => setCidOpen(true)} title="Xuất lô câu cần gán ID cho Claude, nhập đề xuất về hàng đợi Xác minh">Gán ID nhờ Claude…</Item>
+          <Item onClick={() => setCrvOpen(true)} title="Xuất lô câu Chưa kiểm tra cho Claude kiểm đề, đáp án, lời giải">Duyệt nhờ Claude…</Item>
+          <hr />
+          <Item onClick={resetAll} disabled={unscoped && !filtered && !text} title="Bỏ mục đang xem, bộ lọc và chữ tìm. Các câu đã chọn vẫn giữ">Đặt lại toàn bộ</Item>
+          <Item onClick={() => setKeysOpen(true)} n="?">Phím tắt</Item>
+        </>} />
+      {lechUids.length > 0 && <p className="ch-warn" role="status"><b>{nf.format(lechUids.length)} câu có ID trong LaTeX khác vị trí đang lưu.</b> <span>Thường do lúc nhập HEdu chưa đọc được ID nên câu vào vị trí mặc định.</span> <button type="button" className="ch-lk" disabled={batchBusy} onClick={askFollowId}>Đưa về đúng vị trí theo ID…</button></p>}
+
+      <div className={`ch-panes${prevOn ? ' has-det' : ''}`}>
+        {docked && sidebar}
+        {drawer && !docked && <><div className="ch-scrim" onClick={closeDrawer} />{sidebar}</>}
+        <section className="ch-pane ch-list" aria-label="Danh sách câu hỏi">
+          <div className="ch-l1">
+            <button ref={tocBtn} type="button" className="ch-btn ic" aria-expanded={docked || drawer} onClick={() => (slim ? setDrawer(true) : setCtxHidden(!ctxHid))} title={slim ? 'Mở cột chọn mục và lọc câu' : `${ctxHid ? 'Hiện' : 'Ẩn'} cột chọn mục (Ctrl B)`} aria-label={docked ? 'Ẩn cột chọn mục' : 'Chọn mục'}><IcColumn size={17} />{!docked && <><span>Chọn mục</span>{nFilter > 0 && <i>{nFilter}</i>}</>}</button>
+            <label className="ch-find">
+              <IcSearch size={16} /><span className="sr-only">Tìm câu hoặc mục</span>
+              <input ref={searchRef} type="search" value={text} onChange={(e) => setText(e.target.value)} placeholder="Tìm câu, bài, dạng, ID, #số" title="Phím /"
+                onKeyDown={(e) => { if (e.key === 'ArrowDown') { e.preventDefault(); box.current?.querySelector<HTMLElement>('.ch-hits .ch-pr, .ch-card[tabindex="0"]')?.focus(); } }} />
+              {text.trim() && (forceWide ? <span className="ch-tb">toàn kho</span> : <Drop label="Tìm ở đâu" name={`Tìm ở đâu: ${wide ? 'toàn kho' : 'mục này'}`} className="ch-tb" align="right" value={wide ? 'all' : 'here'} rows={[{ id: 'here', label: 'Trong mục này' }, { id: 'all', label: 'Trong toàn kho' }]} onPick={(v) => { setWide(v === 'all'); setPage(0); }}>{wide ? 'toàn kho' : 'mục này'}<Down /></Drop>)}
+            </label>
+            <span className="ch-seg is-ic" role="group" aria-label="Kiểu xem">
+              <button type="button" aria-pressed={mode === 'table'} onClick={() => pickMode('table')} title="Danh sách" aria-label="Danh sách"><IcRows size={15} /></button>
+              <button type="button" aria-pressed={mode === 'cards'} onClick={() => pickMode('cards')} title="Lưới, đọc cả câu" aria-label="Lưới, đọc cả câu"><IcGrid size={15} /></button>
             </span>
-            <div className="selbar-grp">
-              <button type="button" className="btn btn-sm" onClick={exportSelected} title="Xuất các câu đã chọn ra file .tex, theo kiểu sắp xếp đang chọn">Xuất .tex</button>
-              <button type="button" className="btn btn-sm" onClick={() => { setDupSel(true); setDupOpen(true); }} title="Quét trùng trong các câu đã chọn">Kiểm tra trùng</button>
-              <button type="button" className="btn btn-sm" onClick={() => { if (sel.size > AUTO_ID_MAX) toast(`Gán ID tự động: mỗi lượt tối đa ${nf.format(AUTO_ID_MAX)} câu (đang chọn ${nf.format(sel.size)}). Hãy bỏ bớt rồi làm từng lượt.`); else if (!placedSel.length) toast('Các câu đang chọn đều Chưa có ID: Gán ID tự động không áp dụng — dùng Gán ID nhờ Claude hoặc chọn Dạng trong Sửa câu.'); else setBatch('autoid'); }} title={`Gợi ý vị trí (ID) theo các câu đã có trong ngân hàng, xem trước rồi mới áp dụng — tối đa ${AUTO_ID_MAX} câu/lượt`}>Gán ID tự động</button>
-              <button type="button" className="btn btn-sm" onClick={() => setCidOpen(true)} title="Xuất lô gồm đúng các câu đang chọn cho Claude (gán hoặc kiểm tra lại Dạng, mức độ)">Gán ID nhờ Claude…</button>
-              <button type="button" className="btn btn-sm" onClick={() => setCrvOpen(true)} title="Xuất lô gồm đúng các câu đang chọn cho Claude duyệt nội dung">Duyệt nhờ Claude…</button>
-              <button type="button" className="btn btn-sm" onClick={() => openSlides('Ngân hàng', selectedQs.map((q) => ({ latex: q.latex, uid: q.uid })))} title="Chiếu các câu đã chọn lên màn hình lớp (từng câu, hiện đáp án/lời giải khi bấm), hoặc lưu thành bộ trình chiếu">Trình chiếu…</button>
-              {featureOn('exam') && <button type="button" className="btn btn-sm btn-accent" onClick={() => go({ screen: 'exam', examPick: selectedQs.map((q) => q.uid) })}>Thêm vào đề</button>}
-              <span className="selbar-more">
-                <button ref={moreBtnRef} type="button" className="btn btn-sm" aria-haspopup="menu" aria-expanded={moreSel} onClick={() => setMoreSel(!moreSel)}>Thao tác khác ▾</button>
-                {moreSel && (
-                  <div className="more-menu" role="menu" onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setMoreSel(false); moreBtnRef.current?.focus(); } }}>
-                    <button type="button" role="menuitem" autoFocus onClick={() => { setMoreSel(false); setBatch('tag'); }}>Gắn nhãn…</button>
-                    <button type="button" role="menuitem" onClick={() => { setMoreSel(false); setAsk({ title: `Đánh dấu “Cần sửa” cho ${nf.format(sel.size)} câu?`, body: 'Chỉ đổi trạng thái kiểm duyệt. Nội dung câu không đổi. (HEdu không có “Đã duyệt hàng loạt”: việc duyệt do thầy/cô xác nhận từng câu.)', label: 'Đánh dấu Cần sửa', run: () => { void runBatch(withReview('needs_fix'), 'đánh dấu Cần sửa'); } }); }}>Đánh dấu “Cần sửa”</button>
-                    <button type="button" role="menuitem" onClick={() => { setMoreSel(false); setAsk({ title: `Đưa ${nf.format(sel.size)} câu về “Chưa kiểm tra”?`, body: 'Các câu đang “Đã duyệt” hoặc “Cần sửa” sẽ trở về “Chưa kiểm tra”. Nội dung không đổi.', label: 'Về Chưa kiểm tra', run: () => { void runBatch(withReview(undefined), 'đưa về Chưa kiểm tra'); } }); }}>Về “Chưa kiểm tra”</button>
-                    <button type="button" role="menuitem" onClick={() => { setMoreSel(false); askIdSync(); }}>Đồng bộ ID vào LaTeX…</button>
-                    <button type="button" role="menuitem" className="danger" onClick={() => { setMoreSel(false); void openTrashBatch(); }}>Chuyển vào Thùng rác…</button>
-                  </div>
-                )}
-              </span>
-              <span className="selbar-sep" aria-hidden="true" />
-              {counts.inPage > 0 && <button type="button" className="btn btn-sm" onClick={deselectPage} title="Chỉ bỏ các câu của trang này, giữ các trang khác">Bỏ chọn trang</button>}
-              {counts.outScope > 0 && <button type="button" className="btn btn-sm" onClick={() => setSel((x) => new Set([...x].filter((u) => resultUids.has(u))))} title="Bỏ các câu đang chọn nằm ngoài bộ lọc hiện tại">Bỏ câu ngoài bộ lọc</button>}
-              <button type="button" className="btn btn-sm" onClick={() => setSel(new Set())}>Bỏ chọn tất cả</button>
-            </div>
-          </div>
-        )}
-        {lechUids.length > 0 && (
-          <div className="note warn" role="status"><div className="note-body">
-            <b>{nf.format(lechUids.length)} câu có ID trong LaTeX khác vị trí đang lưu</b>
-            <span>Thường do lúc nhập HEdu chưa đọc được ID (ví dụ ID viết ở cuối dòng đầu) nên câu vào vị trí mặc định. <button type="button" className="linkbtn" disabled={batchBusy} onClick={askFollowId}>Đưa về đúng vị trí theo ID…</button></span>
-          </div></div>
-        )}
-      </header>
-
-      <div className={`body-row${!docked ? ' tree-hidden' : ''}${mode === 'table' ? ' bk-fit' : ''}`} style={{ ['--bk-head' as string]: `${headH}px` } as React.CSSProperties}>
-        {docked && (
-          <BankSidebar variant="dock" tax={tax} f={f} facets={facets} stats={treeStats} wide={wideOn} onF={setF} onHide={() => undefined} />
-        )}
-
-        <section ref={qlistRef} className={`qlist${prevOn ? ' has-prev' : ''}`} aria-label="Danh sách câu hỏi">
-          <div className="bq-top">
-            <div className="bk2-row">
-          {!docked && (
-            <button ref={openerRef} type="button" className={`btn btn-sm fs-open${nAttr > 0 ? ' on' : ''}`} aria-haspopup="dialog" aria-expanded={drawerOpen} onClick={() => setDrawerOpen(true)} title="Mở mục lục và bộ lọc">
-              Mục lục
-            </button>
-          )}
-          <label className="search sm bk2-search">
-            <IcSearch size={16} />
-            <span className="sr-only">Tìm câu hỏi</span>
-            <input ref={searchRef} type="search" title="Tìm theo chữ trong đề, mã ID hoặc #số (phím /)" value={text} onChange={(e) => { setText(e.target.value); setPage(0); }} placeholder="Tìm câu, ID, #số" />
-            <select className="scope-sel" value={wide || unscoped ? 'all' : 'here'} disabled={unscoped} onChange={(e) => setWide(e.target.value === 'all')} aria-label="Phạm vi tìm">
-              <option value="here">mục này</option>
-              <option value="all">toàn kho</option>
-            </select>
-          </label>
-          <BankMoreFilters f={f} facets={facets} onF={setF} idF={idF} onIdF={(v) => { setPage(0); setIdF(v); }} onClearAll={() => { clearFilters(); setIdF('all'); setTriF(null); }} onResetAll={() => { resetEverything(); setIdF('all'); setTriF(null); }} canReset={canReset || idF !== 'all' || triF != null} nAll={nAttr + (idF !== 'all' ? 1 : 0)} />
-            </div>
-            {(list.length > 0 || levelsActive(f) || f.types.size > 0) && <>
-            <div className="bq-lv" role="group" aria-label="Lọc theo mức độ (chọn được nhiều)">
-              {LEVELS.map((l) => (
-                <button key={l} type="button" className={`lvm-${l}`} aria-pressed={f.levels.has(l)} title={`${LEVEL_LABEL[l]}: bấm để lọc, bấm lần nữa để bỏ`}
-                  onClick={() => { const n = new Set(f.levels); if (n.has(l)) n.delete(l); else n.add(l); setF({ ...f, levels: n }); }}>
-                  <b>{nf.format(facets.level.get(l) ?? 0)}</b><span>{LEVEL_LABEL[l]}</span>
-                </button>
-              ))}
-            </div>
-            <div className="bq-ty" role="group" aria-label="Lọc theo loại câu (chọn được nhiều)">
-              {TYPES.filter((t) => f.types.has(t) || facets.type.get(t)).map((t) => (
-                <button key={t} type="button" aria-pressed={f.types.has(t)} title={`${TYPE_LABEL[t]}: bấm để lọc, bấm lần nữa để bỏ`}
-                  onClick={() => { const n = new Set(f.types); if (n.has(t)) n.delete(t); else n.add(t); setF({ ...f, types: n }); }}>
-                  {TYPE_LABEL[t]} <b>{nf.format(facets.type.get(t) ?? 0)}</b>
-                </button>
-              ))}
-              {(levelsActive(f) || f.types.size > 0) && <button type="button" className="bq-clr" title="Bỏ lọc mức độ và loại câu" onClick={() => setF({ ...f, levels: new Set(), types: new Set() })}>Bỏ lọc ✕</button>}
-            </div>
-            </>}
-            <div className="bk2-row">
-          <div className="bk2-pop bk2-tri">
-            <button type="button" className={`bk2-tribtn${triF ? ' on' : tri.total === 0 ? ' zero' : ''}`} aria-haspopup="menu" aria-expanded={triMenu} onClick={() => setTriMenu(!triMenu)}
-              title="Câu trùng nội dung, chưa có ID, thiếu lời giải — trên toàn kho">
-              <i aria-hidden="true" />{triF && triF !== 'all' ? TRIAGE_LABEL[triF] : 'Cần xử lí'} · <b>{nf.format(triF && triF !== 'all' ? tri.count[triF] : tri.total)}{tri.pending ? '…' : ''}</b> ▾
-            </button>
-            {triMenu && (
-              <div className="bk2-menu" role="menu">
-                <button type="button" role="menuitemradio" aria-checked={triF === 'all'} autoFocus onClick={() => pickTri('all')}>Tất cả việc cần xử lí<span className="bk2-mn">{nf.format(tri.total)}</span></button>
-                <hr />
-                {TRIAGE_KINDS.map((k) => (
-                  <button key={k} type="button" role="menuitemradio" aria-checked={triF === k} disabled={tri.count[k] === 0} onClick={() => pickTri(k)}>{TRIAGE_LABEL[k]}<span className="bk2-mn">{k === 'dup' && tri.pending ? 'đang so…' : nf.format(tri.count[k])}</span></button>
-                ))}
-                {triF && <><hr /><button type="button" role="menuitem" onClick={() => pickTri(null)}>Bỏ lọc Cần xử lí</button></>}
-              </div>
-            )}
-          </div>
-              <span className="bk2-sp" />
-          <span className="seg bank-mode" role="group" aria-label="Kiểu xem">
-            <button type="button" aria-pressed={mode === 'table'} aria-current={mode === 'table' ? 'page' : undefined} onClick={() => pickMode('table')} title="Danh sách thẻ câu + khung chi tiết">Danh sách</button>
-            <button type="button" aria-pressed={mode === 'cards'} aria-current={mode === 'cards' ? 'page' : undefined} onClick={() => pickMode('cards')} title="Lưới thẻ hiện đầy đủ nội dung câu">Lưới</button>
-          </span>
-            </div>
           </div>
           {shown.length > 0 && (
-            <div className="qtools">
-              <span className="lh-left">
-                <label className="lh-sel" title="Chọn hoặc bỏ chọn các câu đang hiện ở trang này">
-                  <input ref={masterRef} type="checkbox" checked={pState === 'all'} onChange={() => (pState === 'all' ? deselectPage() : selectPage())} />
-                  Chọn trang
-                </label>
-                {mode === 'cards' && <label className="sw lh-sol"><input type="checkbox" checked={showSol} onChange={(e) => setShowSol(e.target.checked)} />Hiện lời giải</label>}
-                {list.length > shown.length && counts.total - counts.outScope < list.length && (
-                  <button type="button" className="linkbtn" onClick={selectAllResults} title={`Chọn cả ${nf.format(list.length)} câu của ${resultsName}, ở mọi trang`}>Chọn cả {nf.format(list.length)} câu</button>
-                )}
-              </span>
-              <span className="qtools-r">
-                <label className="qsel" title="Sắp xếp">
-                  <select value={sort} onChange={(e) => setSort(e.target.value as SortMode)} aria-label="Sắp xếp danh sách">
-                    {SORT_MODES.map((m) => <option key={m} value={m}>{SORT_LABEL[m]}</option>)}
-                  </select>
-                </label>
-                <label className="qsel">
-                  <select value={perPage} onChange={(e) => setPerPage(Number(e.target.value) as PerPage)} aria-label="Số câu mỗi trang">
-                    {PER_PAGE_CHOICES.map((n) => <option key={n} value={n}>{n}/trang</option>)}
-                  </select>
-                </label>
-                {pages > 1 && (
-                  <span className="pager-top" role="group" aria-label="Chuyển trang">
-                    <button type="button" className="btn btn-sm" disabled={cur === 0} onClick={() => goPage(cur - 1)} aria-label="Trang trước">‹</button>
-                    <label className="pg-jump"><input key={cur} type="number" min={1} max={pages} defaultValue={cur + 1} aria-label={`Trang (1–${pages})`}
-                      onKeyDown={(e) => { if (e.key === 'Enter') { const n = Math.round(Number((e.target as HTMLInputElement).value)); if (n >= 1 && n <= pages) goPage(n - 1); else (e.target as HTMLInputElement).value = String(cur + 1); } }}
-                      onBlur={(e) => { const n = Math.round(Number(e.target.value)); if (n >= 1 && n <= pages && n !== cur + 1) goPage(n - 1); else e.target.value = String(cur + 1); }} /> / {nf.format(pages)}</label>
-                    <button type="button" className="btn btn-sm" disabled={cur >= pages - 1} onClick={() => goPage(cur + 1)} aria-label="Trang sau">›</button>
-                  </span>
-                )}
-              </span>
+            <div className="ch-qt">
+              <label className="ch-cb" title="Chọn hoặc bỏ chọn các câu ở trang này"><input type="checkbox" checked={pState === 'all'} ref={(el) => { if (el) el.indeterminate = pState === 'some'; }} onChange={() => setSel(pState === 'all' ? removeMany(sel, shownUids) : addMany(sel, shownUids))} />Chọn trang</label>
+              {list.length > shown.length && counts.total - other < list.length && <button type="button" className="ch-lk" onClick={selectAllResults} title="Chọn mọi câu trong danh sách, ở tất cả các trang">Chọn cả {nf.format(list.length)} câu</button>}
+              {mode === 'cards' && <label className="ch-cb"><input type="checkbox" checked={showSol} onChange={(e) => setShowSol(e.target.checked)} />Lời giải</label>}
+              <span className="ch-sp" />
+              <Drop label="Sắp xếp" name={`Sắp xếp: ${SORT_LABEL[sort]}`} title="Sắp xếp" className="ch-tb" align="right" value={sort} rows={SORT_MODES.map((m) => ({ id: m, label: SORT_LABEL[m] }))} onPick={(v) => setSort(v as SortMode)}>{SORT_LABEL[sort]}<Down /></Drop>
             </div>
           )}
-
-          {shown.length > 0 && mode === 'cards' && <div className="cards-grid">{shown.map((q) => renderCard(q))}</div>}
-          {shown.length > 0 && mode === 'table' && (
-            <BankCards rows={shown} sel={sel} activeUid={prevQ?.uid ?? activeUid} codeOf={codeOf} badgeOf={badgeOf}
-              onToggle={(uid) => setSel(toggleOne(sel, uid))} onPick={prevOn ? setActiveUid : openView} onBig={openView} />
-          )}
-
-
-          {pages > 1 && mode === 'cards' && (
-            <nav className="pager" aria-label="Phân trang">
-              <button type="button" className="btn btn-sm" disabled={cur === 0} onClick={() => goPage(cur - 1, true)}>‹ Trước</button>
-              <span>Trang <b>{cur + 1}</b> / {nf.format(pages)}</span>
-              <button type="button" className="btn btn-sm" disabled={cur >= pages - 1} onClick={() => goPage(cur + 1, true)}>Sau ›</button>
-            </nav>
-          )}
-
-          {!list.length && triF && (
-            <div className="bk2-empty" role="status">
-              <b>Không còn câu nào {triF === 'all' ? 'cần xử lí' : `“${TRIAGE_LABEL[triF].toLowerCase()}”`} ở đây</b>
-              <span>Số trên nút Cần xử lí đếm trên toàn kho; mục đang chọn có thể không có câu nào như vậy.</span>
-              <button type="button" className="btn btn-sm" onClick={() => pickTri(null)}>Bỏ lọc Cần xử lí</button>
+          <BankCards rows={shown} list={list} grid={mode === 'cards'} sol={showSol} nodeOf={sort === 'toc' && f.noId == null ? nodeOf : undefined} withGrade={wideOn || !at} sel={sel} activeUid={prevQ?.uid ?? null} flashUid={flashUid} viewKey={viewKey}
+            codeOf={codeOf} badgeOf={badgeOf} extraOf={(q) => [verifyOf(q), ...q.tags].filter(Boolean).join('\n')} actions={actions} onGroup={(uids, on) => setSel(on ? addMany(sel, uids) : removeMany(sel, uids))} top={top}>
+            {at && !wideOn && list.length > 0 && cur === pages - 1 && (
+              <div className="ch-end"><span>Hết {(tocNo(at) || at.name).toLowerCase()}</span>{nextNode && <button type="button" className="ch-btn" onClick={() => goNode(nextNode, true)}><span>Sang {tocNo(nextNode) ? `${tocNo(nextNode).toLowerCase()}: ` : ''}{nextNode.name}</span><IcChev size={14} /></button>}</div>
+            )}
+            {!list.length && <BankEmpty toc={toc} at={at} f={f} facets={facets} stats={stats} thin={thin} totalQuestions={questions.length} text={applied} wide={wideOn} extra={triF !== null || idF !== 'all'} onF={setF} onGo={(n) => goNode(n, true)}
+              onClearText={() => { setText(''); setWide(false); searchRef.current?.focus(); }} onWide={() => setWide(true)} onClearAttrs={clearFilters} onNew={newHere} onImport={() => go({ screen: 'import' })} />}
+          </BankCards>
+          {shown.length > 0 && (
+            <div className="ch-lf">
+              <span>{nf.format(cur * perPage + 1)}–{nf.format(cur * perPage + shown.length)} trong {nf.format(list.length)}</span>
+              <Drop label="Số câu mỗi trang" name={`${perPage} câu mỗi trang`} title="Số câu mỗi trang" className="ch-tb" value={String(perPage)} rows={PER_PAGE_CHOICES.map((n) => ({ id: String(n), label: `${n} câu` }))} onPick={(v) => setPerPage(Number(v) as PerPage)}>{perPage} câu/trang<Down /></Drop>
+              <span className="ch-sp" />
+              {pages > 1 && <>
+                <button type="button" className="ch-ib lf" disabled={cur === 0} onClick={() => setPage(cur - 1)} title="Trang trước (PageUp)" aria-label="Trang trước"><IcChev size={14} /></button>
+                <label className="ch-pj"><input key={cur} type="number" min={1} max={pages} defaultValue={cur + 1} aria-label={`Trang, từ 1 tới ${pages}`}
+                  onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
+                  onBlur={(e) => { const n = Math.round(Number(e.target.value)); if (n >= 1 && n <= pages && n !== cur + 1) setPage(n - 1); else e.target.value = String(cur + 1); }} />/ {nf.format(pages)}</label>
+                <button type="button" className="ch-ib" disabled={cur >= pages - 1} onClick={() => setPage(cur + 1)} title="Trang sau (PageDown)" aria-label="Trang sau"><IcChev size={14} /></button>
+              </>}
             </div>
-          )}
-          {!list.length && !triF && (
-            <BankEmpty tax={tax} f={f} facets={facets} totalQuestions={questions.length} text={text} wide={wideOn} onF={setF}
-              onClearText={() => { setText(''); setWide(false); setPage(0); }} onWide={() => setWide(true)} onClearAttrs={clearFilters}
-              onNew={newHere} onImport={() => go({ screen: 'import' })} onOpenTree={docked ? undefined : () => setDrawerOpen(true)} />
           )}
         </section>
-        {prevQ && (() => {
-          const ni = noIdOf(prevQ);
-          const at = ni !== null ? undefined : place(prevQ.lessonId) ?? place(prevQ.chapterId);
-          const where = ni !== null ? (ni !== NOID_UNKNOWN ? `Lớp ${ni} · chưa chọn Dạng` : 'Chưa rõ lớp · chưa chọn Dạng') : at ? [at.chapter?.name, at.lesson?.name].filter(Boolean).map((x) => shortName(x!)).join(' › ') : '';
-          return (
-            <BankDetail key={prevQ.uid} q={prevQ} code={codeOf(prevQ)} where={where} badge={badgeOf(prevQ)} issues={(tri.kinds.get(prevQ.uid) ?? []).map((k) => TRIAGE_LABEL[k])}
-              index={prevIdx} total={list.length} onPrev={() => stepPrev(-1)} onNext={() => stepPrev(1)}
-              onBig={() => openView(prevQ.uid)} onEdit={() => { openView(prevQ.uid); setViewEdit(true); }}
-              onDuplicate={() => { const c = duplicateQuestion(prevQ.uid); if (c) toast(`Đã nhân bản thành ${seqLabel(c.seq)} — nhớ sửa số liệu.`); }}
-              onDelete={() => { void removeQuestion(prevQ); }}
-              onApprove={(on) => { void changeReview(prevQ, on ? 'approved' : undefined); }}
-              onAddToExam={featureOn('exam') ? () => go({ screen: 'exam', examPick: [prevQ.uid] }) : undefined}
-              onSlides={() => openSlides('Ngân hàng', [{ latex: prevQ.latex, uid: prevQ.uid }])} toast={toast} />
-          );
-        })()}
+        {prevOn && prevQ && <>
+          <Splitter />
+          <BankDetail q={prevQ} code={codeOf(prevQ)} node={nodeOf(prevQ)} gradeName={(() => { const n = noIdOf(prevQ); return n ? `Lớp ${n}` : 'Chưa rõ lớp'; })()} verify={verifyOf(prevQ)} badge={badgeOf(prevQ)} issues={(tri.kinds.get(prevQ.uid) ?? []).map((k) => TRIAGE_LABEL[k])}
+            index={prevIdx} total={list.length} onStep={stepPrev} onGo={(n) => goNode(n)} onBig={() => openView(prevQ.uid)} onEdit={() => openView(prevQ.uid, true)} onDuplicate={() => duplicate(prevQ.uid)} onDelete={() => { void removeQuestion(prevQ); }}
+            onApprove={() => { void approve(prevQ); }} onAddToExam={canExam ? () => go({ screen: 'exam', examPick: [prevQ.uid] }) : undefined} onSlides={() => slides([prevQ])} toast={toast} />
+        </>}
       </div>
-      {drawerOpen && !docked && (
-        <>
-          <div className="fs-scrim" onClick={() => { setDrawerOpen(false); openerRef.current?.focus(); }} />
-          <BankSidebar variant="drawer" tax={tax} f={f} facets={facets} stats={treeStats} wide={wideOn} onF={setF} onHide={() => { setDrawerOpen(false); openerRef.current?.focus(); }} />
-        </>
-      )}
+
+      {keysOpen && <Keys onClose={() => setKeysOpen(false)} />}
       {vqOpen && <VerifyQueue pool={list} onClose={() => setVqOpen(false)} />}
       {/* có câu đang tick ⇒ lô chỉ lấy các câu đó; không tick ⇒ lấy danh sách đang lọc */}
       {crvOpen && <ClaudeReviewDialog pool={sel.size ? selectedQs : list} fromSelection={sel.size > 0} toast={toast} onOpen={(uid) => { setCrvOpen(false); setOpenUid(uid); }} onClose={() => setCrvOpen(false)}
         whereOf={(q) => { const p = place(q.formId) ?? place(q.lessonId) ?? place(q.chapterId); return p ? [p.chapter?.name, p.lesson?.name, p.form?.name].filter(Boolean).join(' › ') : ''; }} />}
       {cidOpen && <ClaudeIdDialog pool={sel.size ? selectedQs : list} fromSelection={sel.size > 0} all={questions} tax={tax} effOf={effOf} toast={toast} onClose={() => setCidOpen(false)} onOpenQueue={() => setVqOpen(true)} />}
-      {dupOpen && <DupCheck questions={questions} selected={sel} initialSelection={dupSel} onClose={() => { setDupOpen(false); setDupSel(false); }} onOpen={setOpenUid} onGoto={gotoQuestion} onTrash={moveToTrash} />}
+      {dupOpen && <DupCheck questions={questions} selected={sel} initialSelection={dupOpen === 'sel'} onClose={() => setDupOpen(null)} onOpen={setOpenUid} onGoto={gotoQuestion} onTrash={moveToTrash} />}
       {undo && (
         <div className="undo-bar" role="status">
           <span>Đã chuyển <b>{nf.format(undo.n)}</b> câu vào Thùng rác.</span>
@@ -777,18 +641,65 @@ export function BankScreen() {
       {batch === 'tag' && <BatchTagDialog qs={selectedQs} busy={batchBusy} onRun={(fn) => { void runBatch(fn, 'nhãn'); }} onCancel={() => setBatch(null)} />}
       {batch === 'trash' && <BatchTrashDialog qs={selectedQs} busy={batchBusy} onRun={() => { void runTrashBatch(); }} onCancel={() => setBatch(null)} />}
       {exportPick && <ExportChoiceDialog qs={selectedQs} onFileOnly={runFileOnly} onClose={() => setExportPick(false)} onToast={toast} />}
-      {ask && <ConfirmDialog title={ask.title} confirmLabel={ask.label} onConfirm={() => { const r = ask.run; setAsk(null); r(); }} onCancel={() => setAsk(null)}><p>{ask.body}</p></ConfirmDialog>}
       {viewQ && (
         <QuestionModal q={viewQ} index={viewIdx} total={list.length} eff={effOf(viewQ)} selected={sel.has(viewQ.uid)} onToggleSel={() => setSel(toggleOne(sel, viewQ.uid))}
-          onAddToExam={featureOn('exam') ? () => go({ screen: 'exam', examPick: [viewQ.uid] }) : undefined}
-          onSlides={() => openSlides('Ngân hàng', [{ latex: viewQ.latex, uid: viewQ.uid }])}
+          onAddToExam={canExam ? () => go({ screen: 'exam', examPick: [viewQ.uid] }) : undefined} onSlides={() => slides([viewQ])}
           onPrev={() => stepView(-1)} onNext={() => stepView(1)} editing={viewEdit} onEditing={setViewEdit} onReview={(s) => changeReview(viewQ, s)} onClose={() => { setViewUid(null); setViewEdit(false); }} />
       )}
       {opened && (() => {
         const i = list.findIndex((x) => x.uid === opened.uid);
-        const nav = i < 0 ? undefined : { pos: `${i + 1} / ${list.length}`, prev: i > 0 ? () => setOpenUid(list[i - 1].uid) : undefined, next: i + 1 < list.length ? () => setOpenUid(list[i + 1].uid) : undefined };
-        return <QuestionDrawer q={opened} onClose={() => setOpenUid(null)} onDirty={() => undefined} nav={nav} />;
+        const steps = i < 0 ? undefined : { pos: `${i + 1} / ${list.length}`, prev: i > 0 ? () => setOpenUid(list[i - 1].uid) : undefined, next: i + 1 < list.length ? () => setOpenUid(list[i + 1].uid) : undefined };
+        return <QuestionDrawer q={opened} onClose={() => setOpenUid(null)} onDirty={() => undefined} nav={steps} />;
       })()}
-    </>
+    </div>
+  );
+}
+
+/** Dòng "Xác minh" trong menu Công cụ: số câu chỉ đếm khi menu mở (kho lớn đếm mất công). */
+function VerifyItem({ list, effOf, onClick }: { list: Question[]; effOf: ReturnType<typeof useEffectiveOf>; onClick(): void }) {
+  const n = useMemo(() => scopeCounts(list, effOf)['tat-ca'], [list, effOf]);
+  return <Item onClick={onClick} disabled={!n} n={nf.format(n)} title="Xem từng câu, xác nhận dạng và mức độ bằng phím tắt">Xác minh dạng, mức độ</Item>;
+}
+
+/** Tô phần chữ khớp, so không dấu. */
+function Mark({ text, find }: { text: string; find: string }) {
+  const q = fold(find.trim()), i = q ? fold(text).indexOf(q) : -1;
+  return i < 0 || fold(text).length !== text.length ? <>{text}</> : <>{text.slice(0, i)}<mark>{text.slice(i, i + q.length)}</mark>{text.slice(i + q.length)}</>;
+}
+
+/** Vạch giữa danh sách và chi tiết: kéo, hoặc ← → khi đang đứng ở vạch; bấm đúp về mặc định. */
+function Splitter() {
+  const el = useRef<HTMLDivElement>(null), from = useRef<{ x: number; w: number } | null>(null);
+  const parts = () => ({ list: el.current!.previousElementSibling as HTMLElement, det: el.current!.nextElementSibling as HTMLElement });
+  const apply = (px: number | null) => {
+    const { list, det } = parts(), room = list.offsetWidth + det.offsetWidth - DETAIL_MIN;
+    list.style.flexBasis = px == null ? '' : `${Math.round(Math.max(LIST_MIN, Math.min(room, px)))}px`;
+    el.current!.setAttribute('aria-valuenow', String(list.offsetWidth));
+  };
+  const save = () => saveListWidth(parts().list.offsetWidth);
+  useLayoutEffect(() => {
+    const n = loadListWidth(), { list } = parts();
+    if (n) list.style.flexBasis = `${n}px`; // cửa sổ hẹp lại thì danh sách tự co, không ghi đè số đã nhớ
+    el.current!.setAttribute('aria-valuenow', String(list.offsetWidth));
+    return () => { list.style.flexBasis = ''; };
+  }, []);
+  return (
+    <div ref={el} className="ch-split" role="separator" aria-orientation="vertical" aria-label="Độ rộng danh sách" aria-valuemin={LIST_MIN} tabIndex={0} title="Kéo để đổi độ rộng, bấm đúp để về mặc định"
+      onPointerDown={(e) => { from.current = { x: e.clientX, w: parts().list.offsetWidth }; e.currentTarget.setPointerCapture(e.pointerId); }}
+      onPointerMove={(e) => { if (from.current) apply(from.current.w + (e.clientX - from.current.x) / cssZoom()); }}
+      onPointerUp={(e) => { if (from.current && Math.abs(e.clientX - from.current.x) > 2) save(); from.current = null; }}
+      onDoubleClick={() => { apply(null); saveListWidth(null); }}
+      onKeyDown={(e) => { const d = e.key === 'ArrowLeft' ? -24 : e.key === 'ArrowRight' ? 24 : 0; if (d) { e.preventDefault(); apply(parts().list.offsetWidth + d); save(); } }} />
+  );
+}
+
+const KEYS: [string, string][] = [['/', 'Tìm câu, bài, dạng'], ['[  ]', 'Mục trước, mục kế'], ['↑  ↓', 'Câu trước, câu sau'], ['Enter', 'Xem lớn'], ['D', 'Duyệt rồi sang câu kế'], ['E', 'Sửa câu'], ['Phím cách', 'Chọn câu đang đứng'], ['PageUp  PageDown', 'Trang trước, trang sau'], ['Ctrl B', 'Ẩn hoặc hiện cột chọn mục'], ['Esc', 'Đóng bảng, đóng cửa sổ']];
+function Keys({ onClose }: { onClose(): void }) {
+  const el = useRef<HTMLDialogElement>(null);
+  useEffect(() => { el.current?.showModal(); }, []);
+  return (
+    <dialog ref={el} className="ch-keys" aria-modal="true" aria-labelledby="ch-keys-t" onClose={onClose} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div><h2 id="ch-keys-t">Phím tắt</h2><dl>{KEYS.map(([k, t]) => <div key={k}><dt>{k.split('  ').map((x) => <kbd key={x}>{x}</kbd>)}</dt><dd>{t}</dd></div>)}</dl><button type="button" className="ch-btn" onClick={onClose}>Đóng</button></div>
+    </dialog>
   );
 }

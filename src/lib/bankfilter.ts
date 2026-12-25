@@ -1,7 +1,8 @@
 // Logic thuần của Mục lục & Bộ lọc ở màn Ngân hàng (không phụ thuộc React): trạng thái, cascade, lọc, đếm theo chiều.
 // Hai nhóm: VỊ TRÍ (Lớp → Phân môn → Chương → Bài → Dạng) và THUỘC TÍNH (Mức độ, Loại câu, Hình, Kiểm duyệt).
 import { figureOf, FIGURE_LABEL, type FigureFilter } from './figure';
-import { comparator, DEFAULT_SORT, type SortMode } from './qsort';
+import { tocOf } from './banktree';
+import { DEFAULT_SORT, NO_RANK, sortList, type RankOf, type SortMode } from './qsort';
 import { LEVEL_LABEL, LEVELS, REVIEW_LABEL, reviewOf, TYPE_LABEL, TYPES, type Level, type QType, type Question, type ReviewFilter, type Taxonomy } from './types';
 
 export interface BankFilters {
@@ -113,6 +114,12 @@ export function sanitize(tax: Taxonomy, f: BankFilters): BankFilters {
   return out;
 }
 
+/** Thứ tự câu theo mục lục (cho kiểu sắp xếp 'toc'): Dạng, thiếu thì Bài, thiếu nữa thì Chương; câu Chưa có ID đứng cuối. */
+export function rankIn(tax: Taxonomy, noIdOf?: (q: Question) => number | null): RankOf {
+  const { rank } = tocOf(tax);
+  return (q) => (noIdOf && noIdOf(q) !== null ? NO_RANK : rank.get(`f:${q.formId}`) ?? rank.get(`l:${q.lessonId}`) ?? rank.get(`c:${q.chapterId}`) ?? NO_RANK);
+}
+
 // ---- lọc + đếm theo chiều ----
 export interface FilterCtx {
   chapterBranch: Map<string, string>;
@@ -122,8 +129,10 @@ export interface FilterCtx {
   textOk: (uid: string) => boolean;
   /** "Toàn kho": bỏ qua VỊ TRÍ khi tìm; chỉ nên bật khi đang có chữ tìm */
   wide: boolean;
-  /** kiểu sắp xếp của danh sách (mặc định: mới cập nhật) */
+  /** kiểu sắp xếp của danh sách (mặc định: theo mục lục) */
   sort?: SortMode;
+  /** thứ tự theo mục lục, chỉ dùng khi sắp 'toc' */
+  rank?: RankOf;
   /** câu thuộc mục "Chưa có ID" ⇒ lớp giáo viên chọn khi nhập (NOID_UNKNOWN = chưa rõ); câu đã có vị trí thật ⇒ null */
   noIdOf?: (q: Question) => number | null;
   /** đã chọn phạm vi (`scopeChosen`); false và không "Toàn kho" ⇒ chưa hiện câu nào (mặc định true) */
@@ -131,7 +140,7 @@ export interface FilterCtx {
 }
 
 /** Dựng ngữ cảnh lọc từ cây. */
-export const facetCtx = (tax: Taxonomy, textOk: (uid: string) => boolean, wide: boolean, sort?: SortMode, noIdOf?: (q: Question) => number | null, chosen = true): FilterCtx => ({ ...taxMaps(tax), textOk, wide, sort, noIdOf, chosen });
+export const facetCtx = (tax: Taxonomy, textOk: (uid: string) => boolean, wide: boolean, sort?: SortMode, noIdOf?: (q: Question) => number | null, chosen = true): FilterCtx => ({ ...taxMaps(tax), textOk, wide, sort, rank: rankIn(tax, noIdOf), noIdOf, chosen });
 
 export interface Facets {
   /** Các câu hiện ra (đã sắp theo mới sửa trước) */
@@ -140,6 +149,8 @@ export interface Facets {
   scoped: number;
   /** Số câu trong VỊ TRÍ hiện tại, bỏ qua chữ tìm và thuộc tính (để phân biệt "mục chưa có câu" với "bị lọc hết") */
   inScope: number;
+  /** trong `inScope`, số câu đã duyệt */
+  okInScope: number;
   grade: Map<string, number>; gradeAll: number;
   branch: Map<string, number>;
   chapter: Map<string, number>;
@@ -147,6 +158,10 @@ export interface Facets {
   form: Map<string, number>;
   /** số câu của MỌI mục trong cây (khóa banktree.nodeKey), theo chữ tìm và bộ lọc thuộc tính nhưng KHÔNG theo mục đang chọn — cho cây thư mục */
   node: Map<string, number>;
+  /** trong `node`, số câu chưa được duyệt */
+  nodeWait: Map<string, number>;
+  /** trong `gradeAll`, số câu chưa được duyệt */
+  waitAll: number;
   level: Map<Level, number>;
   type: Map<QType, number>;
   figure: Record<'yes' | 'no' | 'unknown', number>;
@@ -170,12 +185,15 @@ const B_LEVEL = 1, B_TYPE = 2, B_FIG = 4, B_REV = 8, B_TAG = 16;
  */
 export function computeFacets(questions: readonly Question[], f: BankFilters, ctx: FilterCtx): Facets {
   const r: Facets = {
-    list: [], scoped: 0, inScope: 0, grade: new Map(), gradeAll: 0, branch: new Map(), chapter: new Map(), lesson: new Map(), form: new Map(), node: new Map(),
+    list: [], scoped: 0, inScope: 0, okInScope: 0, grade: new Map(), gradeAll: 0, branch: new Map(), chapter: new Map(), lesson: new Map(), form: new Map(), node: new Map(), nodeWait: new Map(), waitAll: 0,
     level: new Map(), type: new Map(), figure: { yes: 0, no: 0, unknown: 0 }, review: { unreviewed: 0, needs_fix: 0, approved: 0 }, tag: new Map(), tagAll: 0,
     noId: 0, noIdBy: new Map(),
   };
   const lv = levelsActive(f), ty = typesActive(f);
   const noIdSel = f.noId ?? null;
+  // đếm cây theo mã của từng cấp rồi mới ghép khoá: khỏi tạo 5 chuỗi cho mỗi câu
+  const tally = { g: new Map<string, [number, number]>(), b: new Map<string, [number, number]>(), c: new Map<string, [number, number]>(), l: new Map<string, [number, number]>(), f: new Map<string, [number, number]>() };
+  const bump = (m: Map<string, [number, number]>, k: string | undefined, wait: number) => { if (!k) return; const a = m.get(k); if (a) { a[0]++; a[1] += wait; } else m.set(k, [1, wait]); };
   for (const q of questions) {
     // Câu "Chưa có ID": vị trí lưu chỉ là chỗ giữ ⇒ không thuộc Lớp/Chương/Bài/Dạng nào, không cộng vào số đếm của cây
     const ni = ctx.noIdOf?.(q) ?? null;
@@ -191,10 +209,10 @@ export function computeFacets(questions: readonly Question[], f: BankFilters, ct
       !f.lessonId || lsQ === f.lessonId,
       !f.formId || fmQ === f.formId,
     ];
-    if (pos.every(Boolean)) r.inScope++;
-    if (!ctx.textOk(q.uid)) continue;
     let prefix = 0;
     while (prefix < 5 && pos[prefix]) prefix++;
+    if (prefix === 5) { r.inScope++; if (q.review === 'approved') r.okInScope++; }
+    if (!ctx.textOk(q.uid)) continue;
     const posOk = ctx.wide || (ctx.chosen !== false && prefix === 5);
     const fig = figureOf(q);
     let fails = 0;
@@ -215,11 +233,9 @@ export function computeFacets(questions: readonly Question[], f: BankFilters, ct
       if (prefix >= 2 && chQ) inc(r.chapter, chQ);
       if (prefix >= 3 && lsQ) inc(r.lesson, lsQ);
       if (prefix >= 4 && fmQ) inc(r.form, fmQ);
-      if (gOfQ) inc(r.node, `g:${gOfQ}`);
-      if (brOfQ) inc(r.node, `b:${brOfQ}`);
-      if (chQ) inc(r.node, `c:${chQ}`);
-      if (lsQ) inc(r.node, `l:${lsQ}`);
-      if (fmQ) inc(r.node, `f:${fmQ}`);
+      const w = rv === 'approved' ? 0 : 1;
+      r.waitAll += w;
+      bump(tally.g, gOfQ, w); bump(tally.b, brOfQ, w); bump(tally.c, chQ, w); bump(tally.l, lsQ, w); bump(tally.f, fmQ, w);
       if (noId) { r.noId++; inc(r.noIdBy, ni); }
     }
     if (posOk) {
@@ -230,7 +246,8 @@ export function computeFacets(questions: readonly Question[], f: BankFilters, ct
       if ((fails & ~B_TAG) === 0) { r.tagAll++; for (const t of q.tags) inc(r.tag, t); }
     }
   }
-  r.list.sort(comparator(ctx.sort ?? DEFAULT_SORT));
+  for (const [p, m] of Object.entries(tally)) for (const [id, [n, w]] of m) { r.node.set(`${p}:${id}`, n); r.nodeWait.set(`${p}:${id}`, w); }
+  sortList(r.list, ctx.sort ?? DEFAULT_SORT, ctx.rank);
   return r;
 }
 
