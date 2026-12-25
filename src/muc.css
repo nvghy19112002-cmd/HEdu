@@ -44,29 +44,34 @@
 .rail { flex: 0 0 212px; align-items: stretch; gap: 0; padding: 14px 12px 10px; background: var(--side) linear-gradient(170deg, var(--side-2), var(--side) 55%); color: var(--side-ink); }
 .rail > * { flex: none; }
 .rail :focus-visible { outline-color: #fff; }
-.nv-brand { display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 6px; margin-bottom: 14px; font-size: 17px; letter-spacing: -0.02em; }
+.nv-brand { position: sticky; top: 0; z-index: 1; background: var(--side-2); display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 6px; margin-bottom: 14px; font-size: 17px; letter-spacing: -0.02em; }
 .nv-brand b { font-weight: 600; }
 .nv-brand i { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 9px; background: #fff; color: #14234A; font: 600 18px/1 var(--f-ui); }
 .nv-find { display: flex; align-items: center; gap: 8px; height: 36px; margin-bottom: 8px; padding: 0 8px; border: 0; border-radius: 9px; background: #ffffff14; color: var(--side-ink-2); font-size: 13.5px; }
 .nv-find:hover { background: #ffffff22; }
-.nv-find kbd { margin-left: auto; padding: 1px 5px; border: 1px solid #ffffff38; border-radius: 5px; font: 500 11.5px/1.4 var(--f-ui); }
+.nv-find kbd { margin-left: auto; padding: 1px 5px; border: 1px solid #ffffff38; border-radius: 5px; font: 500 12px/1.4 var(--f-ui); }
+/* tên kho đang mở: luôn hiện; kho thử đổi hẳn màu cả thanh bên để không nhầm với kho thật */
+.nv-kho { margin-left: auto; padding: 0 8px; border-radius: 9px; background: #ffffff1f; color: #fff; font: 600 12px/20px var(--f-ui); letter-spacing: 0; white-space: nowrap; }
+.app[data-kho="thu"] .rail { --side: #5A2A0C; --side-2: #7A3B12; --side-ink: #FFF3E8; --side-ink-2: #F0C9A8; }
+[data-theme="dark"] .app[data-kho="thu"] .rail { --side: #2E1505; --side-2: #47230B; }
+.app[data-kho="thu"] .nv-kho { background: #FFC765; color: #3A2500; }
 .nv-g { display: flex; flex-direction: column; }
-.nv-l { padding: 14px 8px 5px; font-size: 11.5px; line-height: 16px; font-weight: 500; color: var(--side-ink-2); }
+.nv-l { padding: 14px 8px 5px; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--side-ink-2); }
 .nv { display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 8px; border: 0; border-radius: 8px; background: none; color: var(--side-ink); font-size: 13.5px; text-align: left; transition: background .15s; }
 .nv svg { flex: none; color: var(--side-ink-2); }
 .nv:hover { background: #ffffff12; color: #fff; }
 .nv[aria-current="page"] { background: #ffffff1f; color: #fff; font-weight: 600; }
 .nv[aria-current="page"] svg { color: #fff; }
 .nv small { margin-left: auto; font-size: 12px; font-weight: 400; color: var(--side-ink-2); font-variant-numeric: tabular-nums; }
-.nv em { margin-left: auto; padding: 0 7px; border-radius: 9px; background: #FFC765; color: #3A2500; font: 600 11.5px/18px var(--f-ui); }
+.nv em { margin-left: auto; padding: 0 7px; border-radius: 9px; background: #FFC765; color: #3A2500; font: 600 12px/18px var(--f-ui); }
 .nv-end { margin-top: auto; }
 @media (max-width: 1160px) and (min-width: 761px) {
   .rail { flex-basis: 94px; padding: 12px 6px; }
-  .nv-brand { justify-content: center; padding: 0; }
+  .nv-brand { flex-direction: column; justify-content: center; gap: 4px; height: auto; padding: 0; margin-bottom: 8px; } .nv-kho { margin: 0; padding: 0 6px; }
   .nv-brand b, .nv-find span, .nv-find kbd, .nv small { display: none; }
   .nv-find { justify-content: center; }
   .nv-l { height: 9px; padding: 0; overflow: hidden; visibility: hidden; }
-  .nv { position: relative; flex-direction: column; justify-content: center; gap: 2px; height: 46px; padding: 0; font-size: 11.5px; line-height: 15px; white-space: nowrap; letter-spacing: -0.02em; }
+  .nv { position: relative; flex-direction: column; justify-content: center; gap: 2px; height: 46px; padding: 0; font-size: 12px; line-height: 15px; white-space: nowrap; letter-spacing: -0.02em; }
   .nv em { position: absolute; top: 1px; right: 4px; line-height: 15px; }
 }
 @media (max-width: 760px) { .rail { flex-basis: auto; align-items: center; gap: 4px; } .nv-g { flex-direction: row; } .nv-l, .nv span, .nv small, .nv-find span, .nv-find kbd { display: none; } .nv-brand { margin: 0; } .nv-find { margin: 0; } .nv-end { margin: 0; } }
@@ -191,7 +196,7 @@
 .bq-top .bk2-search { flex: 1 1 0; min-width: 0; height: 34px; } .bq-top .btn { height: 34px; }
 .bq-lv { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
 .bq-lv button { display: flex; flex-direction: column; padding: 5px 8px 6px; border: 0; border-radius: 8px 8px 3px 3px; border-bottom: 3px solid var(--lv); background: none; text-align: left; }
-.bq-lv b { font: 600 16px/21px var(--f-ui); font-variant-numeric: tabular-nums; } .bq-lv span { font-size: 11.5px; line-height: 15px; color: var(--ink-2); white-space: nowrap; }
+.bq-lv b { font: 600 16px/21px var(--f-ui); font-variant-numeric: tabular-nums; } .bq-lv span { font-size: 12px; line-height: 15px; color: var(--ink-2); white-space: nowrap; }
 .bq-lv button:hover { background: var(--hover); } .bq-lv button[aria-pressed="true"] { background: color-mix(in srgb, var(--lv) 18%, var(--paper)); }
 .bq-ty { display: flex; flex-wrap: wrap; gap: 2px; margin: 0 -7px; }
 .bq-ty button { padding: 3px 7px; border: 0; border-radius: 7px; background: none; font-size: 12px; color: var(--ink-2); white-space: nowrap; }
@@ -219,7 +224,7 @@
 /* sửa câu */
 .qe-drawer { padding: 16px 20px 12px; }
 .qe-drawer .qe-title h1 { font: 600 22px/28px var(--f-ui); letter-spacing: -0.02em; }
-.qe .head-actions kbd { padding: 0 5px; border-radius: 5px; background: color-mix(in srgb, currentColor 14%, transparent); font: 11px/17px var(--f-ui); }
+.qe .head-actions kbd { padding: 0 5px; border-radius: 5px; background: color-mix(in srgb, currentColor 14%, transparent); font: 12px/17px var(--f-ui); }
 .qe-code, .qe-view { border-color: var(--line-3); border-radius: 14px; }
 .qe-quick { display: flex; flex-wrap: wrap; gap: 2px; padding: 5px 8px; border-bottom: 1px solid var(--line-3); background: var(--paper); }
 .qe-quick button { height: 28px; padding: 0 10px; border: 0; border-radius: 7px; background: none; font-size: 13px; color: var(--ink-2); } .qe-quick button:hover { background: var(--hover); color: var(--ink); }

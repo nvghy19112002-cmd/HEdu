@@ -102,6 +102,16 @@ export async function saveDeltaWith(d: Delta, atomicMax: number): Promise<void> 
   if (d.meta.length) await invoke<void>('db_apply', { upserts: [], deletes: [], meta: d.meta, sidecar: [] });
 }
 
+/** Tên kho đang mở, suy từ thư mục dữ liệu (mỗi bản app một thư mục): `vn.hedu.app` là kho thật, mọi thư mục khác là kho thử. */
+export function storeName(desktop: boolean, dataDir: string | null | undefined): { name: string; kind: 'that' | 'thu' | 'chua-ro'; title: string } {
+  if (!desktop) return { name: 'Kho mẫu', kind: 'thu', title: 'Bản xem thử trên trình duyệt: dữ liệu mẫu, không phải ngân hàng thật.' };
+  const dir = (dataDir ?? '').replace(/[\\/]+$/, '');
+  if (!dir) return { name: 'Chưa rõ kho', kind: 'chua-ro', title: 'Chưa đọc được thư mục dữ liệu đang mở.' };
+  return /(^|[\\/])vn\.hedu\.app$/i.test(dir)
+    ? { name: 'Kho chính', kind: 'that', title: `Ngân hàng thật của bạn: ${dir}` }
+    : { name: 'Kho thử', kind: 'thu', title: `Kho thử, không phải ngân hàng thật: ${dir}` };
+}
+
 export interface StorageSummary { label: string; detail: string; path: string | null }
 
 /** Mô tả đúng chế độ lưu trữ đang dùng (không mô tả cố định). `dataDir` = thư mục dữ liệu của app (Rust app_info). */
