@@ -5,7 +5,7 @@ import { checkIntegrity, exportJsonTo, inspectSource, listRestorePoints, REASON_
 import { formatBytes } from '../lib/updates';
 import { useBank } from '../lib/store';
 import { ConfirmDialog } from './ConfirmDialog';
-import { SetRow } from './SetRow';
+import { SetGroup, SetRow } from './SetRow';
 
 const nf = new Intl.NumberFormat('vi-VN');
 const when = (s: number) => new Date(s * 1000).toLocaleString('vi-VN');
@@ -64,38 +64,34 @@ export function SqlitePanel({ stamp }: { /** đổi khi vừa có bản sao lưu
   });
 
   return (
-    <section className="panel" aria-label="Lưu trữ SQLite">
-      <h2>Lưu trữ SQLite</h2>
-      <span className="sys-hint">Mỗi lần lưu chỉ ghi phần thay đổi; mất điện giữa chừng không làm hỏng dữ liệu.</span>
-      <div className="ht2-set">
-        <SetRow t={`${nf.format(questions.length)} câu trong ngân hàng`} d="Đọc thử cấu trúc tệp và từng câu.">
-          <button type="button" className="btn btn-sm" disabled={busy} onClick={() => { void verify(); }}>Kiểm tra toàn vẹn</button>
+    <>
+    <SetGroup label="Lưu trữ SQLite" title="Tệp ngân hàng" hint="Lưu bằng SQLite: mỗi lần lưu chỉ ghi phần thay đổi, mất điện giữa chừng không làm hỏng dữ liệu.">
+        <SetRow t="Kiểm tra toàn vẹn" d={`Đọc thử cấu trúc tệp và từng câu trong ${nf.format(questions.length)} câu.`}>
+          <button type="button" className="btn btn-sm" disabled={busy} onClick={() => { void verify(); }}>Kiểm tra</button>
         </SetRow>
-        <SetRow t="Bản chụp .db" d="Bản sao lưu đầy đủ, kể cả trạng thái xác minh ID.">
+        <SetRow t="Lưu bản chụp .db" d="Bản sao lưu đầy đủ của ngân hàng câu, kể cả trạng thái xác minh ID.">
           <button type="button" className="btn btn-sm" disabled={busy} onClick={() => { void snapshot(); }}>Lưu bản chụp .db…</button>
-          <button type="button" className="btn btn-sm" disabled={busy} onClick={() => { void pickFile(); }}>Khôi phục từ bản chụp .db…</button>
         </SetRow>
-        <SetRow t="Xuất ra JSON" d={<>Để trao đổi hoặc quay về bản HEdu cũ, <strong>không phải bản sao lưu đầy đủ</strong> (không có điểm khôi phục và nhật ký). Tạo hedu.json, dup-decisions.json, id-review.json trong thư mục bạn chọn; không ghi đè tệp có sẵn và đối chiếu lại sau khi xuất.</>}>
+        <SetRow t="Khôi phục từ bản chụp .db" d="Xem số câu trong bản chụp rồi mới thay ngân hàng hiện tại.">
+          <button type="button" className="btn btn-sm" disabled={busy} onClick={() => { void pickFile(); }}>Chọn bản chụp .db…</button>
+        </SetRow>
+        <SetRow t="Xuất ra JSON" d={<>Để trao đổi hoặc quay về bản HEdu cũ. <strong>Không phải bản sao lưu đầy đủ</strong>: thiếu điểm khôi phục và nhật ký. Không ghi đè tệp có sẵn.</>}>
           <button type="button" className="btn btn-sm" disabled={busy} onClick={() => { void exportJson(); }}>Xuất ra JSON…</button>
         </SetRow>
-      </div>
       {integ && (
         <span className={`chk-pill ${integ.damaged ? 'bad' : integ.ok ? 'ok' : 'warn'}`} role="status">
           {integ.damaged ? `Phát hiện lỗi: ${integ.messages.join('; ')}` : `Toàn vẹn tốt: ${nf.format(integ.questions)} câu, cấu trúc tệp và từng câu đều đọc được.${integ.duplicateSeq ? ` Lưu ý: ${integ.duplicateSeq} câu có số thứ tự trùng nhau.` : ''}`}
         </span>
       )}
       {err && <div className="note bad" role="alert"><div className="note-body"><b>Chưa làm được</b><span>{err}</span></div></div>}
-
-      <h2 className="ht2-h-next">Điểm khôi phục ({points.length}/5)</h2>
-      <span className="sys-hint">HEdu tự chụp trước khi nhập hoặc xoá hàng loạt (từ 20 câu), xoá hẳn khỏi Thùng rác, khôi phục từ file; giữ 5 bản mới nhất.</span>
-      {points.length === 0 ? <span className="sys-hint">Chưa có điểm khôi phục nào.</span> : (
-        <div className="ht2-set" aria-label="Các điểm khôi phục">
-          {points.map((p) => (
+    </SetGroup>
+    <SetGroup label="Điểm khôi phục" title={`Điểm khôi phục (${points.length}/5)`} hint="HEdu tự chụp trước khi nhập hoặc xoá từ 20 câu, xoá hẳn khỏi Thùng rác, khôi phục từ file. Giữ 5 bản mới nhất.">
+      {points.length === 0 ? <SetRow t="Chưa có điểm khôi phục nào" /> : (
+          points.map((p) => (
             <SetRow key={p.file} t={when(p.at)} d={`${REASON_LABEL[p.reason] ?? p.reason} · ${nf.format(p.questions)} câu · ${formatBytes(p.bytes)}`}>
-              <button type="button" className="btn btn-sm" disabled={busy} onClick={() => { void preview({ point: p.file }, `điểm khôi phục lúc ${when(p.at)}`); }}>Khôi phục điểm này…</button>
+              <button type="button" className="btn btn-sm" disabled={busy} onClick={() => { void preview({ point: p.file }, `điểm khôi phục lúc ${when(p.at)}`); }}>Khôi phục…</button>
             </SetRow>
-          ))}
-        </div>
+          ))
       )}
 
       {ask && (
@@ -111,6 +107,7 @@ export function SqlitePanel({ stamp }: { /** đổi khi vừa có bản sao lưu
           <p className="sys-hint">HEdu tự chụp một điểm khôi phục “trước khi khôi phục” của dữ liệu hiện tại, nên bấm nhầm vẫn quay lại được. Sau khi khôi phục, HEdu tải lại giao diện.</p>
         </ConfirmDialog>
       )}
-    </section>
+    </SetGroup>
+    </>
   );
 }

@@ -14,7 +14,7 @@ import { useBank } from '../lib/store';
 import { ConfirmDialog } from './ConfirmDialog';
 import { IcAlert, IcCheckCircle } from './Icons';
 import { QuestionView } from './QuestionView';
-import { SetRow } from './SetRow';
+import { SetGroup, SetRow, SetSwitch } from './SetRow';
 
 const NAME_KEY = 'hedu.share.from';
 const lsGet = () => { try { return localStorage.getItem(NAME_KEY) ?? ''; } catch { return ''; } };
@@ -69,30 +69,33 @@ export function SharePanel({ onReceived }: { onReceived(): void }) {
   };
 
   return (
-    <section className="panel" aria-label="Chia sẻ với đồng nghiệp">
-      <h2>Chia sẻ với đồng nghiệp</h2>
+    <SetGroup label="Chia sẻ với đồng nghiệp" title="Chia sẻ với đồng nghiệp" hint="Gửi, nhận câu hỏi bằng một tệp. Người nhận xem trước rồi mới ghép.">
       {!shareReady() ? <span className="sys-hint">Kho đang dùng cách lưu cũ nên chưa chia sẻ được. Hãy chuyển kho sang SQLite trước.</span> : (
-        <div className="ht2-set">
+        <>
           <SetRow t="Tên của bạn" d="Hiện cho người nhận gói.">
             <input className="inp ht2-in" aria-label="Tên của bạn" value={from} maxLength={80} placeholder="Cô Lan" onChange={(e) => { setFrom(e.target.value); lsSet(e.target.value); }} />
           </SetRow>
-          <SetRow t="Gửi câu hỏi" d={`Sẽ gửi ${num(picked.length)} câu, kèm lời giải và ảnh.`}>
+          <SetRow t="Khối cần gửi" d="Gửi cả ngân hàng hoặc chỉ một khối.">
             <select className="sel" aria-label="Phạm vi gửi" value={grade} onChange={(e) => setGrade(e.target.value)}>
               <option value="all">Mọi khối</option>
               {tax.grades.map((g) => <option key={g.id} value={g.grade}>{g.name}</option>)}
             </select>
-            <label className="cs-chk"><input type="checkbox" checked={onlyOk} onChange={(e) => setOnlyOk(e.target.checked)} /> Chỉ câu đã duyệt</label>
+          </SetRow>
+          <SetRow t="Chỉ gửi câu đã duyệt" d="Tắt thì gửi cả câu chưa kiểm tra.">
+            <SetSwitch label="Chỉ gửi câu đã duyệt" on={onlyOk} set={setOnlyOk} />
+          </SetRow>
+          <SetRow t="Gửi câu hỏi" d={`Sẽ gửi ${num(picked.length)} câu, kèm lời giải và ảnh.`}>
             <button type="button" className="btn btn-sm" disabled={!picked.length || !!busy} onClick={() => { void send(); }}>{busy === 'send' ? 'Đang xuất…' : 'Xuất gói…'}</button>
           </SetRow>
           <SetRow t="Nhận gói" d="Xem trước rồi mới ghép vào ngân hàng. HEdu tự tạo điểm khôi phục trước khi nhận.">
             <button type="button" className="btn btn-sm" disabled={!!busy} onClick={() => file.current?.click()}>{busy === 'open' ? 'Đang đọc…' : 'Chọn gói…'}</button>
           </SetRow>
-        </div>
+        </>
       )}
       <input ref={file} type="file" accept=".json" hidden aria-label="Tệp gói chia sẻ" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void open(f); }} />
       {note && <div className={`note ${note.bad ? 'bad' : 'ok'}`} role={note.bad ? 'alert' : 'status'}>{note.bad ? <IcAlert /> : <IcCheckCircle />}<div className="note-body"><b>{note.title}</b><span>{note.text}</span></div></div>}
       {got && <ReceiveDialog {...got} onClose={() => setGot(null)} onDone={(t) => { setGot(null); onReceived(); setNote({ bad: false, title: 'Đã nhận gói', text: t }); }} />}
-    </section>
+    </SetGroup>
   );
 }
 
@@ -116,7 +119,7 @@ function ReceiveDialog({ name, pack, base, trashed, onClose, onDone }: { name: s
     try {
       const r = await receivePack(pack, rows, chosen, tax);
       if (!r.ok) { setErr(r.message); return; }
-      onDone(`Thêm ${num(r.added)} câu, cập nhật ${num(r.updated)} câu. Câu nhận về ở trạng thái “Chưa kiểm tra”.${r.warn ? ` Lưu ý: ${r.warn}.` : ''} Muốn quay lại như trước, dùng điểm “Trước khi nhập hàng loạt” ở mục Lưu trữ SQLite.`);
+      onDone(`Thêm ${num(r.added)} câu, cập nhật ${num(r.updated)} câu. Câu nhận về ở trạng thái “Chưa kiểm tra”.${r.warn ? ` Lưu ý: ${r.warn}.` : ''} Muốn quay lại như trước, dùng điểm “Trước khi nhập hàng loạt” ở mục Điểm khôi phục.`);
     } catch (e) { setErr(msg(e)); } finally { setBusy(false); }
   };
   const group = (v: Verdict, title: string, isOpen: boolean) => {
