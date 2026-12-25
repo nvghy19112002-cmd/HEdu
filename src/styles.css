@@ -99,13 +99,13 @@ a { color: var(--accent); }
 .body-row { display: flex; flex-wrap: wrap; gap: 20px; padding: 0 32px 32px; align-items: flex-start; }
 
 /* ---------- Nút ---------- */
-.btn { height: 36px; padding: 0 18px; border-radius: 10px; border: 1px solid var(--line-2); background: var(--paper); font-size: 14px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 8px; white-space: nowrap; text-decoration: none; color: var(--ink); }
+.btn { height: 34px; padding: 0 14px; border-radius: 9px; border: 1px solid var(--line-2); background: var(--paper); font-size: 13.5px; font-weight: 500; display: inline-flex; align-items: center; justify-content: center; gap: 8px; white-space: nowrap; text-decoration: none; color: var(--ink); }
 .btn:hover:not(:disabled) { background: var(--hover); border-color: var(--line-ctl); }
-.btn-outline { border-color: var(--line-ctl); background: var(--paper); }
+.btn-outline { border-color: var(--line-2); background: var(--paper); }
 /* một màu nút chính cho cả app: nút "đậm" cũ dùng chung màu xanh chủ đạo */
-.btn-dark { border: none; background: var(--accent); color: var(--on-dark); }
+.btn-dark { border: none; background: var(--accent); color: var(--on-dark); font-weight: 600; }
 .btn-dark:hover:not(:disabled) { background: var(--accent-ink); }
-.btn-accent { border: none; background: var(--accent); color: var(--on-dark); }
+.btn-accent { border: none; background: var(--accent); color: var(--on-dark); font-weight: 600; }
 .btn-accent:hover:not(:disabled) { background: var(--accent-ink); }
 .btn-ghost { border-color: var(--line-2); color: var(--ink-2); font-weight: 400; font-size: 13px; }
 .btn-sm { height: 30px; padding: 0 12px; border-radius: 8px; font-size: 13px; }

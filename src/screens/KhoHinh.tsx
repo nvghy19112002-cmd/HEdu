@@ -125,7 +125,7 @@ export function KhoHinhScreen() {
   const box = useRef<HTMLDivElement>(null), pane = useRef<HTMLDivElement>(null), tim = useRef<HTMLInputElement>(null), nutCot = useRef<HTMLButtonElement>(null);
   const [w, setW] = useState(() => document.querySelector('main')?.clientWidth ?? window.innerWidth);
   useLayoutEffect(() => { const el = box.current!, fit = () => setW(el.offsetWidth), ro = new ResizeObserver(fit); fit(); ro.observe(el); return () => ro.disconnect(); }, []);
-  const slim = w < DRAWER_UNDER, an = useCtxHidden(), docked = !slim && !an, rong = w - 42 - (docked ? COT_W : 0) >= LUOI_MIN + CHI_TIET_MIN;
+  const slim = w < DRAWER_UNDER, an = useCtxHidden(), docked = !slim && !an, rong = w - 50 - (docked ? COT_W : 0) >= LUOI_MIN + CHI_TIET_MIN;
   const [drawer, setDrawer] = useState(false), dongNgan = () => { setDrawer(false); nutCot.current?.focus(); };
   useEffect(() => { if (!slim) setDrawer(false); }, [slim]);
   useEffect(() => {

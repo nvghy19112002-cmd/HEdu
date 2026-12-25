@@ -1,5 +1,5 @@
 /* Màn Câu hỏi: chọn mục bằng các nút đổ xuống | danh sách theo mục lục | chi tiết câu. Mẫu chủ dự án duyệt 25/12/2026. Chỉ dùng biến màu có sẵn. */
-.ch { --ch-ease: cubic-bezier(.2, .7, .3, 1); height: calc(100vh / var(--hedu-cssz, 1)); min-width: 0; display: flex; flex-direction: column; gap: 10px; padding: 10px 16px 14px; font-size: 13.5px; line-height: 20px; }
+.ch { --ch-ease: cubic-bezier(.2, .7, .3, 1); height: calc(100vh / var(--hedu-cssz, 1)); min-width: 0; display: flex; flex-direction: column; gap: 10px; padding: 0 20px 16px; font-size: 13.5px; line-height: 20px; }
 .xt-bar:not(.over) ~ .ch { height: calc(100vh / var(--hedu-cssz, 1) - 38px); }
 .ch :is(h1, h2, p, dl, dd) { margin: 0; }
 .ch h2 { font: 600 12.5px/18px var(--f-ui); color: var(--ink-3); }
@@ -8,6 +8,7 @@
 .ch svg, .ch-dd svg { flex: none; }
 .ch-sp { flex: 1; }
 .ch .lf svg { transform: scaleX(-1); }
+.btn > .ch-dn, button.chu > .ch-dn, .tc-pick > .ch-dn { margin-left: -2px; } .btn.btn-accent > .ch-dn { color: inherit; }
 .ch-dn { flex: none; display: inline-grid; color: var(--ink-3); transform: rotate(90deg); }
 
 /* ---------- Nút ---------- */
@@ -33,10 +34,10 @@ button.ch-tb:hover, .ch-tb[aria-expanded="true"] { background: var(--hover); }
 :is(.ch, .ch-dd) input[type="checkbox"] { flex: none; width: 15px; height: 15px; margin: 0; accent-color: var(--pri); cursor: pointer; }
 
 /* ---------- Đầu trang ---------- */
-.ch-head { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 46px; }
+.ch-head { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 64px; margin-bottom: -10px; } .ch-head .ch-btn { height: 34px; padding: 0 14px; font-size: 13.5px; }
 .ch-ti { flex: 1 1 220px; min-width: 0; }
 .ch-ti > div { display: flex; align-items: center; gap: 2px; }
-.ch-ti h1 { min-width: 0; font: 600 20px/27px var(--f-ui); letter-spacing: -.015em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .ch-ti h1 span { margin-right: .16em; color: var(--pri-ink); }
+.ch-ti h1 { min-width: 0; font: 600 22px/28px var(--f-ui); letter-spacing: -.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .ch-ti h1 span { margin-right: .16em; color: var(--pri-ink); }
 .ch-star { height: 26px; color: var(--ink-3); } .ch-star.on { color: var(--warn); } .ch-star.on path { fill: currentColor; }
 .ch-ti p { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 12.5px; line-height: 18px; color: var(--ink-3); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .ch-ti p b { color: var(--ink); font-weight: 600; } .ch-ti .wh { color: var(--ink-2); font-weight: 500; }

@@ -4,6 +4,7 @@
 // Hộp vẽ bằng position:fixed qua portal nên không bị vùng cuộn của thanh bên cắt.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
+import { Down } from './BankDrop';
 
 export interface FieldOption { id: string; label: string; count?: number; hint?: string; /** chữ chỉ dùng để tìm (vd mã) */ search?: string }
 
@@ -129,7 +130,7 @@ export function FieldMenu(props: FieldMenuProps) {
         <span className="fm-l">{label}</span>
         <span className="fm-v">{disabled && disabledText ? disabledText : summary}</span>
         {count != null && !disabled && <span className="fm-c">{nf.format(count)}</span>}
-        <span className="fm-car" aria-hidden="true">▾</span>
+        <span className="fm-car" aria-hidden="true"><Down /></span>
       </button>
       {onReset && active && !disabled && (
         <button type="button" className="fm-x" aria-label={`Bỏ lọc ${label}`} title={`Bỏ lọc ${label}`} onClick={onReset}>✕</button>

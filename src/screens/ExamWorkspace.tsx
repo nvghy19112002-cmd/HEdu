@@ -30,6 +30,7 @@ import { clampLog, clampPdf, lacksPreamble, loadLayout, saveLayout, treeShown, t
 import { TEX_KEYS_HINT } from '../lib/texextras';
 import { inputName, needsXeLaTeX, wrapFiles, type WrapEngine } from '../lib/examwrap';
 import { HEDU_THEME_ID, loadDefaultInfo, loadThemeId, themeOf } from '../lib/examtheme';
+import { Down } from '../components/BankDrop';
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 type Pane = 'files' | 'edit' | 'pdf' | 'log';
@@ -530,7 +531,7 @@ export const ExamWorkspace = forwardRef<ExamWorkspaceHandle, Props>(function Exa
           </details>
           {!compiling ? <button type="button" className="btn btn-sm btn-primary" disabled={!mainFile} onClick={compile}>Biên dịch</button> : <button type="button" className="btn btn-sm" title={queued ? 'Đang chờ lượt: 2 đề khác đang biên dịch' : undefined} onClick={() => { if (queued) { gen.current++; setQueued(false); setCompiling(false); } else void examCompileCancel(id); }}>{queued ? 'Huỷ chờ' : 'Dừng'}</button>}
           <details className="ew-opts ew-more">
-            <summary className="btn btn-sm" title="Tới chỗ này trên PDF, Kiểm lỗi mã, Lịch sử phiên bản">Công cụ ▾</summary>
+            <summary className="btn btn-sm" title="Tới chỗ này trên PDF, Kiểm lỗi mã, Lịch sử phiên bản">Công cụ <Down /></summary>
             <div className="ew-pop">
               <button type="button" className="btn btn-sm btn-ghost" disabled={!goods.length || !active} onClickCapture={closeMenu} onClick={() => { void toPdf(); }} title="Tô trên PDF chỗ ứng với dòng đang đặt con trỏ (Ctrl+bấm hoặc bấm đúp trên PDF thì đi ngược lại)">Tới chỗ này trên PDF</button>
               <button type="button" className="btn btn-sm btn-ghost" disabled={!active} onClickCapture={closeMenu} onClick={() => setLintOpen(true)} title="Kiểm ngoặc, dấu $ và lỗi mã LaTeX hay gặp trong tệp đang mở (ChkTeX)">Kiểm lỗi mã</button>

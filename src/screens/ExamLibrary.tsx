@@ -55,6 +55,7 @@ import { exportMatrixXlsx } from '../lib/exampack';
 import { getState, useBank } from '../lib/store';
 import { draftTitle, isUnsaved, loadDraft, loadShelf } from '../lib/examdraft';
 import { featureOn } from '../lib/features';
+import { Down } from '../components/BankDrop';
 
 const nf = new Intl.NumberFormat('vi-VN');
 const dayMonth = (d: string) => new Date(d).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' }).replace('-', '/');
@@ -777,7 +778,7 @@ export function ExamLibraryScreen() {
           </label>
           <span className="xl-menu">
             <button type="button" className="btn btn-sm" disabled={!desktop || busy || !undoLabel} onClick={() => void undo()} title={undoLabel ? `Hoàn tác: ${undoLabel} (Ctrl+Z)` : 'Chưa có gì để hoàn tác'} aria-label="Hoàn tác">↶</button>
-            <button type="button" className="btn btn-sm" disabled={!desktop} aria-haspopup="menu" aria-expanded={menu === 'tools'} onClick={() => setMenu(menu === 'tools' ? null : 'tools')}>Công cụ ▾</button>
+            <button type="button" className="btn btn-sm" disabled={!desktop} aria-haspopup="menu" aria-expanded={menu === 'tools'} onClick={() => setMenu(menu === 'tools' ? null : 'tools')}>Công cụ <Down /></button>
             {menu === 'tools' && (
               <span className="more-menu xl-pop" role="menu">
                 <button type="button" role="menuitem" onClick={() => { setMenu(null); setFdlg({ kind: 'new', path: node?.startsWith('f:') ? node.slice(2) : '', name: '' }); }}><b>Thư mục mới…</b><small>{node?.startsWith('f:') ? `Tạo trong “${node.slice(2)}”` : 'Thư mục riêng để gom đề theo ý bạn'}</small></button>
@@ -787,7 +788,7 @@ export function ExamLibraryScreen() {
             )}
           </span>
           <span className="xl-menu">
-            <button type="button" className="btn" disabled={!desktop || busy} aria-haspopup="menu" aria-expanded={menu === 'add'} onClick={() => setMenu(menu === 'add' ? null : 'add')}>Thêm đề có sẵn ▾</button>
+            <button type="button" className="btn" disabled={!desktop || busy} aria-haspopup="menu" aria-expanded={menu === 'add'} onClick={() => setMenu(menu === 'add' ? null : 'add')}>Thêm đề có sẵn <Down /></button>
             {menu === 'add' && (
               <span className="more-menu xl-pop" role="menu">
                 <button type="button" role="menuitem" onClick={() => { setMenu(null); setNewName(''); }}><b>Tạo đề trống{place ? ' tại mục này' : ''}</b><small>{place ? trail.join(' › ') : 'Soạn LaTeX trực tiếp'}</small></button>
@@ -821,7 +822,7 @@ export function ExamLibraryScreen() {
           </span>
           <span className="fx-sp" />
           <span className="xl-menu">
-            <button type="button" className={`btn btn-sm fs-open${nFilters ? ' on' : ''}`} aria-haspopup="dialog" aria-expanded={menu === 'filter'} onClick={() => setMenu(menu === 'filter' ? null : 'filter')}>Lọc và sắp xếp ▾{nFilters > 0 && <em className="fs-badge">{nFilters}</em>}</button>
+            <button type="button" className={`btn btn-sm fs-open${nFilters ? ' on' : ''}`} aria-haspopup="dialog" aria-expanded={menu === 'filter'} onClick={() => setMenu(menu === 'filter' ? null : 'filter')}>Lọc và sắp xếp <Down />{nFilters > 0 && <em className="fs-badge">{nFilters}</em>}</button>
             {menu === 'filter' && (
               <span className="more-menu xl-pop xl-filter" role="dialog" aria-label="Lọc và sắp xếp">
                 <label>Sắp xếp theo

@@ -14,6 +14,7 @@ import { FORM_THPT, partSlots } from '../lib/examslots';
 import { shortName } from '../lib/taxonomy';
 import { stemSnippet } from '../lib/snippet';
 import { LEVELS, LEVEL_LABEL, type Level, type Question, type Taxonomy } from '../lib/types';
+import { Down } from './BankDrop';
 
 export type PickMode = 'random' | 'manual';
 const scopeKey = (r: Row) => `${r.scope.kind}|${r.scope.id}`;
@@ -217,7 +218,7 @@ export const SlotMatrix = memo(function SlotMatrix(p: Props) {
               <h2>{PART_NAME[pk].replace(' · ', '. ')}</h2>
               <span>{rs.length} câu, {fmtScore(rs.length * scoring[pk])} điểm{pk === 'p4' && ' (điểm mỗi câu đặt ở bước 3)'}</span>
               {got < rs.length && <span className="sd-pill bad">Thiếu {rs.length - got}</span>}
-              {shared.length > 0 && <button type="button" className="sd-common" aria-expanded={scopeFor === pk} title={`Đổi phạm vi cho ${shared.length} câu đang lấy từ đây`} onClick={() => setScopeFor(scopeFor === pk ? null : pk)}>Lấy từ <b>{scopeName(shared[0]).main}</b> ▾</button>}
+              {shared.length > 0 && <button type="button" className="sd-common" aria-expanded={scopeFor === pk} title={`Đổi phạm vi cho ${shared.length} câu đang lấy từ đây`} onClick={() => setScopeFor(scopeFor === pk ? null : pk)}>Lấy từ <b>{scopeName(shared[0]).main}</b> <Down /></button>}
             </div>
             {scopeFor === pk && shared.length > 0 && <div className="sd-pop"><ScopePicker tax={tax} stock={p.treeStock(shared)} defaultGrade={defaultGrade} initial={shared[0].scope} title={`Phạm vi cho ${shared.length} câu của ${PART_NAME[pk]}`} onCancel={() => setScopeFor(null)} onPick={(sc) => { p.onPatch(new Set(shared.map((r) => r.id)), { scope: sc }); setScopeFor(null); }} /></div>}
             <div className="sd-row sd-th" role="row">

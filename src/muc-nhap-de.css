@@ -71,7 +71,7 @@
 .nd-meta .chk-tag.loi, .nd-meta .chk-tag:is(.d-sure, .d-conflict) { color: var(--danger-ink); }
 .nd-meta .chk-tag:is(.canh, .d-near, .d-unread), .nd-warn, .nd-dec.nd-hold { color: var(--warn); }
 .nd-dec { font-weight: 600; } .nd-dec.nd-import { color: var(--ok); } .nd-dec.nd-skip { color: var(--ink-3); }
-.nd-act { flex: none; display: flex; align-items: center; gap: 6px; padding-top: 14px; } .nd-act .btn { height: 34px; border-radius: 9px; font-size: 14px; } .nd-act .nd-quiet { font-weight: 500; }
+.nd-act { flex: none; display: flex; align-items: center; gap: 6px; padding-top: 14px; } .nd-act .btn { height: 34px; border-radius: 9px; font-size: 13.5px; } .nd-act .nd-quiet { font-weight: 500; }
 .nd-verif { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 20px 12px; } .nd-verif select { max-width: 100%; background: var(--paper); border-color: var(--line-ctl); }
 .nd-full { padding: 14px 20px 18px; background: var(--paper-2); border-top: 1px solid var(--line); }
 .nd-row :is(.chk-fix, .chk-tex, .dup-hits, .dup-edit) { margin: 0; padding: 10px 20px; border-top: 1px solid var(--line-3); }

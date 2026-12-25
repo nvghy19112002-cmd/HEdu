@@ -1,7 +1,7 @@
 /* Trang chính, bố cục "đọc từ trên xuống" (mẫu A, chủ dự án duyệt 25/12/2026): đề đang soạn, việc theo thứ tự, ngân hàng, câu vừa thêm.
    Dùng lại .hcard, .hero, .htag của muc.css; phần riêng đều nằm dưới .tch */
 .tch { padding-bottom: 8px; }
-.tch .hm-top { min-height: 56px; flex-wrap: wrap; row-gap: 6px; padding-block: 8px; }
+.tch .hm-top { flex-wrap: wrap; row-gap: 6px; padding-block: 8px; }
 .tch .btn-outline { background: var(--paper); } .tch .btn-outline:hover { background: var(--hover); }
 .tch-grid { display: grid; grid-template-columns: minmax(0, 1.62fr) minmax(290px, 1fr); gap: 12px; padding: 0 20px; }
 .tch-het { grid-column: 1 / -1; }

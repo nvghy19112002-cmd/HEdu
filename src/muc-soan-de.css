@@ -52,7 +52,7 @@
 .sd-undo { margin: 0; padding: 8px 18px; border-bottom: 1px solid var(--line); background: var(--pri-soft); font-size: 13px; }
 .sd-ph { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 44px; padding: 5px 14px 5px 18px; background: var(--paper-2); border-bottom: 1px solid var(--line); font-size: 13px; color: var(--ink-2); }
 .sd-mx > [role="table"] + [role="table"] { border-top: 1px solid var(--line); }
-.sd-common { height: 30px; margin-left: auto; padding: 0 10px; border: 1px solid var(--line-2); border-radius: 8px; background: var(--paper); color: var(--ink-2); font-size: 13px; } .sd-common b { font-weight: 600; color: var(--ink); } .sd-common:hover { background: var(--hover); }
+.sd-common { display: inline-flex; align-items: center; gap: 5px; height: 30px; margin-left: auto; padding: 0 10px; border: 1px solid var(--line-2); border-radius: 8px; background: var(--paper); color: var(--ink-2); font-size: 13px; } .sd-common b { font-weight: 600; color: var(--ink); } .sd-common:hover { background: var(--hover); }
 .sd-row { position: relative; display: grid; grid-template-columns: 18px 26px minmax(0, 1fr) minmax(150px, 220px) 128px 52px 72px; align-items: center; gap: 0 10px; padding: 4px 14px 4px 18px; border-bottom: 1px solid var(--line-3); font-size: 13.5px; scroll-margin: 120px; }
 .sd-mx > [role="table"]:last-child > .sd-row:last-child { border-bottom: 0; }
 .sd-row:not(.sd-th):hover { background: var(--hover); } .sd-row.is-sel { background: var(--pri-soft); } .sd-row.flagged { background: var(--warn-bg); }

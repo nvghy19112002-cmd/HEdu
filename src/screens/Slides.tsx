@@ -19,6 +19,7 @@ import { exportSlidesPdf } from '../lib/slidepdf';
 import { chooseProjectFolder } from '../lib/examlib';
 import { isDesktop } from '../lib/platform';
 import type { QType } from '../lib/types';
+import { Down } from '../components/BankDrop';
 
 const LAST_KEY = 'hedu.slides.last';
 const TYPE_SHORT: Record<QType, string> = { tn: 'Trắc nghiệm', ds: 'Đúng/Sai', tln: 'Trả lời ngắn', tl: 'Tự luận' };
@@ -151,7 +152,7 @@ export function SlidesScreen() {
           {deck && (ren !== null
             ? <input className="xl-in tc-ren" value={ren} autoFocus maxLength={120} aria-label="Tên bộ" onChange={(e) => setRen(e.target.value)} onBlur={() => { const v = ren; setRen(null); if (v.trim() && v !== deck.name) void run(() => renameDeck(deck.id, v)); }} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') setRen(null); }} />
             : <span className="tc-pop tc-decks">
-              <button type="button" className="tc-pick" aria-haspopup="menu" aria-expanded={menu === 'deck'} title="Chọn bộ trình chiếu" onClick={() => toggle('deck')}><b>{deck.name}</b><span>{n} câu ▾</span></button>
+              <button type="button" className="tc-pick" aria-haspopup="menu" aria-expanded={menu === 'deck'} title="Chọn bộ trình chiếu" onClick={() => toggle('deck')}><b>{deck.name}</b><span>{n} câu <Down /></span></button>
               {menu === 'deck' && (
                 <span className="more-menu xl-pop" role="menu">
                   {decks.map((d) => <button key={d.id} type="button" role="menuitemradio" aria-checked={d.id === deck.id} onClick={() => pickDeck(d.id)}><b>{d.name}</b><small>{d.items.length} câu, sửa {dateVi(d.updatedAt)}</small></button>)}
@@ -237,7 +238,7 @@ export function SlidesScreen() {
                 <button type="button" aria-pressed={opts.theme === 'light'} title="Cho máy chiếu ở phòng sáng" onClick={() => setOpts({ ...opts, theme: 'light' })}>Sáng</button>
               </span>
               <span className="tc-pop">
-                <button type="button" className="btn btn-sm" aria-expanded={menu === 'opts'} onClick={() => toggle('opts')}>Cách chiếu ▾</button>
+                <button type="button" className="btn btn-sm" aria-expanded={menu === 'opts'} onClick={() => toggle('opts')}>Cách chiếu <Down /></button>
                 {menu === 'opts' && (
                   <div className="more-menu tc-opts">
                     <span className="tc-narrow">{count}</span>

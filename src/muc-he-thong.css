@@ -6,7 +6,7 @@
 .ht2-gap { flex: 1 1 auto; }
 .ht2-body { flex: 1 1 auto; min-height: 0; display: flex; gap: 8px; padding: 0 20px 12px; }
 .ht2-card { min-width: 0; box-sizing: border-box; border-radius: 14px; background: var(--paper); box-shadow: 0 0 0 1px var(--line-3), 0 1px 2px color-mix(in srgb, var(--ink) 4%, transparent); overflow: hidden; }
-.ht2 :is(.btn, .btn-sm) { height: 34px; padding: 0 14px; border-radius: 9px; font-size: 14px; white-space: nowrap; }
+.ht2 :is(.btn, .btn-sm) { height: 34px; padding: 0 14px; border-radius: 9px; font-size: 13.5px; white-space: nowrap; }
 .ht2 .ht2-ico { width: 34px; padding: 0; display: inline-grid; place-items: center; }
 .ht2 .tr-danger:not(:disabled) { color: var(--danger-ink); }
 .ht2 :is(.sel, .num, .inp, .qsel select) { height: 34px; border-radius: 9px; font-size: 14px; color: var(--ink); }
@@ -31,7 +31,7 @@
 .ht2-row-t { flex: 1 1 0; min-width: 0; } .ht2-row-t > b { display: block; font: 600 14px/21px var(--f-ui); color: var(--ink); }
 .ht2-row-t > span { display: block; font-size: 13px; line-height: 19px; color: var(--ink-2); overflow-wrap: anywhere; text-wrap: pretty; } .ht2-row-t > span > span { display: block; }
 .ht2-row-c { flex: 0 0 var(--ht2-ctl); min-width: 0; margin-left: 12px; display: flex; align-items: center; gap: 6px; }
-.ht2-row-c > .btn { flex: 1 1 auto; min-width: 0; height: 34px; padding: 0 10px; justify-content: center; border-radius: 9px; border: 1px solid var(--line-2); font-size: 14px; white-space: nowrap; } .ht2-row-c > .btn-accent { border-color: transparent; }
+.ht2-row-c > .btn { flex: 1 1 auto; min-width: 0; height: 34px; padding: 0 10px; justify-content: center; border-radius: 9px; border: 1px solid var(--line-2); font-size: 13.5px; white-space: nowrap; } .ht2-row-c > .btn-accent { border-color: transparent; }
 .ht2-row-c > .ht2-ico { flex: 0 0 34px; padding: 0; } .ht2-row-c > .zoom-val { flex: 0 0 44px; min-width: 0; font-size: 14px; }
 .ht2-row-c > :is(.sel, .inp, .num, input[type="range"]) { flex: 1 1 0; width: 0; min-width: 0; max-width: none; box-sizing: border-box; } .ht2-row-c > .sel { text-overflow: ellipsis; }
 .ht2 .inp.is-path { font: 13px/1 var(--f-code); }
@@ -69,7 +69,7 @@
 
 /* Hộp hỏi mở từ hai màn này */
 .ht2 .cfm h3 { font-size: 16px; line-height: 22px; } .ht2 .cfm-body, .ht2 .cfm-body .sys-hint { font-size: 14px; line-height: 21px; color: var(--ink-2); }
-.ht2 .cfm-acts { margin-top: 10px; } .ht2 .cfm-acts .btn { height: 34px; border-radius: 9px; font-size: 14px; }
+.ht2 .cfm-acts { margin-top: 10px; } .ht2 .cfm-acts .btn { height: 34px; border-radius: 9px; font-size: 13.5px; }
 .ht2 .rl-grid { gap: 10px 12px; margin: 6px 0; } .ht2 .rl-grid .qsel { flex-direction: column; align-items: stretch; gap: 4px; min-width: 0; font-size: 13px; color: var(--ink-2); } .ht2 .rl-grid select { width: 100%; }
 
 /* Thẻ nền: hình thu nhỏ phải giữ nguyên màu sáng/tối dù app đang ở nền nào, nên ghi màu cố định. */

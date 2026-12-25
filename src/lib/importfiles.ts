@@ -20,7 +20,7 @@ const asList = (r: string | string[] | null | undefined): string[] => (r == null
 export async function chooseFiles(): Promise<string[]> {
   const d = dlg();
   if (!d?.open) return [];
-  return asList(await d.open({ title: 'Chọn các tệp .tex hoặc .txt', multiple: true, directory: false }));
+  return asList(await d.open({ title: 'Chọn tệp .tex, .txt hoặc .docx', multiple: true, directory: false }));
 }
 
 /** Hộp chọn MỘT thư mục (HEdu quét cả thư mục con). */

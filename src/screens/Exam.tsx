@@ -31,6 +31,7 @@ import { useBank } from '../lib/store';
 import { getRec } from '../lib/idreview';
 import { busiestGrade, scopeCounts } from '../lib/examscope';
 import { LEVEL_LABEL, TYPES, TYPE_LABEL, type Question } from '../lib/types';
+import { Down } from '../components/BankDrop';
 
 const PART_HEAD: Record<PartKey, string> = {
   p1: 'PHẦN I. Câu trắc nghiệm nhiều phương án lựa chọn.',
@@ -72,7 +73,7 @@ function DraftMenu({ d, onSwitch }: { d: Draft; onSwitch(target: string | null):
   };
   return (
     <span className="more-wrap te-drafts" ref={box}>
-      <button type="button" className="btn btn-sm" aria-expanded={open} onClick={() => setOpen(!open)}>Đề soạn dở{shelf.length > 0 ? ` · ${shelf.length + (isBlank(d) ? 0 : 1)}` : ''} ▾</button>
+      <button type="button" className="btn btn-sm" aria-expanded={open} onClick={() => setOpen(!open)}>Đề soạn dở{shelf.length > 0 ? ` · ${shelf.length + (isBlank(d) ? 0 : 1)}` : ''} <Down /></button>
       {open && (
         <span className="more-menu xl-pop" role="group" aria-label="Đề soạn dở">
           <span className="te-dr on"><span><b>{draftTitle(d)}</b><small>Đang mở{isBlank(d) ? ' · chưa soạn gì' : isUnsaved(d) ? '' : ' · đã lưu vào Thư viện đề'}</small></span></span>
@@ -463,7 +464,7 @@ HEdu ghi dấu vết việc này vào đề (hedu-de.json) và KHÔNG sửa Ngâ
                   {POLICIES.map((p) => <option key={p} value={p} title={POLICY_LABEL[p]}>{POLICY_SHORT[p]} ({policyN[p].toLocaleString('vi-VN')} câu)</option>)}
                 </select>
               </label>
-              <button type="button" className={`btn${d.usage.on ? ' on' : ''}`} aria-expanded={usageOpen} onClick={() => setUsageOpen(!usageOpen)}>Tránh câu đã dùng{d.usage.on && `: ${idx.used.size.toLocaleString('vi-VN')}`} ▾</button>
+              <button type="button" className={`btn${d.usage.on ? ' on' : ''}`} aria-expanded={usageOpen} onClick={() => setUsageOpen(!usageOpen)}>Tránh câu đã dùng{d.usage.on && `: ${idx.used.size.toLocaleString('vi-VN')}`} <Down /></button>
               <span className="sd-sp" />
               <button type="button" className="btn" onClick={() => setTplDlg(true)} title="Lưu ma trận vào kho (có tên), hoặc lấy ma trận đã lưu">Kho ma trận…</button>
               {rows.length > 0 && <button type="button" className="btn btn-ghost" title="Xoá ma trận và các câu đã chọn" onClick={() => { void ask({ title: 'Làm lại từ đầu?', ok: 'Xoá ma trận', cancel: 'Giữ lại', danger: true, text: 'Xoá toàn bộ ma trận và các câu đã chọn, đã khoá.' }).then((y) => { if (y) upd({ rows: [], locked: {}, rejected: [] }); }); }}>Làm lại</button>}

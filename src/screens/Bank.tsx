@@ -199,7 +199,7 @@ export function BankScreen() {
   const [mode, setMode] = useState<ViewMode>(loadViewMode);
   const pickMode = (m: ViewMode) => { setMode(m); saveViewMode(m); };
   const slim = w < DRAWER_UNDER, ctxHid = useCtxHidden(), docked = !slim && !ctxHid;
-  const wideEnough = w - 42 - (docked ? TOC_W + 10 : 0) >= LIST_MIN + DETAIL_MIN;
+  const wideEnough = w - 50 - (docked ? TOC_W + 10 : 0) >= LIST_MIN + DETAIL_MIN;
   const [drawer, setDrawer] = useState(false);
   const tocBtn = useRef<HTMLButtonElement>(null);
   const closeDrawer = () => { setDrawer(false); tocBtn.current?.focus(); };
