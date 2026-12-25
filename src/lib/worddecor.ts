@@ -1,8 +1,7 @@
 // Word giống mẫu in: các phần trang trí của mẫu HyMath (khung tiêu đề + ô thí sinh, dải PHẦN, đầu/chân trang) được biên dịch
 // bằng CHÍNH mẫu TeX rồi đặt vào Word thành ảnh nét cao, nên nhìn y như PDF. Câu hỏi, phương án, công thức vẫn là chữ/Equation sửa được.
 // Tệp này phần thuần (có kiểm thử): tìm lệnh tiêu đề, các dòng PHẦN, dựng tài liệu "trang trí", cắt khoảng trắng của ảnh.
-import { HYMATH_THEMES } from './hymath.template';
-import { themeOf } from './examtheme';
+import { HYMATH_THEMES, themeOf } from './examtheme';
 
 /** Đọc `n` nhóm {…} liền sau vị trí `i` (bỏ khoảng trắng giữa các nhóm). null nếu thiếu hoặc ngoặc lệch. */
 export function braceArgs(s: string, i: number, n: number): { args: string[]; end: number } | null {

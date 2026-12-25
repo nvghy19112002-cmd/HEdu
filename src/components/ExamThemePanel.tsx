@@ -1,4 +1,4 @@
-// Cài đặt › Đề thi: mẫu in đang dùng cho tệp đề chỉ có dữ liệu (hiện chỉ Sky Panel) + Thông tin mặc định
+// Cài đặt › Đề thi: mẫu in đang dùng cho tệp đề chỉ có dữ liệu (ACTIVE_THEMES) + Thông tin mặc định
 // (Sở/Phòng, Trường, Tổ tự điền vào đề mới ở Tạo đề; dòng tên giáo viên và năm học in trên mẫu HyMath).
 import { useState } from 'react';
 import { ACTIVE_THEMES, EMPTY_INFO, loadDefaultInfo, loadThemeId, saveDefaultInfo, saveThemeId, themeOf, type DefaultInfo } from '../lib/examtheme';
@@ -17,12 +17,12 @@ export function ExamThemePanel({ toast }: { toast(m: string): void }) {
     <>
       <section className="panel" aria-label="Mẫu in đề thi">
         <h2>Mẫu in đề thi</h2>
-        <span className="sys-hint">Dùng khi biên dịch tệp đề <b>chỉ có dữ liệu</b> (không có \documentclass, vd tệp có \TieuDeDeSo…): HEdu tự ghép phần đầu theo mẫu dưới đây, tệp đề không bị sửa. Mẫu HyMath dịch bằng XeLaTeX và có ba bản: Đề, Đề in trắng đen, Lời giải. Đề có \documentclass riêng và đề tạo từ Ngân hàng giữ cách in của chúng.</span>
+        <span className="sys-hint">Dùng cho đề dựng ở Tạo đề và khi biên dịch tệp đề <b>chỉ có dữ liệu</b> (không có \documentclass, vd tệp có \TieuDeDeSo…): HEdu tự ghép phần đầu theo mẫu dưới đây, tệp đề không bị sửa. Mỗi mẫu có ba bản: Đề, Đề in trắng đen, Lời giải. Đề có \documentclass riêng và đề đã lưu giữ cách in của chúng.</span>
         {ACTIVE_THEMES.length > 1 ? (
           <div className="xt-themes" role="radiogroup" aria-label="Mẫu in">
             {ACTIVE_THEMES.map((x) => (
               <label key={x.id} className={`xt-theme${x.id === theme ? ' on' : ''}`}>
-                <input type="radio" name="examtheme" checked={x.id === theme} onChange={() => { saveThemeId(x.id); setTheme(x.id); toast(`Tệp đề chỉ có dữ liệu sẽ dịch theo mẫu “${x.name}”.`); }} />
+                <input type="radio" name="examtheme" checked={x.id === theme} onChange={() => { saveThemeId(x.id); setTheme(x.id); toast(`Đề mới sẽ in theo mẫu “${x.name}”.`); }} />
                 <span><b>{x.name}</b><br /><span className="xl-meta">{x.desc}</span></span>
               </label>
             ))}
