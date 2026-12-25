@@ -2,7 +2,7 @@
 // một lô đi trong MỘT giao dịch; lỗi ⇒ không câu nào của lô được ghi, không báo thành công sai, thử lại ghi đủ; mở lại thấy đúng.
 // Cộng: cập nhật/khôi phục bị chặn khi còn thay đổi chưa ghi; mô tả chế độ lưu trữ đúng.
 import { installUpdate, restoreBackup } from './updates';
-import { ATOMIC_MAX, saveDeltaWith, sqlitePersistence, storageSummary } from './storage';
+import { ATOMIC_MAX, saveDeltaWith, sqlitePersistence, storageSummary, storeName } from './storage';
 import { addMany, deleteMany, flushSave, getState, initStore, isLastSaveOk, type Delta } from './store';
 import type { Question } from './types';
 let fail = 0;
@@ -116,6 +116,8 @@ console.log('Cập nhật / khôi phục không chạy khi còn thay đổi chư
 
 console.log('Mô tả chế độ lưu trữ');
 {
+  const kinds = [[true, 'C:\\Users\\a\\AppData\\Roaming\\vn.hedu.app\\'], [true, 'C:\\x\\vn.hedu.app.thu.trong'], [true, null], [false, null]].map(([d, p]) => storeName(d as boolean, p as string | null).kind);
+  ok(kinds.join() === 'that,thu,chua-ro,thu', 'tên kho: chỉ đúng thư mục vn.hedu.app là kho thật; chưa đọc được thì không nhận bừa');
   const s = storageSummary('sqlite', 'C:\\Users\\a\\AppData\\Roaming\\vn.hedu.app\\');
   ok(s.label === 'SQLite' && s.path === 'C:\\Users\\a\\AppData\\Roaming\\vn.hedu.app\\profiles\\default\\sources\\main\\hedu.db' && /hedu\.db/.test(s.detail) && !/hedu\.json/.test(s.detail), 'SQLite: đúng tên, đúng đường dẫn hedu.db');
   const j = storageSummary('json', 'C:\\x');

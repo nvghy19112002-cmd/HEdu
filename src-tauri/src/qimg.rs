@@ -99,11 +99,62 @@ fn find_in(folder: &Path, rel: &str) -> Option<PathBuf> {
     walk(folder, &want, stem_only, 0)
 }
 
-fn put(store: &Path, bytes: &[u8], ext: &str) -> Result<String, String> {
+/// Tên trong kho của một ảnh: theo nội dung.
+fn name_of(bytes: &[u8], ext: &str) -> String {
     let mut h = Sha256::new();
     h.update(bytes);
     let hex: String = h.finalize().iter().map(|b| format!("{b:02x}")).collect();
-    let file = format!("{}.{}", &hex[..32], if ext == "jpeg" { "jpg" } else { ext });
+    format!("{}.{}", &hex[..32], if ext == "jpeg" { "jpg" } else { ext })
+}
+
+/// Ảnh trong kho → base64 để gửi đi. Tên lạ, không có, quá lớn, không phải PNG/JPG thật hoặc nội dung không còn khớp tên ⇒ None.
+pub fn read_b64(root: &Path, file: &str) -> Option<String> {
+    if !valid_file(file) {
+        return None;
+    }
+    let p = dir_of(root).join(file);
+    if fs::metadata(&p).ok()?.len() > MAX_IMG {
+        return None;
+    }
+    let bytes = fs::read(&p).ok()?;
+    let b64 = b64_encode(&bytes);
+    check(file, &b64).ok().map(|_| b64)
+}
+
+/// Ảnh từ gói của người khác: đúng cỡ, đúng loại, tên đúng bằng dấu nội dung; rồi mới cất vào kho.
+pub fn put_b64(root: &Path, file: &str, b64: &str) -> Result<(), String> {
+    let bytes = check(file, b64)?;
+    put(&dir_of(root), &bytes, file.rsplit('.').next().unwrap_or("png")).map(|_| ())
+}
+
+fn check(file: &str, b64: &str) -> Result<Vec<u8>, String> {
+    if !valid_file(file) {
+        return Err("tên ảnh không hợp lệ".into());
+    }
+    if b64.len() as u64 > MAX_IMG / 3 * 4 + 4 {
+        return Err("ảnh quá lớn (tối đa 12 MB)".into());
+    }
+    let bytes = crate::examword::image_bytes(file, b64)?;
+    if name_of(&bytes, file.rsplit('.').next().unwrap_or("png")) != file {
+        return Err("ảnh bị đổi nội dung so với lúc gửi".into());
+    }
+    Ok(bytes)
+}
+
+fn b64_encode(b: &[u8]) -> String {
+    const T: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut s = String::with_capacity(b.len().div_ceil(3) * 4);
+    for c in b.chunks(3) {
+        let n = (c[0] as u32) << 16 | (*c.get(1).unwrap_or(&0) as u32) << 8 | *c.get(2).unwrap_or(&0) as u32;
+        for i in 0..4 {
+            s.push(if i <= c.len() { T[(n >> (18 - 6 * i) & 63) as usize] as char } else { '=' });
+        }
+    }
+    s
+}
+
+fn put(store: &Path, bytes: &[u8], ext: &str) -> Result<String, String> {
+    let file = name_of(bytes, ext);
     let dest = store.join(&file);
     if dest.exists() {
         return Ok(file);
@@ -223,5 +274,24 @@ mod tests {
         assert!(work.join("h1.png").is_file() && work.join("images/x.png").is_file());
         assert!(materialize(&dir_of(&root), &work, &[ImgRef { name: "../out.png".into(), file: f }]).is_err());
         assert!(materialize(&dir_of(&root), &work, &[ImgRef { name: "a.png".into(), file: "../etc".into() }]).is_err());
+    }
+
+    #[test]
+    fn goi_chia_se_chi_nhan_anh_dung_loai_va_dung_ten() {
+        let (a, b) = (tmp("qimg-gui"), tmp("qimg-nhan"));
+        for n in 0..3u8 {
+            let mut bytes = png(n);
+            bytes.extend(std::iter::repeat(n).take(n as usize)); // đủ ba kiểu đệm base64
+            let f = put(&dir_of(&a), &bytes, "png").unwrap();
+            let t = read_b64(&a, &f).unwrap();
+            put_b64(&b, &f, &t).unwrap();
+            assert_eq!(fs::read(dir_of(&b).join(&f)).unwrap(), bytes);
+            assert!(put_b64(&b, &format!("{}.png", "0".repeat(32)), &t).is_err(), "tên không khớp nội dung");
+            assert!(put_b64(&b, "../x.png", &t).is_err());
+        }
+        let gia = name_of(b"MZ khong phai anh", "png");
+        assert!(put_b64(&b, &gia, &b64_encode(b"MZ khong phai anh")).is_err(), "không phải ảnh");
+        assert_eq!(fs::read_dir(dir_of(&b)).unwrap().count(), 3);
+        assert!(read_b64(&a, "../hedu.db").is_none());
     }
 }

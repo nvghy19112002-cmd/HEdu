@@ -30,7 +30,7 @@ import { HealthScreen } from './screens/Health';
 import { loadDecisions, trashCount, useDecisions } from './lib/dupdecisions';
 import { loadIdReview } from './lib/idreview';
 import { loadQHistory } from './lib/qhistory';
-import { getStorageMode } from './lib/storage';
+import { getStorageMode, storeName } from './lib/storage';
 import { loadTemplates } from './lib/examtemplates';
 import { UpdateProvider, useUpdates } from './update-context';
 import { dataSig, runAutoBackup } from './lib/autobackup';
@@ -138,16 +138,17 @@ function Shell({ recovered }: { recovered: boolean }) {
 
 function Frame({ screen, nav }: { screen: Screen; nav: Nav }) {
   const { go, openPalette } = useApp();
-  const { available } = useUpdates();
+  const { available, info } = useUpdates();
+  const kho = storeName(isDesktop(), info?.dataDir);
   useDecisions(); // theo dõi để số câu trong Thùng rác luôn đúng; tệp phụ được đọc ở Shell lúc mở app
   const trashN = trashCount();
   const { questions } = useBank();
   const dark = useSyncExternalStore(subscribeLook, darkNow, darkNow);
   const count = (s: Screen) => (s === 'bank' ? questions.length : s === 'trash' ? trashN : 0);
   return (
-    <div className="app">
+    <div className="app" data-kho={kho.kind}>
       <nav className="rail" aria-label="Điều hướng chính">
-        <div className="nv-brand"><i aria-hidden="true">√</i><b>HEdu</b></div>
+        <div className="nv-brand"><i aria-hidden="true">√</i><b>HEdu</b><span className="nv-kho" title={kho.title}>{kho.name}</span></div>
         <button type="button" className="nv-find" onClick={openPalette} title="Tìm mọi thứ (Ctrl K)"><IcSearch /><span>Tìm mọi thứ</span><kbd>Ctrl K</kbd></button>
         {NAV.map((g) => (
           <div key={g.label} className="nv-g" role="group" aria-label={g.label || undefined}>

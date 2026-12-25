@@ -39,5 +39,6 @@ t('lỗi do ký tự / gói cần XeLaTeX ⇒ dịch lại bằng XeLaTeX', need
 t('lỗi thường của đề (lệnh chưa định nghĩa) ⇒ không dịch lại', !needsXeLaTeX('! Undefined control sequence.\nl.12 \\lenhla') && !needsXeLaTeX(''));
 t('kiểu cũ không đổi trình dịch', wrapFiles('a.tex', DATA, HEDU_THEME_ID)?.engine === null);
 
+{ const w14 = wrapFiles('de.tex', '\\TieuDeDeSo{A}{B}{C}{D}{1}', 'hymath-14-de-chuan-ck1'); const c14 = w14 ? core(w14) : ''; t('mẫu Đề chuẩn CK1 dịch pdfLaTeX bằng Latin Modern, không nạp phông Termes', w14?.engine === 'pdflatex' && !!c14 && c14.includes('\\usepackage{lmodern}') && !c14.includes('{newtxmath}') && !c14.includes('{tgtermes}')); }
 if (fails) { console.log(`\n${fails} test lỗi`); process.exit(1); }
 console.log('\nOK');
