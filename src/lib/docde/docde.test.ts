@@ -1,6 +1,8 @@
 // Bước Gắn khoá, so hai lượt, ghép hình, Cần xác minh, vòng dựng hình (AI giả lập).
-import { parseDocKhoa } from '../ai/tasks/dapan';
-import { parseHinh, parseSoHinh } from '../ai/tasks/hinh';
+import { BO_CUC_SCHEMA } from '../ai/tasks/bocuc';
+import { DOC_KHOA_SCHEMA, parseDocKhoa } from '../ai/tasks/dapan';
+import { DUNG_HINH_SCHEMA, parseHinh, parseSoHinh, SO_HINH_SCHEMA } from '../ai/tasks/hinh';
+import { OCR_TRANG_SCHEMA } from '../ai/tasks/ocrtrang';
 import { parseExTest } from '../extest';
 import { dungHinh, type LuotHinh } from './dunghinh';
 import { canXem, cauXuat, chenHinh, dauMa, khacCua, noiDungDe, texCuoi } from './ghep';
@@ -10,6 +12,8 @@ import { layBanHai, soSanh } from './sosanh';
 let fail = 0;
 const ok = (c: boolean, m: string) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) fail++; };
 const R = String.raw;
+
+ok(![BO_CUC_SCHEMA, DOC_KHOA_SCHEMA, DUNG_HINH_SCHEMA, SO_HINH_SCHEMA, OCR_TRANG_SCHEMA].some((k) => /"enum":\[[^\]]*""/.test(JSON.stringify(k))), 'khuôn không có giá trị enum rỗng (Gemini từ chối cả yêu cầu)');
 
 console.log('Đọc đề: đáp án');
 const v = (s: string) => chuanDapAn(s)?.v ?? null;

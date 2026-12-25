@@ -29,6 +29,9 @@ ok(checkCau(tln, 'tln').length === 0 && checkCau(tln.replace('-1,5', '-12,5'), '
 const r = parseTrang(JSON.stringify({ trang_co_de: true, cau: [{ so_nguon: '3', dang: 'tn', tex: tn, hinh: [[100, 50, 300, 400], [5, 5, 1, 1], [0, 0, 2000, 10]], can_xac_minh: ['PA D: -2 hay -3?'] }], cau_dang_do: true }));
 ok(r.coDe && r.cau.length === 1 && r.cau[0].hinh.length === 1 && r.cau[0].canXacMinh.length === 1 && r.dangDo, 'đọc JSON; bỏ toạ độ hình sai thang/ngược');
 ok(parseTrang('{"trang_co_de":false,"cau":[{"so_nguon":"1","dang":"tn","tex":"x"}]}').cau.length === 0, 'trang không có đề ⇒ không lấy câu nào');
+const mot = (dau_khoa: string, tex: string) => parseTrang(JSON.stringify({ trang_co_de: true, cau: [{ so_nguon: '1', dang: 'tn', dau_khoa, tex }] })).cau[0].tex;
+ok(mot('khong', '{\\True $1$}') === '{$1$}' && mot('gach chan B', '{\\True $1$}') === '{\\True $1$}', 'không thấy khoá in mà vẫn đặt \\True ⇒ gỡ; có dấu khoá ⇒ giữ');
+ok(mot('khong', 'hệ \\$\\heva{&x>0\\\\&y>0}\\$, giá 5\\$ và 7\\$') === 'hệ $\\heva{&x>0\\\\&y>0}$, giá 5\\$ và 7\\$', '\\$ quanh công thức ⇒ $; đô la thật giữ nguyên');
 let threw = false; try { parseTrang('{"cau":1}'); } catch { threw = true; }
 ok(threw, 'khuôn sai ⇒ ném lỗi cho riêng trang đó');
 const j = ocrJob('j1', 'gemini-3.8-flash', [{ id: 'p1', mime: 'image/png', dataB64: 'AAAA' }]);

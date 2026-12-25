@@ -9,8 +9,9 @@ import { Chep } from '../components/docde/Chep';
 import { DungHinh } from '../components/docde/DungHinh';
 import { Khoa } from '../components/docde/Khoa';
 import { Xuat } from '../components/docde/Xuat';
-import { aiKeyStatus, getCurrentProfile } from '../lib/ai/client';
+import { aiKeyStatus } from '../lib/ai/client';
 import { loadAiPrefs } from '../lib/ai/prefs';
+import { initProfiles } from '../lib/ai/profiles';
 import { parsePageRange } from '../lib/ai/tasks/ocrtrang';
 import { useCtxHidden } from '../lib/ctxcol';
 import { anhJpeg, docTrang, trangPdf } from '../lib/docde/anh';
@@ -121,11 +122,13 @@ function DuAn({ p }: { p: Project }) {
   const [hasKey, setHasKey] = useState<boolean | null>(null);
   const [toi, setToi] = useState<Muc | null>(null);
   const [cxm, setCxm] = useState(() => { try { return (localStorage.getItem(CXM_KEY) ?? (window.innerWidth >= 1500 ? 'mo' : '')) === 'mo'; } catch { return false; } });
-  const anRail = useCtxHidden(), profile = getCurrentProfile(), prefs = useMemo(() => loadAiPrefs(), []);
+  const anRail = useCtxHidden(), prefs = useMemo(() => loadAiPrefs(), []);
   const [modelHinh, setModelHinh] = useState(prefs.proModel), hai = modelHai(p.model);
   const muc = useMemo(() => canXem(p), [p]);
 
-  useEffect(() => { if (profile) aiKeyStatus(profile).then((s) => setHasKey(s.hasKey), () => setHasKey(false)); else setHasKey(false); }, [profile]);
+  useEffect(() => { // nạp hồ sơ khoá ở đây: mở app rồi vào thẳng màn này thì chưa màn nào nạp hộ
+    void initProfiles().then((s) => (s.active ? aiKeyStatus(s.active) : { hasKey: false })).then((s) => setHasKey(s.hasKey), () => setHasKey(false));
+  }, []);
   useEffect(() => {
     let live = true; const made: string[] = [];
     void (async () => { for (const pg of p.pages) { const buf = await docTrang(p.id, pg.n); if (!live) return; const u = URL.createObjectURL(new Blob([buf], { type: 'image/jpeg' })); made.push(u); setUrls((m) => ({ ...m, [pg.n]: u })); } })().catch((e) => toast(`Không đọc được ảnh trang: ${chu(e)}`));
