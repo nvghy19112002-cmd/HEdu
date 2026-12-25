@@ -10,7 +10,7 @@ import { DungHinh } from '../components/docde/DungHinh';
 import { Khoa } from '../components/docde/Khoa';
 import { Xuat } from '../components/docde/Xuat';
 import { aiKeyStatus } from '../lib/ai/client';
-import { loadAiPrefs } from '../lib/ai/prefs';
+import { DOC_DE_MODEL, loadAiPrefs } from '../lib/ai/prefs';
 import { initProfiles } from '../lib/ai/profiles';
 import { parsePageRange } from '../lib/ai/tasks/ocrtrang';
 import { useCtxHidden } from '../lib/ctxcol';
@@ -48,7 +48,7 @@ function DanhSach() {
     if (busy) return;
     if (!isDesktop()) { toast('Chỉ có trong bản cài trên Windows.'); return; }
     if (!ds.length) { toast('Không thấy tệp PDF hoặc ảnh (PNG, JPG, WebP) nào.'); return; }
-    const p = newProject(ds[0].name.replace(/\.[^.]+$/, ''), loadAiPrefs().model);
+    const p = newProject(ds[0].name.replace(/\.[^.]+$/, ''), DOC_DE_MODEL);
     const them = async (file: string, no: number, b64: string) => { const n = p.pages.length + 1; await invoke('ocr_proj_save_page', { id: p.id, page: String(n), b64 }); p.pages.push({ n, file, no, kieu: 'de', trangThai: 'cho' }); };
     try {
       for (const f of ds) {

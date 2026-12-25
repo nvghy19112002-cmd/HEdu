@@ -112,7 +112,7 @@ pub fn page_body(job: &OcrJob, page: &OcrPage) -> Result<Value, AiError> {
     let mut imgs = vec![json!({ "inline_data": { "mime_type": page.mime, "data": page.data_b64 } })];
     imgs.extend(page.more.iter().map(|m| json!({ "inline_data": { "mime_type": m.mime, "data": m.data_b64 } })));
     parts.splice(0..0, imgs);
-    body["generationConfig"]["temperature"] = json!(0);
+    // không đặt temperature: Google đã bỏ tham số này từ Gemini 3.5 và khuyên gỡ khỏi mọi yêu cầu (tra 25/12/2026)
     Ok(body)
 }
 
@@ -192,7 +192,7 @@ where
 
 /// Gửi thật (dùng khoá trong Credential Manager, cùng địa chỉ cố định với ai.rs).
 pub async fn send_real(service: String, profile: String, model: String, body: Value) -> Result<AiReply, AiError> {
-    ai::send_once(&service, &profile, &model, &body, Duration::from_secs(180)).await
+    ai::send_once(&service, &profile, &model, &body, Duration::from_secs(300)).await
 }
 
 #[cfg(test)]
@@ -223,7 +223,7 @@ mod tests {
         let parts = b["contents"][0]["parts"].as_array().unwrap();
         assert_eq!(parts[0]["inline_data"]["mime_type"], "image/png");
         assert_eq!(parts[1]["text"], "U");
-        assert_eq!(b["generationConfig"]["temperature"], 0);
+        assert!(b["generationConfig"].get("temperature").is_none());
         assert_eq!(b["generationConfig"]["thinkingConfig"]["thinkingLevel"], "low");
         // lô nhiều trang + lời nhắn riêng
         let mut p = page("lo1"); p.more = vec![OcrImg { mime: "image/jpeg".into(), data_b64: "AAAA".into() }]; p.user = Some("Bo cuc lo 1".into());

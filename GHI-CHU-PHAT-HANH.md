@@ -1,3 +1,20 @@
+## Có gì mới trong beta.70 (kênh beta): Đọc đề chạy tốt với Gemini thật, khôi phục sao lưu đủ hơn
+Gồm PR #339, #340, #342 (so với beta.69). Không đổi cấu trúc ngân hàng câu hỏi, đề, ID hay mã LaTeX đã có. Đã chạy Gemini thật trên một đề 21 câu. CHƯA đo: nhờ Gemini vẽ lại hình trong đề, khôi phục giữa hai máy thật. Nên sao lưu trước khi cập nhật (Cài đặt › Dữ liệu & sao lưu).
+
+**Đọc đề**
+- Dự án mới dùng **Gemini 4 Hydrogen**. Khi đo, model này chép đúng 20/21 câu, đủ công thức và phương án. Hai model Flash hay bị Google chặn khi chép. Dự án cũ giữ model đang chọn; đổi được ở ô "Model đọc chữ".
+- Khi Google chặn vì thấy nội dung giống văn bản đã công bố, HEdu tự chia nhỏ lô, giữ phần chép được và báo trang nào còn thiếu.
+- Không còn mất hình khi Gemini viết lệch chỗ đánh dấu hình, mất phương án khi Gemini viết lạ dấu xuống dòng, hay mất bốn ý đúng/sai vì thừa một dấu ngoặc.
+- Phương án là công thức mà thiếu dấu $ được tự sửa; chỗ nào không sửa được thì báo ở Cần xác minh.
+- Đề không in đáp án thì HEdu bỏ đáp án AI tự điền. Câu có thể còn dở được báo để bạn xem lại.
+
+**Khôi phục từ sao lưu trọn bộ**
+- Máy đã có sẵn một ít dữ liệu nay vẫn lấy lại đủ hình TikZ, đề soạn dở và bàn nháp Soạn TeX. Trước đây các phần này có thể bị bỏ qua mà không báo.
+- Không còn tạo thêm bản sao lưu y hệt nhau.
+
+**Chia sẻ với đồng nghiệp**
+- Nhận gói cập nhật một câu "Chưa có ID" thì câu vẫn ở mục đó, không bị hiểu nhầm là đã xếp Dạng.
+
 ## Có gì mới trong beta.69 (kênh beta): giao diện mới mọi màn, màn Vẽ hình, Đọc đề, chia sẻ kho, sao lưu trọn bộ
 Gồm PR #317–#337 (so với beta.68). Không đổi cấu trúc ngân hàng câu hỏi, đề, ID hay mã LaTeX đã có. Đã thử từng màn trên app Windows với bản sao của một kho thật gần 5.000 câu. CHƯA thử: khoá Gemini thật (màn Đọc đề mới thử bằng trả lời giả), màn cảm ứng, chia sẻ kho giữa hai máy thật. Nên sao lưu trước khi cập nhật (Cài đặt › Dữ liệu & sao lưu).
 

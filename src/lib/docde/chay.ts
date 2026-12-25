@@ -91,22 +91,41 @@ async function luotLo(p: Project, chon: number[]): Promise<Luot[]> {
     return { id: String(i), anh: await Promise.all(pages.map((n) => b64Trang(p, n))), user: loiNhanLo(p, pages, p.chep.cau.filter((c) => c.lo === i - 1).map((c) => c.tex).join('\n')) };
   }));
 }
+const docLo = (text: string, lo: number): Cau[] => parseTrang(text).cau.map((c) => { const nm = normalizeOcr(c.tex); return { id: uid(), lo, soNguon: c.soNguon.replace(/\D/g, ''), phan: c.phan, dang: c.dang, tex: nm.tex, orig: c.tex, canXacMinh: c.canXacMinh.filter((x) => !/khong co khoa/i.test(x.normalize('NFD').replace(/[\u0300-\u036f]/g, ''))), ok: [], loi: checkCau(nm.tex, c.dang) }; });
+/** Lô bị Google chặn thì chia đôi, không cắt ngang câu vắt trang. Một phần ⇒ không chia được nữa. */
+const nuaLo = (p: Project, i: number): number[][] => { const l = p.chep.lo[i].pages; return chiaLoNoi(p.pages.filter((x) => l.includes(x.n)), p.boCuc.khung, Math.ceil(l.length / 2)); };
+const loiChep = (m: string): string => (/RECITATION/.test(m) ? 'Google chặn vì thấy trang này giống văn bản đã công bố. Đổi sang model khác (ví dụ Gemini 4 Hydrogen) rồi bấm vào lô này để chép lại.' : m);
 export const chayChep = (only?: number): Promise<string> => viec(async (p0) => {
   if (loDaDoi(p0)) { only = undefined; sua((q) => ({ ...q, chep: { lo: cacLo(q).map((pages) => ({ pages, trangThai: 'cho' })), cau: [] } })); }
   const p = layKho().p!, chon = p.chep.lo.map((_, i) => i).filter((i) => only == null || i === only);
   const lo = (i: number, trangThai: Project['chep']['lo'][number]['trangThai'], loi?: string) => sua((q) => ({ ...q, chep: { ...q.chep, lo: q.chep.lo.map((l, j) => (j === i ? { ...l, trangThai, loi } : l)) } }));
+  const chan: number[] = [];
+  const ghi = (i: number, cau: Cau[]) => sua((q) => { const nx = { ...q, chep: { ...q.chep, cau: [...q.chep.cau.filter((c) => c.lo !== i), ...cau].sort((a, b) => a.lo - b.lo) } }; return q.khoa.gan ? ganKhoa(nx) : nx; });
   const k = await goiLoat(p.model, OCR_LO_SYSTEM, OCR_TRANG_SCHEMA, '', await luotLo(p, chon), 'Chép lô', {
     bat: (id) => lo(Number(id), 'doc'),
-    loi: (id, m) => lo(Number(id), 'loi', m),
+    loi: (id, m) => { const i = Number(id); if (/RECITATION/.test(m) && nuaLo(p, i).length > 1) chan.push(i); else lo(i, 'loi', loiChep(m)); },
     xong: (id, text) => {
       const i = Number(id);
       try {
-        const cau: Cau[] = parseTrang(text).cau.map((c) => { const nm = normalizeOcr(c.tex); return { id: uid(), lo: i, soNguon: c.soNguon.replace(/\D/g, ''), phan: c.phan, dang: c.dang, tex: nm.tex, orig: c.tex, canXacMinh: c.canXacMinh.filter((x) => !/khong co khoa/i.test(x.normalize('NFD').replace(/[\u0300-\u036f]/g, ''))), ok: [], loi: checkCau(nm.tex, c.dang) }; });
+        const cau = docLo(text, i);
         lo(i, 'xong');
-        sua((q) => { const nx = { ...q, chep: { ...q.chep, cau: [...q.chep.cau.filter((c) => c.lo !== i), ...cau].sort((a, b) => a.lo - b.lo) } }; return q.khoa.gan ? ganKhoa(nx) : nx; });
+        ghi(i, cau);
       } catch { lo(i, 'loi', 'AI trả kết quả sai khuôn. Bấm vào lô này để chép lại.'); }
     },
   });
+  for (const i of chan) {
+    const nua = nuaLo(p, i), cau: Cau[][] = [], hong: string[] = [];
+    const luot = await Promise.all(nua.map(async (l, j) => ({ id: String(j), anh: await Promise.all(l.map((n) => b64Trang(p, n))), user: loiNhanLo(p, l, '') })));
+    const r = await goiLoat(p.model, OCR_LO_SYSTEM, OCR_TRANG_SCHEMA, '', luot, 'Google chặn cả lô, chép từng nửa', {
+      loi: (id, m) => { hong[Number(id)] = loiChep(m); },
+      xong: (id, text) => { try { cau[Number(id)] = docLo(text, i); } catch { hong[Number(id)] = 'AI trả kết quả sai khuôn. Bấm vào lô này để chép lại.'; } },
+    });
+    k.dung ||= r.dung;
+    const thieu = nua.flatMap((l, j) => (cau[j] ? [] : l)), co = nua.flatMap((l, j) => (cau[j] ? l : []));
+    if (co.length) ghi(i, cau.flat()); // giữ nửa đã chép được, lô vẫn báo lỗi để không tưởng là đủ câu
+    if (!thieu.length) { k.xong++; k.loi--; lo(i, 'xong'); }
+    else if (hong.some(Boolean)) lo(i, 'loi', `${co.length ? `Mới chép được trang ${co.join(', ')}; còn thiếu trang ${thieu.join(', ')}. ` : ''}${hong.find(Boolean)}`);
+  }
   sua((q) => ({ ...q, chep: { ...q.chep, lo: q.chep.lo.map((l) => (l.trangThai === 'doc' ? { ...l, trangThai: 'cho' } : l)) } })); // lô đang đọc dở khi bấm Dừng
   return bao(k, 'lô');
 });

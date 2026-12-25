@@ -2,7 +2,7 @@
 // liệt kê "Tự chuẩn hoá n chỗ" và cho hoàn tác cả lượt. Không đụng vào tikzpicture và dòng chú thích %.
 // Quy tắc lấy từ bộ HEdu-OCR (references/ex-test.md mục 10, cập nhật 23/11/2026 về ngoặc tự giãn).
 
-export type NormRule = 'left-right' | 'decimal' | 'dfrac' | 'unicode';
+export type NormRule = 'left-right' | 'decimal' | 'dfrac' | 'unicode' | 'brace';
 export interface NormChange { rule: NormRule; label: string; count: number }
 export interface NormResult { tex: string; changes: NormChange[] }
 
@@ -10,6 +10,7 @@ const LABEL: Record<NormRule, string> = {
   'left-right': '( ) → \\left( \\right)',
   decimal: '0.5 → 0{,}5',
   dfrac: '\\frac → \\dfrac',
+  brace: 'bỏ } thừa cuối công thức',
   unicode: 'ký hiệu Unicode → lệnh TeX',
 };
 
@@ -57,6 +58,10 @@ function normMath(m: string, add: (r: NormRule, n: number) => void): string {
   s = s.replace(/[≤≥≠≈±·°−×∞]/g, (ch) => { add('unicode', 1); return UNI[ch]; });
   s = s.replace(/\\frac(?![A-Za-z])/g, () => { add('dfrac', 1); return '\\dfrac'; });
   s = s.replace(/(\d)\.(\d)/g, (_x, a: string, b: string) => { add('decimal', 1); return `${a}{,}${b}`; });
+  // Gemini hay viết $\heva{...}}$: trong $...$ ngoặc nhóm phải tự cân, thừa đúng một } ở cuối thì bỏ
+  let d = 0, thap = 0;
+  for (const x of s.matchAll(/\\.|[{}]/gs)) { if (x[0] === '{') d++; else if (x[0] === '}') d--; thap = Math.min(thap, d); }
+  if (d === -1 && thap === -1 && /(?<!\\)\}\s*$/.test(s)) { s = s.replace(/\}\s*$/, ''); add('brace', 1); }
   const b = stretchBrackets(s);
   if (b.n) add('left-right', b.n);
   return b.s;

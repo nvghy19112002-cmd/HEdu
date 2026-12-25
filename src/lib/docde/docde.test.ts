@@ -5,9 +5,11 @@ import { DUNG_HINH_SCHEMA, parseHinh, parseSoHinh, SO_HINH_SCHEMA } from '../ai/
 import { OCR_TRANG_SCHEMA } from '../ai/tasks/ocrtrang';
 import { parseExTest } from '../extest';
 import { dungHinh, type LuotHinh } from './dunghinh';
+import { chayChep } from './chay';
 import { canXem, cauXuat, chenHinh, dauMa, khacCua, noiDungDe, texCuoi } from './ghep';
 import { chuanDapAn, dapAnTrongMa, datDapAn, ganKhoa, ghepKhoa, maDeCua } from './khoa';
 import { newProject, type Cau, type Hinh, type Khung, type Project } from './project';
+import { layKho, mo } from './kho';
 import { layBanHai, soSanh } from './sosanh';
 let fail = 0;
 const ok = (c: boolean, m: string) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) fail++; };
@@ -126,6 +128,35 @@ await dungHinh(['tot', 'sua', 'hong', 'lech', 'mang'].map((id) => ({ id, user: `
 ok(goi.join(' | ') === 'dung0:tot,sua,hong,lech,mang | sua1:sua,hong | sua2:hong | so0:tot,lech,sua', `đúng số lượt gọi: ${goi.join(' | ')}`);
 ok(hinh.get('tot')?.trangThai === 'giong' && hinh.get('sua')?.trangThai === 'giong' && hinh.get('lech')?.trangThai === 'lech' && hinh.get('lech')?.ghiChu === 'Vùng gạch bị ngược.', 'hình sửa được thì dùng, hình lệch nêu chỗ khác');
 ok(hinh.get('hong')?.trangThai === 'loi' && /2\/2 vòng/.test(hinh.get('hong')?.ghiChu ?? '') && hinh.get('mang')?.ghiChu === 'Hết lượt hôm nay', 'quá 2 vòng thì dừng; lỗi mạng không tốn lượt sửa');
+
+// Google chặn cả lô (RECITATION): chép từng nửa, giữ nửa đã được
+for (const nuaHong of [false, true]) {
+  const anhMoiLuot: number[] = [];
+  class Channel { onmessage: (e: unknown) => void = () => undefined; }
+  type X = { job: { pages: { id: string; more: unknown[] }[] }; onEvent: Channel };
+  const invoke = async (cmd: string, x: X) => {
+    if (cmd === 'ocr_proj_read_page') return new ArrayBuffer(3);
+    if (cmd !== 'ocr_run') return null;
+    let done = 0, failed = 0;
+    for (const t of x.job.pages) {
+      anhMoiLuot.push(1 + t.more.length); x.onEvent.onmessage({ type: 'started', pageId: t.id });
+      if (t.more.length === 3 || (nuaHong && t.id === '1')) { failed++; x.onEvent.onmessage({ type: 'failed', pageId: t.id, error: { message: 'AI dừng mà không trả nội dung (RECITATION).' } }); continue; }
+      const text = JSON.stringify({ trang_co_de: true, cau: [{ so_nguon: String(Number(t.id) + 1), phan: 'IV', dang: 'tl', dau_khoa: 'khong', tex: '\\begin{ex}\n  Tính.\n  \\loigiai{ }\n\\end{ex}' }] });
+      done++; x.onEvent.onmessage({ type: 'done', pageId: t.id, reply: { text } });
+    }
+    x.onEvent.onmessage({ type: 'finished', done, failed });
+    return null;
+  };
+  (globalThis as unknown as { window: unknown }).window = { __TAURI__: { core: { Channel, invoke } } };
+  const p = newProject('chan', 'gemini-3.6-flash');
+  p.pages = [1, 2, 3, 4].map((n) => ({ n, file: 'a.pdf', no: n, kieu: 'de' as const, trangThai: 'xong' as const }));
+  p.boCuc = { chot: true, khung: [1, 2, 3, 4].map((n): Khung => ({ id: 'k' + n, page: n, box: [10, 10, 900, 900], loai: 'cau', phan: 'IV', cau: String(n), vatTrang: n === 3 })) };
+  mo(p);
+  const bao = await chayChep(), c = layKho().p!.chep;
+  ok(anhMoiLuot.join() === '4,2,2', 'lô 4 trang bị chặn ⇒ chép 2 + 2 trang');
+  if (!nuaHong) ok(c.lo[0].trangThai === 'xong' && c.cau.map((x) => x.soNguon).join() === '1,2' && bao === 'Xong 1 lô.', 'cả hai nửa được ⇒ lô xong, đủ câu, đúng thứ tự');
+  else ok(c.lo[0].trangThai === 'loi' && c.cau.length === 1 && /trang 1, 2; còn thiếu trang 3, 4/.test(c.lo[0].loi ?? '') && /1 lô lỗi/.test(bao), 'một nửa vẫn bị chặn ⇒ giữ nửa kia, báo rõ trang còn thiếu');
+}
 
 if (fail) { console.error(`${fail} lỗi`); process.exit(1); }
 console.log('docde: đạt hết.');
