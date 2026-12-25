@@ -29,6 +29,8 @@ interface Props {
   badge: CardBadge;
   /** việc còn thiếu (vd "Chưa có ID"), chỉ để nhắc, không chặn duyệt */
   issues: string[];
+  /** lời báo cụ thể khi kiểm mã của câu */
+  notes: string[];
   index: number;
   total: number;
   onStep(d: 1 | -1): void;
@@ -43,7 +45,7 @@ interface Props {
   toast(msg: string): void;
 }
 
-export function BankDetail({ q, code, node, gradeName, verify, badge, issues, index, total, onStep, onGo, onEdit, onBig, onDuplicate, onDelete, onApprove, onAddToExam, onSlides, toast }: Props) {
+export function BankDetail({ q, code, node, gradeName, verify, badge, issues, notes, index, total, onStep, onGo, onEdit, onBig, onDuplicate, onDelete, onApprove, onAddToExam, onSlides, toast }: Props) {
   const p = useMemo(() => parseExTest(q.latex), [q.latex]);
   const [tex, setTex] = useState(() => read(VIEW_KEY, (v) => v === 'latex'));
   const [sol, setSol] = useState(() => read(SOL_KEY, (v) => v !== '0'));
@@ -78,7 +80,7 @@ export function BankDetail({ q, code, node, gradeName, verify, badge, issues, in
         </span>
       </div>
       <div className="ch-db" ref={body}>
-        {issues.length > 0 && !approved && <p className="ch-todo">Câu này còn: {issues.map((x) => x[0].toLowerCase() + x.slice(1)).join(', ')}</p>}
+        {issues.length > 0 && (!approved || notes.length > 0) && <p className="ch-todo">Câu này còn: {issues.map((x) => x[0].toLowerCase() + x.slice(1)).join(', ')}{notes.length > 0 && <><br />{notes.slice(0, 3).join(' ')}</>}</p>}
         {tex ? (
           <div className="ch-code">
             <pre>{toks.map((t, i) => (t.t === 'txt' ? t.s : <span key={i} className={`tk-${t.t}`}>{t.s}</span>))}</pre>

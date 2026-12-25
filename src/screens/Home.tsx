@@ -11,7 +11,7 @@ import { loadSort } from '../lib/bankview';
 import type { TriageKind } from '../lib/banktriage';
 import { useTaxonomy } from '../lib/curriculum';
 import { draftCount, effectiveRows, isBlank, loadDraft, switchDraft } from '../lib/examdraft';
-import { allocate, collect } from '../lib/examgen';
+import { allocate, collect, hasControlChars } from '../lib/examgen';
 import { examList, STATUS_LABEL, type ExamSummary } from '../lib/examlib';
 import { loadTabs, openTab, saveTabs } from '../lib/examtabs';
 import { featureOn } from '../lib/features';
@@ -60,7 +60,7 @@ export function HomeScreen() {
   const needFix = useMemo(() => questions.reduce((n, q) => n + (q.review === 'needs_fix' ? 1 : 0), 0), [questions]);
 
   /** Mở màn Câu hỏi với đúng bộ lọc của ô vừa bấm */
-  const openBank = (f: Partial<BankFilters>, triage?: TriageKind) => {
+  const openBank = (f: Partial<BankFilters>, triage?: TriageKind | 'all') => {
     saveSession({ f0: { ...emptyFilters(), ...f }, text: '', wide: false, sort: loadSort(), page: 0 });
     go({ screen: 'bank', triage });
   };
@@ -108,8 +108,8 @@ export function HomeScreen() {
   }, [questions]);
 
   const waiting = useMemo(() => questions.reduce((n, q) => n + ((q.review ?? 'unreviewed') === 'unreviewed' ? 1 : 0), 0), [questions]);
-  /** câu lấy vào đề được ngay với mức mặc định "Đã duyệt": có mã và đã duyệt */
-  const ready = useMemo(() => questions.reduce((n, q) => n + (q.review === 'approved' && noIdOf(q) === null ? 1 : 0), 0), [questions, noIdOf]);
+  /** câu lấy vào đề được ngay với mức mặc định "Đã duyệt": có mã, đã duyệt, không vướng ký tự ẩn (Soạn đề loại câu có ký tự ẩn) */
+  const ready = useMemo(() => questions.reduce((n, q) => n + (q.review === 'approved' && noIdOf(q) === null && !hasControlChars(q) ? 1 : 0), 0), [questions, noIdOf]);
   // thứ tự là thứ tự nên làm: sửa lỗi, gán mã, bỏ trùng, bổ sung lời giải, rồi mới duyệt
   const steps = [
     { k: 'fix', n: needFix, t: 'Sửa câu lỗi', s: 'Đã đánh dấu có lỗi', run: () => openBank({ all: true, review: 'needs_fix' }) },
@@ -193,7 +193,7 @@ export function HomeScreen() {
           <section className="hcard tch-het" aria-label="Việc nên làm">
             <h2>Việc nên làm, theo thứ tự
               {noFull && <button type="button" className="tch-luu" title="Hỏng ổ đĩa là mất cả bản gốc lẫn bản sao" onClick={() => backup('Sao lưu trọn bộ')}><IcAlert size={16} />Chưa sao lưu ra ổ khác</button>}
-              <button type="button" className="btn btn-sm" onClick={() => go({ screen: 'health' })}>Xem hết</button>
+              <button type="button" className="btn btn-sm" onClick={() => openBank({ all: true }, 'all')}>Xem hết</button>
             </h2>
             <ol className="tch-chuoi">
               {steps.map((j, i) => (

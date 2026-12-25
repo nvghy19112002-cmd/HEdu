@@ -25,6 +25,9 @@ import { attrCount, chapterBranchMap, clearAttrs, computeFacets, emptyFilters, f
 import { fold, parseBankQuery, queryOk } from '../lib/banksearch';
 import { loadSession, saveSession } from '../lib/banksession';
 import { depthOf, findToc, nodeStats, pickPath, selectedKey, statN, thinCounts, tocNo, tocOf, tocSibling, tocTitle, type TocNode } from '../lib/banktree';
+import { ApproveAllDialog } from '../components/ApproveAllDialog';
+import { taxRevision } from '../lib/taxpath';
+import { contentNotes } from '../lib/bankhealth';
 import { TRIAGE_LABEL, triageOk, type TriageKind } from '../lib/banktriage';
 import { loadListWidth, loadPerPage, loadSort, loadTocPref, loadViewMode, PER_PAGE_CHOICES, saveListWidth, savePerPage, saveSort, saveTocPref, saveViewMode, type PerPage, type TocPref, type ViewMode } from '../lib/bankview';
 import { withReview } from '../lib/batchops';
@@ -92,7 +95,7 @@ export function BankScreen() {
   const { tax } = useTaxonomy();
   const toc = tocOf(tax);
 
-  const sess = useRef(loadSession()).current; // quay lại từ màn khác thì giữ bộ lọc, chữ tìm, sắp xếp, trang (chỉ trong bộ nhớ)
+  const sess = useRef(nav.triage ? { f0: { ...emptyFilters(), all: true }, text: '', wide: false, sort: loadSort(), page: 0 } : loadSession()).current; // quay lại từ màn khác thì giữ bộ lọc, chữ tìm, sắp xếp, trang (chỉ trong bộ nhớ)
   const [f0, setF0] = useState<BankFilters>(() => sess?.f0 ?? emptyFilters()); // vị trí + thuộc tính; luôn đi qua sanitize trước khi dùng
   const [text, setTextState] = useState(() => sess?.text ?? '');
   const [applied, setApplied] = useState(text); // chữ đang áp dụng: gõ xong một nhịp mới tìm, kho lớn vẫn gõ mượt
@@ -119,6 +122,7 @@ export function BankScreen() {
   const [vqOpen, setVqOpen] = useState(false); // hàng đợi xác minh từng câu
   const [cidOpen, setCidOpen] = useState(false); // Gán ID nhờ Claude
   const [crvOpen, setCrvOpen] = useState(false); // Duyệt nội dung nhờ Claude
+  const [apOpen, setApOpen] = useState(false); // Duyệt mọi câu đã có ID
   const [keysOpen, setKeysOpen] = useState(false);
   const [moreHits, setMoreHits] = useState(false);
   const [pref, setPrefState] = useState<TocPref>(loadTocPref);
@@ -149,7 +153,7 @@ export function BankScreen() {
   const [idF, setIdF] = useState<IdFilter>('all');
   const qByUid = useMemo(() => new Map(questions.map((q) => [q.uid, q])), [questions]);
   const noIdOf = useNoIdOf();
-  const tri = useTriage(questions); // đếm trên TOÀN kho, không theo bộ lọc
+  const tri = useTriage(questions, true); // đếm trên TOÀN kho, không theo bộ lọc
   const [triF, setTriF] = useState<TriageKind | 'all' | null>(nav.triage ?? null);
   /** Một lượt duyệt: danh sách hiện ra + số đếm theo chiều cho mọi ô lọc. */
   const facets = useMemo(() => {
@@ -261,6 +265,14 @@ export function BankScreen() {
   const filtered = nFilter > 0 || hasText || triF !== null;
   const clearFilters = () => { setF(clearAttrs(f)); setIdF('all'); setTriF(null); };
   const resetAll = () => { setF(emptyFilters()); setText(''); setWide(false); setIdF('all'); setTriF(null); };
+  // đang ở màn này mà ô Tìm mọi thứ (Ctrl K) bảo mở một câu hay mở Cần xử lí thì làm theo luôn
+  const navSeen = useRef(nav);
+  useEffect(() => {
+    if (navSeen.current === nav) return;
+    navSeen.current = nav;
+    if (nav.openUid) setOpenUid(nav.openUid);
+    if (nav.triage) { resetAll(); setF0({ ...emptyFilters(), all: true }); setTriF(nav.triage); }
+  }, [nav]); // eslint-disable-line react-hooks/exhaustive-deps
   /** Nút Cần xử lí: lọc trên toàn kho (số trong menu là của toàn kho); chưa chọn mục nào thì xem cả kho. */
   const pickTri = (k: TriageKind | 'all' | null) => { setTriF(k); setPage(0); if (k && !scopeChosen(f)) setF0({ ...f0, all: true }); };
 
@@ -545,7 +557,7 @@ export function BankScreen() {
         where={at && at !== at.grade && !wideOn ? at.grade.name : ''}
         pin={at && !wideOn ? { on: pref.pins.includes(at.key), onToggle: () => { const on = pref.pins.includes(at.key); setPref({ pins: on ? pref.pins.filter((k) => k !== at.key) : [...pref.pins, at.key] }); toast(on ? 'Đã bỏ ghim.' : 'Đã ghim vào cột bên trái.'); } } : null}
         onClearFilter={() => { clearFilters(); setText(''); setWide(false); }} thin={thinHere ? { n: thinHere, onOpen: () => openLevel(depthOf(at!) + 1) } : null}
-        prev={prevNode} next={nextNode} onGo={(n) => goNode(n, true)} tri={tri} triF={triF} onTri={pickTri} onImport={() => go({ screen: 'import' })} onNew={newHere} selbar={selbar || null}
+        prev={prevNode} next={nextNode} onGo={(n) => goNode(n, true)} tri={tri} triF={triF} onTri={pickTri} onApproveAll={() => setApOpen(true)} onImport={() => go({ screen: 'import' })} onNew={newHere} selbar={selbar || null}
         tools={<>
           <Item onClick={() => setDupOpen('all')}>Kiểm tra trùng</Item>
           <VerifyItem list={list} effOf={effOf} onClick={() => setVqOpen(true)} />
@@ -609,12 +621,13 @@ export function BankScreen() {
         </section>
         {prevOn && prevQ && <>
           <Splitter />
-          <BankDetail q={prevQ} code={codeOf(prevQ)} node={nodeOf(prevQ)} gradeName={(() => { const n = noIdOf(prevQ); return n ? `Lớp ${n}` : 'Chưa rõ lớp'; })()} verify={verifyOf(prevQ)} badge={badgeOf(prevQ)} issues={(tri.kinds.get(prevQ.uid) ?? []).map((k) => TRIAGE_LABEL[k])}
+          <BankDetail q={prevQ} code={codeOf(prevQ)} node={nodeOf(prevQ)} gradeName={(() => { const n = noIdOf(prevQ); return n ? `Lớp ${n}` : 'Chưa rõ lớp'; })()} verify={verifyOf(prevQ)} badge={badgeOf(prevQ)} issues={(tri.kinds.get(prevQ.uid) ?? []).map((k) => TRIAGE_LABEL[k])} notes={(tri.kinds.get(prevQ.uid) ?? []).some((k) => k === 'err' || k === 'warn') ? contentNotes(prevQ) : []}
             index={prevIdx} total={list.length} onStep={stepPrev} onGo={(n) => goNode(n)} onBig={() => openView(prevQ.uid)} onEdit={() => openView(prevQ.uid, true)} onDuplicate={() => duplicate(prevQ.uid)} onDelete={() => { void removeQuestion(prevQ); }}
             onApprove={() => { void approve(prevQ); }} onAddToExam={canExam ? () => go({ screen: 'exam', examPick: [prevQ.uid] }) : undefined} onSlides={() => slides([prevQ])} toast={toast} />
         </>}
       </div>
 
+      {apOpen && <ApproveAllDialog questions={questions} effOf={effOf} taxRev={taxRevision(tax)} toast={toast} onClose={() => setApOpen(false)} />}
       {keysOpen && <Keys onClose={() => setKeysOpen(false)} />}
       {vqOpen && <VerifyQueue pool={list} onClose={() => setVqOpen(false)} />}
       {/* có câu đang tick ⇒ lô chỉ lấy các câu đó; không tick ⇒ lấy danh sách đang lọc */}

@@ -24,12 +24,18 @@ assert.deepEqual(r.kinds.get('b'), ['dup']);
 assert.deepEqual(r.kinds.get('c'), ['noid', 'nosol']);
 assert.equal(r.kinds.has('d'), false);
 assert.equal(r.kinds.has('f'), false);
-assert.deepEqual(r.count, { dup: 2, noid: 1, nosol: 1 });
+assert.deepEqual(r.count, { fix: 0, err: 0, ctl: 0, ans: 0, dup: 2, noid: 1, warn: 0, nosol: 1 });
 assert.equal(r.total, 3);
 assert.equal(triageOk(r, 'c', 'all'), true);
 assert.equal(triageOk(r, 'c', 'dup'), false);
 assert.equal(triageOk(r, 'c', 'nosol'), true);
 assert.equal(triageOk(r, 'd', 'all'), false);
+
+// việc thêm từ màn Câu hỏi: xếp việc nặng trước, một câu nhiều việc vẫn đếm một lần trong tổng
+const rm = triage(qs, { noId: () => false, dupKey: () => null, decided: () => false, hasSolution: (l) => l !== '', more: (q) => (q.uid === 'c' ? ['err', 'warn'] : q.uid === 'a' ? ['fix'] : []) });
+assert.deepEqual(rm.kinds.get('c'), ['err', 'warn', 'nosol']);
+assert.equal(rm.total, 2);
+assert.equal(triageOk(rm, 'a', 'fix'), true);
 
 // nhóm 3 câu: một cặp đã kết luận, hai cặp còn lại vẫn trùng ⇒ cả ba vẫn cần xem
 const r3 = triage([{ uid: 'x', latex: 's' }, { uid: 'y', latex: 's' }, { uid: 'z', latex: 's' }], {

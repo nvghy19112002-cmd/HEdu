@@ -7,7 +7,7 @@ import { ZoomIndicator } from './components/ZoomControl';
 import { startZoom } from './lib/zoom';
 import { darkNow, setLook, subscribeLook } from './lib/theme';
 import { FileDialog } from './components/FileDialog';
-import { IcBank, IcEdit, IcHome, IcImport, IcLibrary, IcMoon, IcPlay, IcScan, IcSearch, IcShapes, IcCompass, IcSliders, IcSun, IcTex, IcTodo, IcTrash, IcTree } from './components/Icons';
+import { IcBank, IcEdit, IcHome, IcImport, IcLibrary, IcMoon, IcPlay, IcScan, IcSearch, IcShapes, IcCompass, IcSliders, IcSun, IcTex, IcTrash, IcTree } from './components/Icons';
 import { isCtxKey, toggleCtx } from './lib/ctxcol';
 import { featureOn, type FeatureKey } from './lib/features';
 import type { BootResult } from './lib/store';
@@ -26,7 +26,6 @@ import { CurriculumScreen } from './screens/Curriculum';
 import { SystemScreen } from './screens/System';
 import { TrashScreen } from './screens/Trash';
 import { VeHinhScreen } from './screens/VeHinh';
-import { HealthScreen } from './screens/Health';
 import { loadDecisions, trashCount, useDecisions } from './lib/dupdecisions';
 import { loadIdReview } from './lib/idreview';
 import { loadQHistory } from './lib/qhistory';
@@ -44,7 +43,7 @@ const NAV: { label: string; items: NavItem[] }[] = [
   { label: '', items: [{ s: 'home', label: 'Trang chính', Icon: IcHome }] },
   { label: 'Ngân hàng', items: [
     { s: 'bank', label: 'Câu hỏi', Icon: IcBank, also: 'editor' }, { s: 'khohinh', label: 'Hình TikZ', Icon: IcShapes }, { s: 'vehinh', label: 'Vẽ hình', Icon: IcCompass },
-    { s: 'health', label: 'Cần xử lí', Icon: IcTodo }, { s: 'curriculum', label: 'Chương trình', Icon: IcTree }] },
+    { s: 'curriculum', label: 'Chương trình', Icon: IcTree }] },
   { label: 'Đưa đề vào', items: [{ s: 'import', label: 'Nhập đề', Icon: IcImport }, { s: 'docde', label: 'Đọc đề', Icon: IcScan }, { s: 'tex', label: 'Soạn TeX', Icon: IcTex }] },
   { label: 'Đề thi', items: [
     { s: 'examlib', label: 'Thư viện đề', Icon: IcLibrary }, { s: 'exam', label: 'Soạn đề', Icon: IcEdit, feature: 'exam' }, { s: 'slides', label: 'Trình chiếu', Icon: IcPlay }] },
@@ -177,7 +176,6 @@ function Frame({ screen, nav }: { screen: Screen; nav: Nav }) {
         {screen === 'khohinh' && <KhoHinhScreen />}
         {screen === 'vehinh' && <VeHinhScreen />}
         {screen === 'trash' && <TrashScreen />}
-        {screen === 'health' && <HealthScreen />}
         {screen === 'system' && <SystemScreen />}
         {screen === 'slides' && <SlidesScreen />}
       </main>

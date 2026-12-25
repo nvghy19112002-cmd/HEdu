@@ -1,9 +1,12 @@
 // Đầu màn Câu hỏi: đang ở mục nào, bao nhiêu câu, đã duyệt tới đâu, sang mục trước hoặc mục kế; có câu đang chọn thì chỗ này thành thanh thao tác.
 import type { ReactNode } from 'react';
 import { tocTitle, type TocNode } from '../lib/banktree';
-import { TRIAGE_KINDS, TRIAGE_LABEL, type TriageKind, type TriageResult } from '../lib/banktriage';
+import { TRIAGE_HINT, TRIAGE_KINDS, TRIAGE_LABEL, type TriageKind, type TriageResult } from '../lib/banktriage';
 import { Down, Menu, nf } from './BankDrop';
 import { IcChev, IcPlus, IcStar } from './Icons';
+
+/** các loại phải đọc kĩ từng câu mới biết */
+const CHECKED: ReadonlySet<TriageKind> = new Set<TriageKind>(['err', 'ctl', 'ans', 'warn']);
 
 /** Một dòng trong menu: chữ bên trái, số bên phải. */
 export function Item({ onClick, n, title, danger, disabled, on, children }: { onClick(): void; n?: ReactNode; title?: string; danger?: boolean; disabled?: boolean; on?: boolean; children: ReactNode }) {
@@ -33,6 +36,8 @@ export interface BankHeadProps {
   tri: TriageResult;
   triF: TriageKind | 'all' | null;
   onTri(k: TriageKind | 'all' | null): void;
+  /** mở hộp duyệt mọi câu đã có ID */
+  onApproveAll(): void;
   tools: ReactNode;
   onImport(): void;
   onNew(): void;
@@ -66,11 +71,13 @@ export function BankHead(p: BankHeadProps) {
       </div>
       {p.selbar ?? <>
         {(p.prev || p.next) && <span className="ch-pn" role="group" aria-label="Sang mục trước, mục kế">{step(p.prev, false)}{step(p.next, true)}</span>}
-        <Menu name="Cần xử lí" className={`ch-btn ch-tri${triF ? ' on' : ''}`} title="Câu trùng nội dung, chưa có ID, thiếu lời giải; đếm trên toàn kho"
-          label={<><i aria-hidden="true" className={tri.total ? undefined : 'zero'} />{triF && triF !== 'all' ? TRIAGE_LABEL[triF] : 'Cần xử lí'} <b>{nf.format(triF && triF !== 'all' ? tri.count[triF] : tri.total)}{tri.pending ? '…' : ''}</b><Down /></>}>
+        <Menu name="Cần xử lí" className={`ch-btn ch-tri${triF ? ' on' : ''}`} title="Câu lỗi, thiếu đáp án, trùng, chưa có ID, thiếu lời giải; đếm trên toàn kho"
+          label={<><i aria-hidden="true" className={tri.total ? undefined : 'zero'} />{triF && triF !== 'all' ? TRIAGE_LABEL[triF] : 'Cần xử lí'} <b>{nf.format(triF && triF !== 'all' ? tri.count[triF] : tri.total)}{tri.pending || tri.checking ? '…' : ''}</b><Down /></>}>
           <Item on={triF === 'all'} onClick={() => p.onTri('all')} n={nf.format(tri.total)}>Tất cả việc cần xử lí</Item>
-          {TRIAGE_KINDS.map((k) => <Item key={k} on={triF === k} disabled={tri.count[k] === 0} onClick={() => p.onTri(k)} n={k === 'dup' && tri.pending ? 'đang so…' : nf.format(tri.count[k])}>{TRIAGE_LABEL[k]}</Item>)}
-          {triF && <><hr /><Item onClick={() => p.onTri(null)}>Bỏ lọc Cần xử lí</Item></>}
+          {TRIAGE_KINDS.map((k) => <Item key={k} on={triF === k} disabled={tri.count[k] === 0} onClick={() => p.onTri(k)} title={TRIAGE_HINT[k]} n={k === 'dup' && tri.pending ? 'đang so…' : tri.checking && CHECKED.has(k) ? 'đang kiểm…' : nf.format(tri.count[k])}>{TRIAGE_LABEL[k]}</Item>)}
+          <hr />
+          {triF && <Item onClick={() => p.onTri(null)}>Bỏ lọc Cần xử lí</Item>}
+          <Item onClick={p.onApproveAll} title="Đặt “Đã duyệt” và xác minh dạng, mức độ cho mọi câu đã có ID; xem trước số câu rồi mới ghi">Duyệt mọi câu đã có ID…</Item>
         </Menu>
         <Menu label={<>Công cụ<Down /></>}>{p.tools}</Menu>
         <button type="button" className="ch-btn" onClick={p.onImport}>Nhập đề</button>

@@ -1,10 +1,16 @@
 // Nút "Cần xử lí · n" ở Ngân hàng: gom các câu cần thầy/cô xem lại vào một chỗ.
-// Ba loại: trùng nội dung (giống hệt đề + phương án + đáp án + hình), chưa có ID, thiếu lời giải.
+// Trang chính chỉ cần ba loại nhẹ (trùng nội dung, chưa có ID, thiếu lời giải); màn Câu hỏi thêm câu đánh dấu Cần sửa và phần kiểm nội dung.
 // Hàm thuần — mọi phép kiểm được truyền vào để test không cần kho thật.
 
-export type TriageKind = 'dup' | 'noid' | 'nosol';
-export const TRIAGE_KINDS: readonly TriageKind[] = ['dup', 'noid', 'nosol'];
-export const TRIAGE_LABEL: Record<TriageKind, string> = { dup: 'Trùng nội dung', noid: 'Chưa có ID', nosol: 'Thiếu lời giải' };
+export type TriageKind = 'fix' | 'err' | 'ctl' | 'ans' | 'dup' | 'noid' | 'warn' | 'nosol';
+/** Thứ tự hiện trong menu: việc nặng trước. */
+export const TRIAGE_KINDS: readonly TriageKind[] = ['fix', 'err', 'ctl', 'ans', 'dup', 'noid', 'warn', 'nosol'];
+export const TRIAGE_LABEL: Record<TriageKind, string> = { fix: 'Đã đánh dấu Cần sửa', err: 'Công thức không hiện được', ctl: 'Có ký tự ẩn', ans: 'Không đọc chắc được đáp án', dup: 'Trùng nội dung', noid: 'Chưa có ID', warn: 'Có cảnh báo khi kiểm câu', nosol: 'Thiếu lời giải' };
+export const TRIAGE_HINT: Record<TriageKind, string> = {
+  fix: 'Bạn đã đánh dấu có lỗi, chưa đưa vào đề được', err: 'Ngoặc lệch hoặc lệnh sai, nên sửa mã', ctl: 'Làm TeX báo lỗi, chưa đưa vào đề được',
+  ans: 'Thiếu hoặc thừa đáp án đúng; tạo đề cần có đáp án', dup: 'Giống nhau nguyên văn, nên giữ lại một câu', noid: 'Chưa rõ thuộc bài nào nên chưa lấy vào đề được',
+  warn: 'Đáng ngờ nhưng vẫn dùng được, nên xem lại', nosol: 'Vẫn dùng được, nhưng bản có lời giải sẽ trống',
+};
 
 export interface TriageQ { uid: string; latex: string }
 export interface TriageOpts<Q extends TriageQ> {
@@ -15,6 +21,8 @@ export interface TriageOpts<Q extends TriageQ> {
   /** hai câu đã được thầy/cô kết luận "không trùng" hoặc "biến thể hợp lệ" (quyết định còn hiệu lực) */
   decided(a: Q, b: Q): boolean;
   hasSolution(latex: string): boolean;
+  /** việc khác của câu (màn Câu hỏi: Cần sửa, kiểm nội dung) */
+  more?(q: Q): readonly TriageKind[];
 }
 export interface TriageResult {
   /** uid → các loại việc cần xử lí (chỉ chứa câu có ít nhất một loại) */
@@ -24,6 +32,8 @@ export interface TriageResult {
   total: number;
   /** còn đang so câu trùng ở phía sau: số "trùng" và tổng chưa đủ */
   pending?: boolean;
+  /** còn đang kiểm nội dung (công thức, ký tự ẩn, đáp án, cảnh báo) */
+  checking?: boolean;
 }
 
 /** Một lượt O(N) (+ so cặp trong từng nhóm cùng khoá, nhóm thường rất nhỏ). */
@@ -46,12 +56,13 @@ export function triage<Q extends TriageQ>(qs: readonly Q[], o: TriageOpts<Q>): T
     }
   }
   const kinds = new Map<string, TriageKind[]>();
-  const count: Record<TriageKind, number> = { dup: 0, noid: 0, nosol: 0 };
+  const count = Object.fromEntries(TRIAGE_KINDS.map((k) => [k, 0])) as Record<TriageKind, number>;
   for (const q of qs) {
     const ks: TriageKind[] = [];
     if (dup.has(q.uid)) ks.push('dup');
     if (o.noId(q)) ks.push('noid');
     if (!o.hasSolution(q.latex)) ks.push('nosol');
+    if (o.more) { ks.push(...o.more(q)); if (ks.length > 1) ks.sort((a, b) => TRIAGE_KINDS.indexOf(a) - TRIAGE_KINDS.indexOf(b)); }
     if (!ks.length) continue;
     for (const k of ks) count[k]++;
     kinds.set(q.uid, ks);

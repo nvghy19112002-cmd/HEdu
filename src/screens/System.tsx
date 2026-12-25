@@ -238,7 +238,7 @@ export function SystemScreen() {
 
     const aiReady = !!aiInfo?.active && aiPrefs.consent;
     add('ai', aiReady ? 'on' : 'tin', 'AI Gemini', !desktop ? 'Chỉ dùng được trong bản cài trên Windows.' : aiReady ? `${aiText}.` : aiInfo?.active ? 'Đã có khoá nhưng chưa cho phép gửi câu hỏi. Không bắt buộc dùng.' : 'Chưa thiết lập. Không bắt buộc dùng.', act('Mở AI Gemini', () => open('ai', 'AI (Gemini)')));
-    add('health', 'tin', 'Sức khoẻ ngân hàng', 'Quét mọi câu để tìm lỗi công thức, đáp án, phân loại. Chỉ đọc, không sửa gì.', act('Mở Sức khoẻ', () => go({ screen: 'health' })));
+    add('health', 'tin', 'Câu cần xử lí', 'Câu lỗi công thức, thiếu đáp án, trùng, chưa có ID hoặc thiếu lời giải.', act('Xem câu cần xử lí', () => go({ screen: 'bank', triage: 'all' })));
     return rows;
   };
   const items = is('overview') ? overview() : [];

@@ -178,3 +178,8 @@ button.ch-tb:hover, .ch-tb[aria-expanded="true"] { background: var(--hover); }
 .ch.is-nar .ch-head { flex-wrap: wrap; } .ch.is-nar .ch-ti { flex-basis: 100%; }
 @media (max-width: 760px) { .ch { height: auto; flex: 1; min-height: 0; padding: 8px; } .ch-ti h1 { font-size: 18px; line-height: 24px; white-space: normal; } }
 @media (prefers-reduced-motion: reduce) { :is(.ch, .ch-dd, .ch-keys), :is(.ch, .ch-dd) * { transition: none !important; animation: none !important; } }
+
+/* ---------- Hộp duyệt mọi câu đã có ID (mở từ nút Cần xử lí) ---------- */
+.ch-ap { margin: 12px 0; } .ch-ap > div { display: flex; justify-content: space-between; gap: 16px; padding: 7px 0; border-bottom: 1px solid var(--line-3); } .ch-ap dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ch-apk { display: flex; align-items: center; gap: 8px; } .ch-apk input { width: 16px; height: 16px; margin: 0; accent-color: var(--pri); }
+.ch-aper { margin: 12px 0 0; padding: 9px 12px; border-radius: 10px; background: var(--danger-soft); color: var(--danger); }
