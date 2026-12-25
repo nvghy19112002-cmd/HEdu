@@ -93,7 +93,7 @@
 .nd-side :is(.tex-batch, .pkg-panel) { padding: 0; border: 0; background: none; } .nd-side .pkg-head h2, .tex-batch-h b { font: 600 15px/20px var(--f-ui); }
 .nd-recent { list-style: none; margin: 0; padding: 0; } .nd-recent li { padding: 8px 0; border-top: 1px solid var(--line); }
 .nd-recent b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 400; } .nd-recent small { font-size: 12.5px; color: var(--ink-2); }
-.nd-recent button { display: block; width: calc(100% + 16px); margin: -4px -8px; padding: 4px 8px; border: 0; border-radius: 8px; background: none; color: inherit; text-align: left; } .nd-recent button:hover { background: var(--hover); } .nd-recent button b { color: var(--pri); }
+.nd-recent button { display: block; width: calc(100% + 16px); margin: -4px -8px; padding: 4px 8px; border: 0; border-radius: 8px; background: none; color: inherit; text-align: left; } .nd-recent button:hover { background: var(--hover); } .nd-recent button b { color: var(--pri-ink); }
 .nd-result { padding: 20px 24px; } .nd-result .panel { max-width: 1000px; padding: 0; border: 0; box-shadow: none; } .nd-result > .note { margin-bottom: 16px; }
 
 @media (max-width: 1240px) { .nd-steps { display: none; } .nd-side { flex-basis: 290px; } }

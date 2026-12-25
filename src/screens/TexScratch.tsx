@@ -343,7 +343,7 @@ export function TexScratchScreen() {
       latest.current = h.text; setText(h.text);
       ed.current?.reset(KEY, h.text);
       await flush();
-      toast(`Đã mở “${nameOf(r.ix, r.id)}” ở bàn nháp mới. Thêm khung \\begin{ex}…\\end{ex} cho từng câu, rồi chép lại vào đề.`);
+      toast(`Đã mở “${nameOf(r.ix, r.id)}” ở bàn nháp mới.${/\\begin\{ex\}/.test(h.text) ? '' : ' Thêm khung \\begin{ex}…\\end{ex} cho từng câu, rồi chép lại vào đề.'}`);
     })();
   }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
   const renameCurrent = async (name: string) => {
