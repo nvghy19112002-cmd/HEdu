@@ -49,5 +49,7 @@ const np = noiPhan({ ...pn, pages: [pg(1, 'de'), pg(2, 'de'), T(3, 'b.pdf', 'de'
 ok(np.map((x) => x.phan).join() === 'I,I,I,II,', 'trang không in lại tiêu đề phần ⇒ theo phần trang trước; sang đề khác thì để trống');
 ok(noiPhan({ ...pn, pages: [pg(1, 'de')], boCuc: { chot: false, khung: [k('a', 1, 'cau', 'I', '6'), k('b', 1, 'cau', '', '1', [500, 0, 600, 100])] } })[1].phan === '', 'số câu lùi về 1 mà không có tiêu đề ⇒ không đoán phần');
 
+const vat = (cuoi: string, dau: string) => { const kk = (page: number, cau: string, y: number): Khung => ({ id: page + '-' + y, page, loai: 'cau', phan: 'IV', cau, box: [y, 50, y + 50, 950] }); return JSON.stringify(chiaLoNoi([1, 2, 3, 4].map((n) => ({ n, file: 'a.pdf', no: n, kieu: 'de' as const, trangThai: 'xong' as const })), [kk(3, '9', 100), kk(3, cuoi, 800), kk(4, dau, 30), kk(4, '3', 300)])); };
+ok(vat('1', '1') === '[[1,2,3,4]]' && vat('1', '') === '[[1,2,3,4]]' && vat('1', '2') === '[[1,2,3],[4]]', 'AI quên đánh dấu vắt trang: đầu trang sau cùng số câu (hoặc không có số) thì vẫn đi chung lô');
 if (fail) process.exit(1);
 console.log('docde/project: đạt hết.');

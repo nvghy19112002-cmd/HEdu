@@ -91,6 +91,8 @@ export function checkCau(tex: string, dang: OcrCau['dang']): string[] {
   if (want && !want.test(t)) e.push(dang === 'tln' ? 'đáp số \\shortans sai khuôn (≤ 4 ký tự: số, "-", ",")' : 'thiếu lệnh phương án đúng dạng');
   if (dang === 'tn' && (t.match(/\\True/g) ?? []).length > 1) e.push('trắc nghiệm có hơn một \\True');
   if (/\{\s*[^{}\s][^{}]*\\True/.test(t)) e.push('\\True không đứng đầu nhóm');
+  if (/\\(?:heva|hoac)(?![A-Za-z])(?!\s*\{)/.test(t)) e.push('\\heva hoặc \\hoac có chữ lạ chen trước ngoặc {');
+  if ((t.replace(/(?<!\\)%[^\n]*/g, '').match(/(?<!\\)\$/g) ?? []).length % 2) e.push('lẻ một dấu $');
   if (/\\includegraphics|\\usepackage|\\documentclass|\\frac(?![a-z])/.test(t)) e.push('có lệnh bị cấm (\\includegraphics, \\usepackage, \\frac…)');
   return e;
 }
@@ -99,17 +101,21 @@ export function checkCau(tex: string, dang: OcrCau['dang']): string[] {
 export function parseTrang(text: string): OcrTrang {
   const v = JSON.parse(text) as { trang_co_de?: unknown; cau?: unknown; cau_dang_do?: unknown };
   if (typeof v.trang_co_de !== 'boolean' || !Array.isArray(v.cau)) throw new Error('Khuôn kết quả không đúng.');
-  const cau = v.cau.map((c: Record<string, unknown>): OcrCau => {
+  const cuoi = v.cau.length - 1;
+  const cau = v.cau.map((c: Record<string, unknown>, i: number): OcrCau => {
     const dang = (['tn', 'ds', 'tln', 'tl'] as const).find((x) => x === c.dang) ?? 'tl';
-    // AI tự nhận không thấy khoá in mà vẫn đặt \True ⇒ nó tự giải: gỡ đi.
-    const tuGiai = /^kh[oô]ng/i.test(String(c.dau_khoa ?? '').trim().normalize('NFC'));
-    const tex = typeof c.tex !== 'string' ? '' : tuGiai ? c.tex.replace(/\\True(?![A-Za-z])[ \t]*/g, '') : c.tex;
+    // AI tự nhận không thấy khoá in (hoặc bỏ trống) mà vẫn đặt \True, điền đáp số ⇒ nó tự giải: gỡ đi. Bảng đáp án thì bước Gắn khoá đọc riêng.
+    const tuGiai = /^$|^kh[oô]ng|b[aả]ng/i.test(String(c.dau_khoa ?? '').trim().normalize('NFC'));
+    const tex = typeof c.tex !== 'string' ? '' : tuGiai ? c.tex.replace(/\\True(?![A-Za-z])[ \t]*/g, '').replace(/(\\shortans(?:\[[^\]]*\])?)\{[^{}]*(?:\{,\}[^{}]*)?\}/g, '$1{}') : c.tex;
     const hinh = Array.isArray(c.hinh) ? c.hinh.filter((b): b is [number, number, number, number] =>
       Array.isArray(b) && b.length === 4 && b.every((n) => Number.isInteger(n) && n >= 0 && n <= 1000) && b[0] < b[2] && b[1] < b[3]) : [];
     const cx = Array.isArray(c.can_xac_minh) ? c.can_xac_minh.filter((s): s is string => typeof s === 'string') : [];
     const phan = (['I', 'II', 'III', 'IV'] as const).find((x) => x === c.phan) ?? '';
+    if (i === cuoi && v.cau_dang_do === true) cx.push('Câu này có thể chưa hết, phần sau nằm ở trang kế.');
     // AI đôi khi viết \$...\$ quanh công thức; đô la thật thì bên trong không có lệnh toán.
-    const texSua = tex.replace(/\\\$([^$\n]*?\\[A-Za-z][^$\n]*?)\\\$/g, (_, x: string) => '$' + x + '$');
+    const texSua = tex.replace(/\\\$([^$\n]*?\\[A-Za-z][^$\n]*?)\\\$/g, (_, x: string) => '$' + x + '$')
+      // mốc hình viết lệch (%%HINH-4===) hoặc nằm giữa dòng (là chú thích nên nuốt chữ phía sau) ⇒ mốc đúng, một dòng riêng
+      .replace(/[ \t]*\n?[ \t]*%{2,}[ \t]*HINH-(\d+)[ \t%=]*\n?[ \t]*/g, '\n  %%%HINH-$1%%%\n  ').replace(/(%%%HINH-\d+%%%\n)[ \t]*\n/g, '$1');
     return { soNguon: String(c.so_nguon ?? ''), phan, dang, tex: texSua, hinh, canXacMinh: cx, loi: checkCau(texSua, dang) };
   });
   return { coDe: v.trang_co_de, cau: v.trang_co_de ? cau : [], dangDo: v.cau_dang_do === true };

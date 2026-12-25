@@ -23,5 +23,6 @@ ok(n('$\\$5$ và \\(\\left|\\dfrac{1}{x}\\right|\\)').changes.length === 0, '\\$
 ok(n('\\[ \\lim\\limits_{x\\to 0}(\\dfrac{\\sin x}{x}) \\]').tex.includes('\\left(\\dfrac{\\sin x}{x}\\right)'), 'toán hiển thị \\[ \\] cũng chuẩn hoá');
 ok(n('Không có gì').changes.length === 0, 'không có gì để sửa ⇒ danh sách rỗng');
 
+ok(n('{là $\\heva{&x>0\\\\ &y>0.}}$}').tex === '{là $\\heva{&x>0\\\\ &y>0.}$}' && n('{$\\{1;2\\}$}').changes.length === 0 && n('$\\dfrac{1}{2}$').changes.length === 0, 'thừa một } trước $ ⇒ bỏ; công thức cân thì để nguyên');
 if (fail) process.exit(1);
 console.log('ocrnorm: đạt hết.');

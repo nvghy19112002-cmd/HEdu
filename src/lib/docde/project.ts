@@ -171,10 +171,13 @@ export function loiNhanLo(p: Project, lo: number[], duoiLoTruoc: string): string
 
 /** Như chiaLo nhưng không cắt ngang câu vắt trang: trang cuối lô còn câu vắt ⇒ kéo trang kế vào lô (tối đa 4 trang). */
 export function chiaLoNoi(pages: Trang[], khung: Khung[], size = 3): number[][] {
+  const cauTrang = (n: number) => khung.filter((k) => k.page === n && k.loai === 'cau').sort((a, b) => a.box[0] - b.box[0]);
+  // AI quên đánh dấu vắt trang: khung đầu trang sau không có số, hoặc trùng số với câu cuối trang này
+  const noi = (a: number, b: number) => { const x = cauTrang(a).pop(), y = cauTrang(b)[0]; return !!x && !!y && (!y.cau || (y.cau === x.cau && y.phan === x.phan)); };
   const los = chiaLo(pages, size), nh = nhomTrang(pages);
   for (let i = 0; i < los.length - 1; i++) {
     const last = los[i][los[i].length - 1];
-    if (los[i].length < 4 && los[i + 1].length && nh.get(last) === nh.get(los[i + 1][0]) && khung.some((k) => k.page === last && k.loai === 'cau' && k.vatTrang)) los[i].push(los[i + 1].shift()!);
+    if (los[i].length < 4 && los[i + 1].length && nh.get(last) === nh.get(los[i + 1][0]) && (noi(last, los[i + 1][0]) || cauTrang(last).some((k) => k.vatTrang))) los[i].push(los[i + 1].shift()!);
   }
   return los.filter((l) => l.length);
 }

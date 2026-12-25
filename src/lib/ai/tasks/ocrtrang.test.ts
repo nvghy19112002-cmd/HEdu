@@ -27,11 +27,19 @@ const tln = String.raw`\begin{ex}
 ok(checkCau(tln, 'tln').length === 0 && checkCau(tln.replace('-1,5', '-12,5'), 'tln').length === 1 && checkCau(tln.replace('-1,5', ''), 'tln').length === 0, '\\shortans ≤ 4 ký tự, rỗng được');
 
 const r = parseTrang(JSON.stringify({ trang_co_de: true, cau: [{ so_nguon: '3', dang: 'tn', tex: tn, hinh: [[100, 50, 300, 400], [5, 5, 1, 1], [0, 0, 2000, 10]], can_xac_minh: ['PA D: -2 hay -3?'] }], cau_dang_do: true }));
-ok(r.coDe && r.cau.length === 1 && r.cau[0].hinh.length === 1 && r.cau[0].canXacMinh.length === 1 && r.dangDo, 'đọc JSON; bỏ toạ độ hình sai thang/ngược');
+ok(r.coDe && r.cau.length === 1 && r.cau[0].hinh.length === 1 && r.cau[0].canXacMinh.length === 2 && r.dangDo, 'đọc JSON; bỏ toạ độ hình sai thang/ngược');
 ok(parseTrang('{"trang_co_de":false,"cau":[{"so_nguon":"1","dang":"tn","tex":"x"}]}').cau.length === 0, 'trang không có đề ⇒ không lấy câu nào');
 const mot = (dau_khoa: string, tex: string) => parseTrang(JSON.stringify({ trang_co_de: true, cau: [{ so_nguon: '1', dang: 'tn', dau_khoa, tex }] })).cau[0].tex;
 ok(mot('khong', '{\\True $1$}') === '{$1$}' && mot('gach chan B', '{\\True $1$}') === '{\\True $1$}', 'không thấy khoá in mà vẫn đặt \\True ⇒ gỡ; có dấu khoá ⇒ giữ');
 ok(mot('khong', 'hệ \\$\\heva{&x>0\\\\&y>0}\\$, giá 5\\$ và 7\\$') === 'hệ $\\heva{&x>0\\\\&y>0}$, giá 5\\$ và 7\\$', '\\$ quanh công thức ⇒ $; đô la thật giữ nguyên');
+ok(mot('', '{\\True $1$}') === '{$1$}' && mot('bang dap an', '{\\True $1$}') === '{$1$}', 'bỏ trống dau_khoa, hoặc lấy từ bảng đáp án ⇒ gỡ \\True (bảng do bước Gắn khoá đọc)');
+ok(mot('khong', 'Tính $x$.\n  \\shortans{-6}') === 'Tính $x$.\n  \\shortans{}' && mot('in dap so canh cau', '\\shortans{-6}') === '\\shortans{-6}', 'không thấy khoá in mà vẫn điền đáp số ⇒ để trống');
+ok(['%%HINH-4===', '%%HINH-4%%', '%%%HINH-4%%%'].every((m) => mot('khong', '  Đề.\n  ' + m + '\n  Hỏi gì?') === '  Đề.\n  %%%HINH-4%%%\n  Hỏi gì?'), 'mốc hình viết lệch dấu ⇒ đưa về đúng mốc');
+ok(mot('khong', 'hình bên %%%HINH-1%%% (phần trắng)?') === 'hình bên\n  %%%HINH-1%%%\n  (phần trắng)?' && mot('khong', '{%%%HINH-2%%%}') === '{\n  %%%HINH-2%%%\n  }', 'mốc hình viết giữa dòng ⇒ tách dòng riêng, không nuốt chữ và ngoặc phía sau');
+ok(checkCau(tn.replace('$(-2;2)$', '$\\heva storyline{x>0\\\\ y>0}$'), 'tn').some((e) => e.includes('heva')) && checkCau(tn.replace('$(-2;2)$', '$\\heva{&x>0\\\\ &y>0}$'), 'tn').length === 0, '\\heva kèm chữ rác ⇒ báo');
+ok(checkCau(tn.replace('{$(-2;2)$}', '{$(-2;2)}'), 'tn').some((e) => e.includes('$')) && checkCau(tn.replace('{$(-2;2)$}', '{5\\$} % giá $'), 'tn').length === 0, 'lẻ dấu $ ⇒ báo; \\$ và chú thích không tính');
+const dd = (d: boolean) => parseTrang(JSON.stringify({ trang_co_de: true, cau: [1, 2].map((n) => ({ so_nguon: String(n), dang: 'tn', dau_khoa: 'khong', tex: tn })), cau_dang_do: d })).cau.map((c) => c.canXacMinh.length).join();
+ok(dd(true) === '0,1' && dd(false) === '0,0', 'AI báo câu cuối còn dở ⇒ vào Cần xác minh');
 let threw = false; try { parseTrang('{"cau":1}'); } catch { threw = true; }
 ok(threw, 'khuôn sai ⇒ ném lỗi cho riêng trang đó');
 const j = ocrJob('j1', 'gemini-3.8-flash', [{ id: 'p1', mime: 'image/png', dataB64: 'AAAA' }]);
