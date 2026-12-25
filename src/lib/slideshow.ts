@@ -75,8 +75,10 @@ export function answerText(p: Pick<ParsedQuestion, 'type' | 'options' | 'shortAn
   if (p.type === 'ds') return p.options.map((o) => (o.correct ? 'Đ' : 'S')).join(' ') || null;
   return p.type === 'tln' ? p.shortAnswer?.trim() || null : null;
 }
-/** Hệ số cỡ chữ của slide theo độ dài câu: câu ngắn giữ cỡ to (1), câu dài thu dần, không dưới 0,55; dài hơn nữa thì cuộn. */
-export function slideFit(p: Pick<ParsedQuestion, 'stem' | 'options'>): number {
-  const len = [p.stem, ...p.options.map((o) => o.text)].join(' ').replace(/\\begin\{(tikzpicture|tabvar)\}[\s\S]*?\\end\{\1\}/g, '').replace(/\\[a-zA-Z]+|[{}$\\]/g, '').replace(/\s+/g, ' ').length;
-  return Math.round(Math.max(0.55, Math.min(1, Math.sqrt(300 / Math.max(1, len)))) * 100) / 100;
+/** Cỡ chữ nhỏ nhất (so với cỡ gốc) mà cuối lớp còn đọc được; câu dài hơn nữa thì cuộn. */
+export const FIT_MIN = 0.6;
+/** Cỡ chữ lớn nhất còn vừa khung, dò theo nấc 0,05 từ 1 xuống FIT_MIN; `fits(z)` đo thật trên màn hình. */
+export function bestFit(fits: (z: number) => boolean): number {
+  for (let z = 100; z > FIT_MIN * 100; z -= 5) if (fits(z / 100)) return z / 100;
+  return FIT_MIN;
 }
