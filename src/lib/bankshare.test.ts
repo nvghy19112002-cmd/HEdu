@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import { buildPack, choiceOf, counts, locate, markOf, merge, nextBase, parsePack, plan, type Choice, type SharePack } from './bankshare';
-import { _resetReview, getRec } from './idreview';
+import { _resetReview, commitRecs, effectiveOf, getRec, makeRec } from './idreview';
 import { loadQHistory, versionsOf } from './qhistory';
 import { parseBase } from './sharebase';
 import { receivePack } from './sharerun';
 import { getState, initStore, type Persistence } from './store';
+import { indexOf } from './taxonomy';
+import { taxRevision } from './taxpath';
 import type { Question, Taxonomy } from './types';
 
 const t = async (name: string, f: () => void | Promise<void>) => { await f(); console.log('  ✓ ' + name); };
@@ -128,8 +130,21 @@ await t('nhận gói: ghi đủ, bản cũ vào Lịch sử, nhận lại lần 
   assert.equal(versionsOf('upd')[0].latex, ex('U0'));
   assert.equal(JSON.parse(disk).questions.length, mine.length + 3);
   assert.ok(getRec('chuaid')?.unclassified && getRec('chuaid')?.lop === 11, 'câu chưa có ID vẫn là chưa có ID');
+  assert.equal(getRec('upd'), undefined, 'câu cập nhật đã có chỗ trong cây thì không bị đánh dấu chưa có ID');
   const again = counts(plan(pack, getState().questions, tax, parseBase(mem.get('hedu.sharebase.v1')!)));
   assert.deepEqual([again.new, again.update], [0, 0]);
+});
+
+await t('câu đang ở mục "Chưa có ID" được cập nhật thì vẫn ở mục đó, giữ lớp; mức độ phải xác minh lại vì nội dung đã đổi', async () => {
+  await open(mine);
+  mem.set('hedu.sharebase.v1', JSON.stringify({ v: 1, b: Object.fromEntries(base) }));
+  const taxRev = taxRevision(tax), ctx = { ix: indexOf(tax), taxRev }, cua = () => getState().questions.find((x) => x.uid === 'upd')!;
+  assert.ok(await commitRecs([['upd', makeRec(cua(), { form: 'chua', level: 'gv', src: 'tay', taxRev, unclassified: true, lop: 11, orig: '2H1N1-1' })]]));
+  const pack = read(theirs), cu = cua().latex;
+  const r = await receivePack(pack, plan(pack, getState().questions, tax, base), none, tax, async () => ({ ok: true, taken: true }));
+  assert.ok(r.ok && r.updated === 1 && cua().latex !== cu);
+  const e = effectiveOf(cua(), getRec('upd'), ctx);
+  assert.deepEqual([e.unclassified, e.form, e.level, e.rec?.lop, e.rec?.orig], [true, 'chua', 'chua', 11, '2H1N1-1']);
 });
 
 await t('không tạo được điểm khôi phục, ghi lỗi, hoặc kho vừa đổi ⇒ kho không đổi', async () => {
