@@ -94,3 +94,10 @@ export function recordVersion(uid: string, old: string, at = Date.now()): void {
 }
 export const versionsOf = (uid: string): QVersion[] => [...(hist.get(uid) ?? [])].reverse();
 export const onQHistory = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
+/** Ghi ngay lịch sử đang chờ; false nếu không ghi được. */
+export async function flushQHistory(): Promise<boolean> {
+  if (timer !== null) { window.clearTimeout(timer); timer = null; }
+  if (!backend) return false;
+  trimTotal(hist);
+  try { await backend.save(serialize(hist)); return true; } catch { return false; }
+}

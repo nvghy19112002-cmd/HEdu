@@ -354,6 +354,27 @@ export async function restoreManyEx(qs: readonly Question[]): Promise<RestoreMan
   return { ok: false, total, restored: [], existing };
 }
 
+/**
+ * Ghi kết quả nhận gói chia sẻ (sharerun.ts): thêm câu mới và thay câu có cập nhật trong MỘT lần cập nhật + MỘT lần ghi.
+ * Câu sắp thay đã khác lúc xem trước, hoặc uid mới đã có ⇒ 'changed', không làm gì. Ghi lỗi ⇒ hoàn lại đúng các câu lô này đã đụng.
+ */
+export async function applyMerge(adds: readonly Question[], updates: readonly { old: Question; now: Question }[]): Promise<'ok' | 'changed' | 'failed'> {
+  if (!writable) return 'failed';
+  const cur = new Map(state.questions.map((q) => [q.uid, q]));
+  if (updates.some((u) => cur.get(u.old.uid) !== u.old) || adds.some((q) => cur.has(q.uid))) return 'changed';
+  if (!adds.length && !updates.length) return 'ok';
+  const to = new Map(updates.map((u) => [u.old, u.now]));
+  const back = new Map(updates.map((u) => [u.now, u.old]));
+  const added = new Set(adds);
+  let next = state.nextSeq;
+  for (const q of adds) next = Math.max(next, q.seq + 1);
+  set({ ...state, questions: [...state.questions.map((q) => to.get(q) ?? q), ...adds], nextSeq: next });
+  await flushSave();
+  if (lastSaveOk) return 'ok';
+  set({ ...state, questions: state.questions.filter((q) => !added.has(q)).map((q) => back.get(q) ?? q) });
+  return 'failed';
+}
+
 export function addMany(drafts: Draft[]): Question[] {
   const now = Date.now();
   let seq = state.nextSeq;

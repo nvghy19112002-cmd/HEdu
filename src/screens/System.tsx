@@ -24,6 +24,7 @@ import { FigScalePanel, ZoomPanel } from '../components/ZoomControl';
 import { AiSettingsPanel } from '../components/AiSettingsPanel';
 import { ExamThemePanel } from '../components/ExamThemePanel';
 import { SqlitePanel } from '../components/SqlitePanel';
+import { SharePanel } from '../components/SharePanel';
 import { ImportLogPanel } from '../components/ImportLogPanel';
 import { KhoHinhPanel } from '../components/KhoHinhPanel';
 import { ensureRestorePoint, isSqlite } from '../lib/dbbackup';
@@ -135,6 +136,8 @@ export function SystemScreen() {
   // ---- khung danh mục (PR-5): chỉ đổi cách SẮP XẾP; mọi trạng thái/giá trị cài đặt ở trên giữ nguyên khi chuyển mục
   const [pane, setPane] = useState<PaneId>(() => takePane() ?? 'overview');
   const [q, setQ] = useState('');
+  /** tăng mỗi lần nhận gói chia sẻ, để danh sách điểm khôi phục nạp lại */
+  const [received, setReceived] = useState(0);
   /** tăng mỗi lần bấm, để tìm một khung ngay trong mục đang mở vẫn nhảy tới */
   const [hop, setHop] = useState(0);
   /** số cấu hình AI đã có khoá / đang dùng (null = chưa rõ) */
@@ -359,7 +362,7 @@ export function SystemScreen() {
             </div>
           </section>
         )}
-        {isSqlite() && <SqlitePanel stamp={autoPrefs.last} />}
+        {isSqlite() && <SqlitePanel stamp={(autoPrefs.last ?? 0) + received} />}
         <section className="panel" aria-label="Sao lưu trước cập nhật">
           <h2>Sao lưu trước cập nhật</h2>
           <div className="ht2-set">
@@ -419,6 +422,8 @@ export function SystemScreen() {
           )}
           {fileErr && <div className="note bad"><IcAlert /><div className="note-body"><b>Không khôi phục được</b><span>{fileErr}</span></div></div>}
         </section>
+
+        <SharePanel onReceived={() => setReceived((n) => n + 1)} />
 
         <section className="panel" aria-label="Thùng rác">
           <h2>Thùng rác</h2>
