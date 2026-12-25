@@ -31,7 +31,7 @@ HÌNH: dựng lại bằng TikZ thuần trong tikzpicture, hình đi với đề
 KHÔNG CHẮC điều gì (chữ mờ, số khó đọc, nét khuất): ghi "% CAN_XAC_MINH: <ly do ngan, khong dau>" ngay dòng đó VÀ thêm một mục vào can_xac_minh. Không đoán rồi im lặng. Không sửa đề cho "đẹp".`;
 
 /** Bản cho "Đọc đề" (lô nhiều trang, bố cục đã duyệt): KHÔNG vẽ hình, đặt mốc để bước Dựng hình làm riêng; KHÔNG dùng bảng đáp án, bước Gắn khoá làm riêng. */
-export const OCR_LO_TASK = { id: 'ocr-lo', version: 2, label: 'Chép đề theo lô trang' } as const;
+export const OCR_LO_TASK = { id: 'ocr-lo', version: 3, label: 'Chép đề theo lô trang' } as const;
 const LO_HINH = String.raw`HÌNH: KHÔNG vẽ hình trong bước này. Tại vị trí mỗi hình/bảng biến thiên trong đề, đặt đúng MỘT dòng mốc theo số bố cục đã cho, vd %%%HINH-3%%% (là dòng chú thích, không cản biên dịch). Phương án là hình: mốc nằm trên dòng riêng BÊN TRONG nhóm { } của phương án đó. Không \includegraphics.
 NHIỀU ẢNH: các ảnh là các trang LIÊN TIẾP của cùng một đề, theo thứ tự. Câu vắt trang thì chép trọn thành một câu. BẢNG ĐÁP ÁN: nếu trong ảnh có bảng đáp án in thì BỎ QUA hoàn toàn, không dùng để đặt \True hay \shortans, không chép thành câu (app đọc bảng đó ở bước riêng). \True chỉ đặt khi đáp án được gạch chân hoặc khoanh ngay tại câu; còn lại để trống, không cần ghi CAN_XAC_MINH về khóa.`;
 export const OCR_LO_SYSTEM = OCR_TRANG_SYSTEM.replace(/^HÌNH:.*$/m, () => LO_HINH);
@@ -48,7 +48,7 @@ export const OCR_TRANG_SCHEMA = {
         type: 'object',
         properties: {
           so_nguon: { type: 'string', description: 'số câu in trên trang, vd "3"' },
-          phan: { type: 'string', enum: ['I', 'II', 'III', 'IV', ''] },
+          phan: { type: 'string', enum: ['I', 'II', 'III', 'IV'] },
           dang: { type: 'string', enum: ['tn', 'ds', 'tln', 'tl'] },
           tex: { type: 'string', description: 'một khối \\begin{ex}...\\end{ex}' },
           hinh: { type: 'array', items: { type: 'array', items: { type: 'integer' } } },
