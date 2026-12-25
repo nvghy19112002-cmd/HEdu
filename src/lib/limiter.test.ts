@@ -30,6 +30,12 @@ await (async () => {
   const rs = await Promise.all(hs.map((h) => h.promise));
   ok(rs.join() === '1,2,3,4' && l.running === 0 && l.waiting === 0, 'mọi việc đều trả kết quả đúng của nó');
 
+  // nâng mức giữa chừng: xong một việc thì các việc chờ chạy theo mức mới
+  const l0 = new Limiter(1), n = [manual(1), manual(2), manual(3)];
+  n.forEach((x) => { void l0.add(() => x.p); });
+  l0.max = 2; n[0].done(); await tick(); await tick();
+  ok(l0.running === 2 && l0.waiting === 0, 'đổi mức tối đa có hiệu lực ngay ở lần lấy việc kế');
+
   // huỷ việc chưa chạy: bị bỏ khỏi hàng, lời hứa bị từ chối bằng CancelledError, việc khác không ảnh hưởng
   const l2 = new Limiter(1);
   const a = manual('a');

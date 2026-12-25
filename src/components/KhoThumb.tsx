@@ -5,7 +5,8 @@ import { CancelledError, Limiter } from '../lib/limiter';
 import { nextSvgPrefix, scopeSvgIds } from '../lib/svgids';
 import { asTikzErr, renderTikz } from '../lib/tikz';
 
-const limiter = new Limiter(2);
+const DICH = 2, DOC = 6; // dịch bằng TeX thì 2 hình một lúc; đang đọc ảnh đã dịch sẵn trên đĩa thì 6
+const limiter = new Limiter(DICH);
 
 export interface ThumbResult { id: string; ok: boolean; err: string }
 
@@ -29,10 +30,11 @@ export function KhoThumb({ id, code, defs, onResult, big, again }: { id: string;
       const j = big ? { promise: renderTikz(code, defs), cancel() { /* chạy nốt */ } } : limiter.add(() => renderTikz(code, defs)); // hình lớn đang xem thì không xếp hàng sau các ảnh nhỏ
       job = j;
       j.promise
-        .then((r) => { if (!alive) return; setSt({ s: 'xong', svg: r.svg }); cb.current?.({ id, ok: true, err: '' }); })
+        .then((r) => { limiter.max = r.cached ? DOC : DICH; if (!alive) return; setSt({ s: 'xong', svg: r.svg }); cb.current?.({ id, ok: true, err: '' }); })
         .catch((e) => {
           if (job === j) job = null;
           if (!alive || e instanceof CancelledError) return;
+          limiter.max = DICH;
           const er = asTikzErr(e);
           if (er.stage === 'huy') { setSt({ s: 'cho' }); return; } // bị dừng theo lệnh: không phải hình lỗi, dịch lại khi cuộn tới
           setSt({ s: 'loi', msg: er.message });

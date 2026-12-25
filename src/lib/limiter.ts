@@ -11,7 +11,8 @@ interface Job { run(): void; cancel(): void }
 export class Limiter {
   private active = 0;
   private queue: Job[] = [];
-  constructor(private readonly max: number) {}
+  /** max đổi được giữa chừng; việc đang chạy vẫn chạy nốt */
+  constructor(public max: number) {}
 
   /** Số việc đang chờ (chưa chạy). */
   get waiting(): number { return this.queue.length; }

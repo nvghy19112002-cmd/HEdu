@@ -9,6 +9,7 @@
 .kh2-loai button:hover { background: var(--hover); } .kh2-loai button[aria-pressed="true"] { background: var(--pri-soft); color: var(--pri-ink); font-weight: 600; box-shadow: inset 0 0 0 1.5px var(--pri); }
 .kh2-first { flex: 1; min-height: 0; overflow: auto; max-width: 760px; }
 @media (min-width: 1700px) { .kh2-grid { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; } .kh2-card .kh-thumb { height: 136px; } }
+@media (max-width: 760px) { .ch.kh2 { flex: none; height: calc(100vh / var(--hedu-cssz, 1)); } }
 /* đang kéo hình: mục nhận được hình thì sáng lên */
 .kh2 [data-node].drop-on { background: var(--pri-soft); outline: 2px solid var(--pri); outline-offset: -2px; }
 
@@ -22,7 +23,8 @@
 .kh2-cell.chon .kh2-card { background: var(--pri-soft); box-shadow: 0 0 0 1px var(--pri); } .kh2-cell.xem .kh2-card { background: var(--pri-soft); box-shadow: 0 0 0 2px var(--pri); }
 .kh2 .kh2-cell > input { position: absolute; z-index: 1; top: 9px; left: 9px; width: 17px; height: 17px; opacity: 0; color-scheme: light; }
 .kh2-cell:hover > input, .kh2-cell > input:checked, .kh2-pane:has(.kh2-cell.chon) .kh2-cell > input { opacity: 1; }
-.kh2-card .kh-thumb { width: 100%; height: 108px; flex: none; padding: 10px 6%; } .kh2-card .kh-svg svg { width: 100%; height: 100%; }
+/* contain: ảnh này vẽ xong thì khỏi dàn lại cả lưới (48 ảnh một trang) */
+.kh2-card .kh-thumb { contain: strict; width: 100%; height: 108px; flex: none; padding: 10px 6%; } .kh2-card .kh-svg svg { width: 100%; height: 100%; }
 /* hình cao hoặc rộng quá: thu trong khung, không cắt (cả ở hộp chọn hình) */
 .kh-thumb .kh-svg { width: 100%; height: 100%; align-items: center; justify-content: center; } .kh-thumb .kh-svg svg { min-width: 0; }
 .kh2-nm { display: block; padding: 8px 11px 9px; }
@@ -35,7 +37,7 @@
 
 /* chi tiết */
 .kh2 .kh2-st { margin-left: 0; font-size: 12.5px; }
-.kh2-to .kh-thumb { height: clamp(200px, 36vh, 460px); padding: 14px; border: 0; border-radius: 12px; box-shadow: 0 0 0 1px var(--line); } .kh2-to .kh-svg svg { width: 100%; height: 100%; }
+.kh2-to .kh-thumb { contain: strict; height: clamp(200px, 36vh, 460px); padding: 14px; border: 0; border-radius: 12px; box-shadow: 0 0 0 1px var(--line); } .kh2-to .kh-svg svg { width: 100%; height: 100%; }
 .ch .kh2-ten { margin: 12px 0 0; font: 600 16px/22px var(--f-ui); color: var(--ink); overflow-wrap: anywhere; }
 .kh2 .kh2-the { margin: 0 0 12px; } .kh2 .ch-wh { margin: 3px 0 8px; } .kh2 .ch-wh button { padding: 0; border: 0; border-radius: 4px; background: none; color: inherit; font: inherit; text-align: left; } .kh2 .ch-wh button:hover { color: var(--pri-ink); text-decoration: underline; }
 .kh2 .ch-todo { overflow-wrap: anywhere; }
