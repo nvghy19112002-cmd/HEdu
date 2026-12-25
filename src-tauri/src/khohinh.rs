@@ -365,6 +365,21 @@ pub struct TrangThai {
     pub kich_thuoc: u64,
 }
 
+/// Lấy thêm từ một kho hình khác (bản sao lưu) những mục và hình mà kho này chưa có. Hình đã có (cùng id hoặc cùng mã), kể cả đang ở thùng rác, giữ nguyên.
+/// Trả về số hình đã thêm. Một giao dịch: lỗi giữa chừng thì không thêm gì.
+pub fn bu_tu(dest: &Path, src: &Path) -> Result<usize, String> {
+    let loi = |e: rusqlite::Error| format!("Không lấy lại được kho hình: {e}");
+    let mut c = open(dest)?;
+    c.execute("ATTACH DATABASE ?1 AS cu", params![src.to_string_lossy()]).map_err(loi)?;
+    let tx = c.transaction().map_err(loi)?;
+    const COT: &str = "id,node_id,title,code,extra_preamble,grades,topics,kind,source_key,code_hash,search,status,err,edited,nguon,da_xoa,created_at,updated_at";
+    tx.execute("INSERT OR IGNORE INTO main.meta(key,value) SELECT key,value FROM cu.meta", []).map_err(loi)?;
+    tx.execute("INSERT OR IGNORE INTO main.node(id,parent_id,name,sort) SELECT id,parent_id,name,sort FROM cu.node", []).map_err(loi)?;
+    let n = tx.execute(&format!("INSERT OR IGNORE INTO main.item({COT}) SELECT {COT} FROM cu.item"), []).map_err(loi)?;
+    tx.commit().map_err(loi)?;
+    Ok(n)
+}
+
 pub fn trang_thai(dest: &Path) -> Result<TrangThai, String> {
     let Some(c) = open_existing(dest)? else { return Ok(TrangThai::default()) };
     let hinh: i64 = c.query_row("SELECT COUNT(*) FROM item WHERE da_xoa=0", [], |r| r.get(0)).map_err(|e| e.to_string())?;
