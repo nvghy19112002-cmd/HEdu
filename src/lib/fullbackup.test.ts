@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import { gomNhap, laNhap, traNhap } from './fullbackup';
+const kho = (o: Record<string, string>) => { const m = new Map(Object.entries(o)); return { m, get length() { return m.size; }, key: (i: number) => [...m.keys()][i] ?? null, getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => { m.set(k, v); } }; };
+console.log('Sao lưu trọn bộ: bản nháp');
+const a = kho({ 'hedu.vehinh.h.x1': 'hình', 'hedu.examdraft.v1': 'đề dở', 'hedu.ai.consent': 'yes', 'hedu.claudeid.dir': 'D:\\', khac: '1' });
+assert.deepEqual(JSON.parse(gomNhap(a)), { 'hedu.examdraft.v1': 'đề dở', 'hedu.vehinh.h.x1': 'hình' }, 'chỉ gom bản nháp, không gom cài đặt AI hay đường dẫn máy');
+assert.equal(gomNhap(a), gomNhap(kho({ 'hedu.examdraft.v1': 'đề dở', 'hedu.vehinh.h.x1': 'hình' })), 'thứ tự ô không làm đổi kết quả');
+const b = kho({ 'hedu.examdraft.v1': 'đang soạn' });
+assert.equal(traNhap(b, JSON.stringify({ 'hedu.examdraft.v1': 'cũ', 'hedu.vehinh.h.x1': 'hình', 'hedu.ai.consent': 'yes', 'hedu.draft.v1': 5 })), 1);
+assert.deepEqual([...b.m], [['hedu.examdraft.v1', 'đang soạn'], ['hedu.vehinh.h.x1', 'hình']], 'không ghi đè, không nhận ô lạ');
+assert.equal(traNhap(b, 'hỏng'), 0); assert.equal(traNhap(b, null), 0);
+assert.ok(!laNhap('hedu.vehinh.phim'));
+console.log('  ✓ gom, trả, không ghi đè');

@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../app-context';
 import { useEffectiveOf } from '../components/IdReviewControl';
-import { IcExam, IcImport, IcPlus } from '../components/Icons';
+import { IcAlert, IcExam, IcImport, IcPlus } from '../components/Icons';
 import { Mini, peekExam } from '../components/ExamMini';
 import { chapterBranchMap, emptyFilters, taxMaps, type BankFilters } from '../lib/bankfilter';
 import { saveSession } from '../lib/banksession';
@@ -16,7 +16,10 @@ import { examList, STATUS_LABEL, type ExamSummary } from '../lib/examlib';
 import { loadTabs, openTab, saveTabs } from '../lib/examtabs';
 import { featureOn } from '../lib/features';
 import { draftCells, heatRows, THIN, topGrade } from '../lib/home';
+import { loadFullDir } from '../lib/fullbackup';
 import { getRec } from '../lib/idreview';
+import { requestPane } from '../lib/settingsnav';
+import { isSqlite } from '../lib/dbbackup';
 import { isDesktop } from '../lib/platform';
 import { stemSnippet } from '../lib/snippet';
 import { shortName } from '../lib/taxonomy';
@@ -130,12 +133,18 @@ export function HomeScreen() {
     return top;
   }, [questions]);
 
+  const waiting = useMemo(() => questions.reduce((n, q) => n + ((q.review ?? 'unreviewed') === 'unreviewed' ? 1 : 0), 0), [questions]);
+  /** câu lấy vào đề được ngay với mức mặc định "Đã duyệt": có mã và đã duyệt */
+  const ready = useMemo(() => questions.reduce((n, q) => n + (q.review === 'approved' && noIdOf(q) === null ? 1 : 0), 0), [questions, noIdOf]);
+  // thứ tự là thứ tự nên làm: sửa lỗi, gán mã, bỏ trùng, bổ sung lời giải, rồi mới duyệt
   const jobs = [
     { k: 'fix', n: needFix, tone: 'bad', t: 'Câu cần sửa', s: 'Đã đánh dấu có lỗi', run: () => openBank({ all: true, review: 'needs_fix' }) },
     { k: 'noid', n: tri.count.noid, tone: 'warn', t: 'Câu chưa có mã', s: 'Chưa bốc vào đề được', run: () => openBank({ all: true }, 'noid') },
     { k: 'dup', n: tri.count.dup, tone: 'warn', t: 'Câu trùng nhau', s: 'Nên giữ lại một', run: () => openBank({ all: true }, 'dup') },
     { k: 'nosol', n: tri.count.nosol, tone: 'warn', t: 'Câu thiếu lời giải', s: 'Nên bổ sung trước khi in', run: () => openBank({ all: true }, 'nosol') },
+    { k: 'wait', n: waiting, tone: 'warn', t: 'Câu chờ duyệt', s: 'Soạn đề mặc định chỉ lấy câu đã duyệt', run: () => openBank({ all: true, review: 'unreviewed' }) },
   ].filter((j) => j.n > 0);
+  const noFull = isDesktop() && isSqlite() && questions.length > 0 && !loadFullDir();
   const today = new Date().toLocaleDateString('vi-VN', { weekday: 'long', day: 'numeric', month: 'numeric' });
 
   return (
@@ -177,12 +186,23 @@ export function HomeScreen() {
 
         <section className="hcard" aria-label="Cần xử lí">
           <h2>Cần xử lí <button type="button" className="btn btn-sm" onClick={() => go({ screen: 'health' })}>Xem hết</button></h2>
+          {questions.length > 0 && (
+            <div className="hready">
+              <span><b>{nf(ready)}</b> trên {nf(questions.length)} câu sẵn sàng ra đề</span>
+              <progress max={questions.length} value={ready} aria-label="Câu sẵn sàng ra đề: có mã và đã duyệt" />
+            </div>
+          )}
+          {noFull && (
+            <button type="button" className="hjob" onClick={() => { requestPane('backup', 'Sao lưu trọn bộ'); go({ screen: 'system' }); }}>
+              <span className="hjob-n warn"><IcAlert size={20} /></span><span className="grow"><b>Chưa sao lưu ra ổ khác</b><small>Hỏng ổ đĩa là mất cả bản gốc lẫn bản sao</small></span>
+            </button>
+          )}
           {jobs.length ? jobs.map((j) => (
             <button key={j.k} type="button" className="hjob" onClick={j.run}>
               <b className={`hjob-n ${j.tone}`}>{nf(j.n)}</b>
               <span className="grow"><b>{j.t}</b><small>{j.s}</small></span>
             </button>
-          )) : !tri.pending && <p className="hempty">{questions.length ? 'Kho sạch: không có câu cần sửa, trùng, thiếu mã hay thiếu lời giải.' : 'Có câu trong kho thì việc cần làm sẽ hiện ở đây.'}</p>}
+          )) : !tri.pending && <p className="hempty">{questions.length ? 'Kho sạch: không có câu cần sửa, trùng, thiếu mã, thiếu lời giải hay chờ duyệt.' : 'Có câu trong kho thì việc cần làm sẽ hiện ở đây.'}</p>}
           {tri.pending && <p className="hempty" role="status">Đang so câu trùng nhau…</p>}
         </section>
 

@@ -39,6 +39,8 @@ const PART_HEAD: Record<PartKey, string> = {
   p4: 'PHẦN IV. Tự luận.',
 };
 const LEVEL_COLOR: Record<Level, string> = { NB: 'var(--lv-nb)', TH: 'var(--lv-th)', VD: 'var(--lv-vd)', VDC: 'var(--lv-vdc)' };
+/** số câu của một đề 2025 đủ ba phần: 12 trắc nghiệm, 4 đúng sai, 6 trả lời ngắn */
+const FULL_EXAM = 22;
 const POLICIES: Policy[] = ['duyet', 'xac-minh', 'tat-ca'];
 const POLICY_SHORT: Record<Policy, string> = { duyet: 'Đã duyệt', 'xac-minh': 'Đã xác minh', 'tat-ca': 'Mọi câu' };
 
@@ -401,8 +403,8 @@ HEdu ghi dấu vết việc này vào đề (hedu-de.json) và KHÔNG sửa Ngâ
             </div>
             {undoTpl && <p className="te-hint" role="status">{undoTpl.note} <button type="button" className="linkbtn" onClick={() => { setD(undoTpl.prev); setUndoTpl(null); toast('Đã hoàn tác áp dụng mẫu.'); }}>Hoàn tác áp dụng mẫu</button></p>}
             <p className="te-hint">Lấy câu: <b>{POLICY_LABEL[d.policy]}</b>.{d.policy === 'duyet' && ' Chưa có câu nào được giáo viên xác minh Dạng thì cứ dùng mức này.'}{d.policy === 'tat-ca' && ' Câu chưa duyệt sẽ có cảnh báo trên đề.'}{broken.length > 0 && <span className="te-bad"> {broken.length} câu có ký tự điều khiển lạ trong LaTeX nên bị loại khỏi tập ứng viên (vẫn còn nguyên trong Ngân hàng).</span>}</p>
-            {missing > 0 && d.policy !== 'tat-ca' && policyN['tat-ca'] > policyN[d.policy] && (
-              <p className="te-hint te-short" role="status"><IcAlert size={14} /> Còn thiếu {missing} câu vì kho “{POLICY_SHORT[d.policy]}” chưa đủ ({policyN[d.policy].toLocaleString('vi-VN')} câu). <button type="button" className="btn btn-sm" onClick={() => upd({ policy: 'tat-ca' })}>Lấy từ Mọi câu ({policyN['tat-ca'].toLocaleString('vi-VN')} câu)</button> <span className="te-note">Câu chưa duyệt sẽ có cảnh báo trên đề.</span></p>
+            {(missing > 0 || (total === 0 && policyN[d.policy] < FULL_EXAM)) && d.policy !== 'tat-ca' && policyN['tat-ca'] > policyN[d.policy] && (
+              <p className="te-hint te-short" role="status"><IcAlert size={14} /> {missing > 0 ? `Còn thiếu ${missing} câu vì kho “${POLICY_SHORT[d.policy]}” chưa đủ (${policyN[d.policy].toLocaleString('vi-VN')} câu).` : `Kho “${POLICY_SHORT[d.policy]}” mới có ${policyN[d.policy].toLocaleString('vi-VN')} câu, chưa đủ một đề ${FULL_EXAM} câu. Nên chọn nguồn câu trước khi lập ma trận.`} <button type="button" className="btn btn-sm" onClick={() => upd({ policy: 'tat-ca' })}>Lấy từ Mọi câu ({policyN['tat-ca'].toLocaleString('vi-VN')} câu)</button> <span className="te-note">Câu chưa duyệt sẽ có cảnh báo trên đề.</span></p>
             )}
             <ExamUsagePanel scope={d.usage} onScope={(usage) => upd({ usage })} usage={usage} idx={idx} />
             {broken.length > 0 && <details className="te-broken"><summary>Xem câu bị loại và nguyên nhân</summary><ul>{broken.slice(0, 50).map((b) => <li key={b.uid}>Câu #{b.seq} · <code>{b.uid}</code> · {b.why}</li>)}{broken.length > 50 && <li>… và {broken.length - 50} câu nữa</li>}</ul></details>}

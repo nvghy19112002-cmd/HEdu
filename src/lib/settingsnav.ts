@@ -52,5 +52,8 @@ export const paneLabel = (id: PaneId): string => PANES.find((p) => p.id === id)?
 
 /** Mở Cài đặt ở đúng một ngăn (vd Nhật ký nhập từ màn Nhập liệu): màn khác đặt, màn Cài đặt lấy một lần khi mở. */
 let nextPane: PaneId | null = null;
-export const requestPane = (id: PaneId) => { nextPane = id; };
+let nextBlock: string | null = null;
+/** `block` = nhãn của khung cần cuộn tới trong ngăn đó */
+export const requestPane = (id: PaneId, block?: string) => { nextPane = id; nextBlock = block ?? null; };
+export const takeBlock = (): string | null => { const b = nextBlock; nextBlock = null; return b; };
 export const takePane = (): PaneId | null => { const p = nextPane; nextPane = null; return p; };

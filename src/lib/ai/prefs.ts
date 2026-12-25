@@ -6,10 +6,11 @@ export interface AiModelChoice { id: string; label: string; note: string }
 
 /** Danh sách gợi ý; mã model sửa được (Google hay đổi tên model) nhưng KHÔNG sửa được địa chỉ máy chủ. */
 export const AI_MODELS: readonly AiModelChoice[] = [
-  // Tra trang models/deprecations của Google ngày 23/11/2026. Google hay đổi tên: cập nhật danh sách + RETIRED cùng lúc.
-  { id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash', note: 'Mặc định — miễn phí tới 31/12/2026; giờ cao điểm hay báo "quá tải", thử lại sau ít phút' },
+  // Tra trang models/deprecations của Google ngày 23/11/2026, trang giá ngày 25/12/2026. Google hay đổi tên: cập nhật danh sách + RETIRED cùng lúc.
+  { id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash', note: 'Mặc định — có gói miễn phí; giờ cao điểm hay báo "quá tải", thử lại sau ít phút' },
   { id: 'gemini-3.6-flash', label: 'Gemini 3.6 Flash', note: 'Nhanh — có gói miễn phí; dùng khi 3.8 Flash quá tải' },
   { id: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen', note: 'Thế hệ 4, suy luận tốt — có gói miễn phí; hợp cho câu khó, trang nhiều hình' },
+  { id: 'gemini-helium', label: 'Gemini Helium', note: 'Mới — có gói miễn phí; HEdu chưa đo trên đề thật' },
   { id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite', note: 'Rẻ, rất nhanh — có gói miễn phí; ứng viên cho Gán ID, chưa đo trên bộ nhãn chuẩn' },
   { id: 'gemini-3.1-pro-preview', label: 'Gemini 3.1 Pro (xem trước)', note: 'Pro — KHÔNG có gói miễn phí, cần tài khoản trả phí' },
   { id: 'gemini-4-carbon', label: 'Gemini 4 Carbon', note: 'Mạnh nhất — KHÔNG có gói miễn phí, cần tài khoản trả phí' },
@@ -20,7 +21,7 @@ export const AI_MODELS: readonly AiModelChoice[] = [
  * Để mặc định, 3.8 Flash "suy nghĩ" quá lâu (> 120 s cho câu 1+1) và hết giới hạn token trước khi trả lời.
  */
 export function thinkingFor(model: string): ThinkingLevel | undefined {
-  if (/^gemini-3\.8-flash/.test(model) || /pro/.test(model) || /^gemini-4-/.test(model)) return 'low';
+  if (/^gemini-3\.8-flash/.test(model) || /pro/.test(model) || /^gemini-(4-|helium)/.test(model)) return 'low';
   if (/^gemini-3(\.\d+)?-flash/.test(model)) return 'minimal';
   return undefined;
 }

@@ -29,6 +29,7 @@ mod idexchange;
 mod importfs;
 mod jsonmig;
 mod proc;
+mod saoluu;
 mod storage;
 mod support;
 mod texfolder;
@@ -588,6 +589,9 @@ pub fn run() {
             dbcmd::db_sidecar_get,
             dbcmd::db_integrity,
             dbcmd::backup_snapshot,
+            dbcmd::tron_bo_tao,
+            dbcmd::tron_bo_tim,
+            dbcmd::tron_bo_bu,
             dbcmd::backup_point,
             dbcmd::backup_points,
             dbcmd::backup_inspect,
