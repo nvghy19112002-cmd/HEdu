@@ -623,7 +623,7 @@ HEdu ghi dấu vết việc này vào đề (hedu-de.json) và KHÔNG sửa Ngâ
                       <tr key={v.code}>
                         <td>{v.code}</td>
                         {[0, 1, 2, 3].map((i) => <td key={'n' + i} className="n">{stats.perCode[k]?.counts[i] ?? 0}</td>)}
-                        {d.withKeys && [...v.parts.p1, ...v.parts.p2, ...v.parts.p3].map((s, i) => <td key={i}>{s.key}</td>)}
+                        {d.withKeys && [...v.parts.p1, ...v.parts.p2, ...v.parts.p3].map((s, i) => <td key={i}>{s.key.replace(/^\$([^$]*)\$$/, '$1').replace('{,}', ',')}</td>)}
                       </tr>
                     ))}
                   </tbody>

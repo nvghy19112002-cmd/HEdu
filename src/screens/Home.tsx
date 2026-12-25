@@ -247,7 +247,7 @@ export function HomeScreen() {
             <h2>Câu vừa thêm <button type="button" className="btn btn-sm" onClick={() => openBank({ all: true })}>Xem hết</button></h2>
             {latest.map((q) => (
               <button key={q.uid} type="button" className="tch-row tch-2" onClick={() => go({ screen: 'bank', openUid: q.uid })}>
-                <span className="tch-q el">{stemSnippet(q.latex, 160) || '(đề trống)'}</span>
+                <span className="tch-q el" title={stemSnippet(q.latex, 400)}>{stemSnippet(q.latex, 160) || '(đề trống)'}</span>
                 <small><i className={`lv-${q.level}`} />{LEVEL_LABEL[q.level]}<span className={`rv-${q.review ?? 'unreviewed'}`}>{REVIEW_LABEL[q.review ?? 'unreviewed']}</span></small>
               </button>
             ))}

@@ -68,8 +68,8 @@ export function ImportReportView({ report, full, onBank, onShowBatch, onClose, l
         {full && <label className="chk"><input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} /> Hiện cả câu đã nhập bình thường</label>}
         {full && <button type="button" className="btn btn-sm" onClick={() => save('csv')}>Lưu báo cáo (.csv)</button>}
         <button type="button" className="btn btn-sm" onClick={() => save('md')}>Lưu bản tóm tắt (.md)</button>
-        {onShowBatch && <button type="button" className="btn btn-sm btn-primary" onClick={onShowBatch}>Xem các câu vừa nhập</button>}
-        {onBank && <button type="button" className={`btn btn-sm${onShowBatch ? '' : ' btn-primary'}`} onClick={onBank}>Mở Ngân hàng</button>}
+        {onShowBatch && <button type="button" className="btn btn-sm btn-accent" onClick={onShowBatch}>Xem các câu vừa nhập</button>}
+        {onBank && <button type="button" className={`btn btn-sm${onShowBatch ? '' : ' btn-accent'}`} onClick={onBank}>Mở Ngân hàng</button>}
         {onClose && <button type="button" className="btn btn-sm" onClick={onClose}>Đóng</button>}
       </div>
       {logSaved === false && <span className="sys-hint aid-bad">Chưa ghi được báo cáo vào Nhật ký nhập (việc nhập vẫn thành công). Hãy lưu báo cáo ra tệp.</span>}

@@ -112,7 +112,7 @@ export function DupCheck({ questions, selected, initialSelection, onClose, onOpe
         <div className="dc-acts">
           {busy
             ? <button type="button" className="btn btn-sm" onClick={() => { abort.current.aborted = true; }}>Dừng quét</button>
-            : <button type="button" className="btn btn-primary btn-sm" onClick={run}>{pairs ? 'Quét lại' : `Quét ${sideA} câu`}</button>}
+            : <button type="button" className="btn btn-accent btn-sm" onClick={run}>{pairs ? 'Quét lại' : `Quét ${sideA} câu`}</button>}
         <span className="dc-io dc-tools">
             <button type="button" className="btn btn-sm" aria-haspopup="menu" aria-expanded={toolsOpen} onClick={() => setToolsOpen(!toolsOpen)}>Công cụ <Down /></button>
             {toolsOpen && (
@@ -194,7 +194,7 @@ export function DupCheck({ questions, selected, initialSelection, onClose, onOpe
 
       {plan && (
         <p className="dc-stale" role="status">Nhập quyết định: sẽ <b>thêm {plan.added}</b>, <b>cập nhật {plan.updated}</b> (bản trong file mới hơn), bỏ qua {plan.skipped}. Quyết định hiện có không bị xoá.{' '}
-          <button type="button" className="btn btn-sm btn-primary" onClick={async () => { const j = plan.json; setPlan(null); try { const r = await importDecisions(j); setMsg({ ok: r.saved, text: `Đã nhập: thêm ${r.added}, cập nhật ${r.updated}, bỏ qua ${r.skipped}.${r.saved ? '' : ' Nhưng CHƯA lưu được vào tệp (đang giữ tạm).'}` }); } catch (err) { setMsg({ ok: false, text: err instanceof Error ? err.message : String(err) }); } }}>Áp dụng</button>{' '}
+          <button type="button" className="btn btn-sm btn-accent" onClick={async () => { const j = plan.json; setPlan(null); try { const r = await importDecisions(j); setMsg({ ok: r.saved, text: `Đã nhập: thêm ${r.added}, cập nhật ${r.updated}, bỏ qua ${r.skipped}.${r.saved ? '' : ' Nhưng CHƯA lưu được vào tệp (đang giữ tạm).'}` }); } catch (err) { setMsg({ ok: false, text: err instanceof Error ? err.message : String(err) }); } }}>Áp dụng</button>{' '}
           <button type="button" className="btn btn-sm" onClick={() => setPlan(null)}>Huỷ</button></p>
       )}
       {stats && stats.templateTotal > stats.templateShown && pairs !== null && <p className="dc-stale" role="status">Có {stats.templateTotal.toLocaleString('vi-VN')} cặp “{DUP_KIND_LABEL.template}” (thường là câu khác nhau); danh sách chỉ giữ {stats.templateShown.toLocaleString('vi-VN')} cặp giống nhất. Các loại trùng khác hiện đầy đủ.</p>}

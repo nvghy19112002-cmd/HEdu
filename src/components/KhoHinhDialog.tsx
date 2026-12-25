@@ -1,5 +1,5 @@
 // Hộp thoại của màn Hình TikZ: xem và sửa một hình (hoặc thêm hình mới), thêm hay đổi tên một mục.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useApp } from '../app-context';
 import type { KhoToc } from '../lib/khocay';
 import { KHO_LOAI, khoLay, khoSua, khoThem, khoXoa, type KhoHinh } from '../lib/khohinh';
@@ -10,6 +10,7 @@ import { KhoThumb, type ThumbResult } from './KhoThumb';
 const msg = (e: unknown) => (e instanceof Error ? e.message : typeof e === 'string' ? e : JSON.stringify(e));
 
 function Modal({ title, onClose, wide, children, foot }: { title: React.ReactNode; onClose(): void; wide?: boolean; children: React.ReactNode; foot?: React.ReactNode }) {
+  const ten = useId();
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.querySelector('.cfm')) { e.stopPropagation(); onClose(); } };
     document.addEventListener('keydown', k);
@@ -18,8 +19,8 @@ function Modal({ title, onClose, wide, children, foot }: { title: React.ReactNod
   return (
     <>
       <div className="qm-scrim" onClick={onClose} />
-      <div className={`qm xm${wide ? '' : ' xm-sm'}`} role="dialog" aria-modal="true">
-        <div className="qm-head"><div className="xm-title">{title}</div><button type="button" className="btn btn-sm qm-x" aria-label="Đóng (Esc)" onClick={onClose}>✕</button></div>
+      <div className={`qm xm${wide ? '' : ' xm-sm'}`} role="dialog" aria-modal="true" aria-labelledby={ten}>
+        <div className="qm-head"><div className="xm-title" id={ten}>{title}</div><button type="button" className="btn btn-sm qm-x" aria-label="Đóng (Esc)" onClick={onClose}>✕</button></div>
         <div className="qm-body">{children}</div>
         {foot && <div className="qm-foot">{foot}</div>}
       </div>

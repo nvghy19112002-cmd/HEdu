@@ -60,7 +60,7 @@ export function SourcesPanel({ statuses, error, onClose, onReplace, onForget, on
                         {lineDiff(st.item.latex, bank.latex).map((d, i) => <span key={i} className={`sp-${d.kind}`}>{d.kind === 'del' ? '− ' : d.kind === 'add' ? '+ ' : '  '}{d.text}{'\n'}</span>)}
                       </pre>
                       <p className="xl-meta">Dòng bắt đầu bằng “−” là bản đang có trong đề, “+” là bản hiện tại trong Ngân hàng.</p>
-                      <button type="button" className="btn btn-sm btn-primary" disabled={st.state !== 'verbatim'} title={st.state === 'verbatim' ? '' : 'Chỉ thay được khi đoạn trong đề còn nguyên văn'} onClick={() => {
+                      <button type="button" className="btn btn-sm btn-accent" disabled={st.state !== 'verbatim'} title={st.state === 'verbatim' ? '' : 'Chỉ thay được khi đoạn trong đề còn nguyên văn'} onClick={() => {
                         const ok = onReplace(st.item, bank.latex);
                         setMsg(ok ? 'Đã thay trong trình soạn (chưa lưu). Bấm Ctrl+Z để hoàn tác; lưu sẽ chụp lại bản cũ của tệp.' : 'Không thấy đúng đoạn nguyên văn trong tệp đang mở nên không thay. Hãy mở tệp chứa câu này rồi thử lại.');
                         if (ok) setOpen(null);

@@ -17,10 +17,10 @@ const dlg = (): Dlg | undefined => (typeof window !== 'undefined' ? (window.__TA
 const asList = (r: string | string[] | null | undefined): string[] => (r == null ? [] : Array.isArray(r) ? r : [r]);
 
 /** Hộp chọn NHIỀU tệp của Windows. Bản trình duyệt/không có hộp: trả [] (giao diện dùng cách dán). */
-export async function chooseFiles(): Promise<string[]> {
+export async function chooseFiles(title = 'Chọn các tệp .tex hoặc .txt'): Promise<string[]> {
   const d = dlg();
   if (!d?.open) return [];
-  return asList(await d.open({ title: 'Chọn tệp .tex, .txt hoặc .docx', multiple: true, directory: false }));
+  return asList(await d.open({ title, multiple: true, directory: false }));
 }
 
 /** Hộp chọn MỘT thư mục (HEdu quét cả thư mục con). */

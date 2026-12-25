@@ -167,12 +167,21 @@ export function ImportScreen() {
   // kéo-thả tệp Word: đọc như nút "Mở file Word" (mỗi lần một tệp)
   const wordDropRef = useRef<(path: string) => void>(() => undefined);
   wordDropRef.current = (path) => { if (dropOk() && !wordBusy) void readWord(path); };
+  /** Tệp vừa kéo thả hoặc vừa chọn: Word đọc riêng từng tệp, còn lại đọc cả lượt. */
+  const openRef = useRef<(paths: string[]) => void>(() => undefined);
+  openRef.current = (all) => {
+    const isWord = (x: string) => /\.docx?$/i.test(x);
+    const words = all.filter(isWord), ps = all.filter((x) => !isWord(x));
+    if (!words.length) { if (ps.length) dropRef.current(ps); return; }
+    wordDropRef.current(words[0]);
+    if (words.length > 1 || ps.length) setLoadErr(`Mỗi lần chỉ đọc một tệp Word: đang đọc “${words[0].split(/[\\/]/).pop()}”, các tệp khác chưa đọc.`);
+  };
   useEffect(() => {
     if (!isDesktop()) return;
     const offs: Promise<() => void>[] = [
       listen<unknown>('tauri://drag-enter', () => setDragOver(true)),
       listen<unknown>('tauri://drag-leave', () => setDragOver(false)),
-      listen<{ paths?: string[] }>('tauri://drag-drop', (p) => { setDragOver(false); const all = p?.paths ?? []; const isWord = (x: string) => /\.docx?$/i.test(x); const words = all.filter(isWord); const ps = all.filter((x) => !isWord(x)); if (words.length) { wordDropRef.current(words[0]); if (words.length > 1 || ps.length) setLoadErr(`Mỗi lần chỉ đọc một tệp Word: đang đọc “${words[0].split(/[\\/]/).pop()}”, các tệp khác chưa đọc.`); return; } if (ps.length) dropRef.current(ps); }),
+      listen<{ paths?: string[] }>('tauri://drag-drop', (p) => { setDragOver(false); openRef.current(p?.paths ?? []); }),
     ];
     return () => { for (const o of offs) void o.then((f) => f()).catch(() => undefined); };
   }, []);
@@ -192,6 +201,7 @@ export function ImportScreen() {
       setScanInfo(lines);
       setReadFailed(r.failed.map((x) => ({ name: x.file.name, rel: x.file.rel, message: x.message })));
       if (r.read.length) {
+        setWordRep(null); setWordQs([]); setWordKey(null);   // lời báo và đáp án của tệp Word trước không thuộc lô này
         setSrcs(r.read.map((x) => ({ path: x.file.path, name: x.file.name, rel: x.file.rel, text: x.text, bytes: x.file.bytes })));
         const guess = new Set(r.read.flatMap((x, k) => (x.encoding === 'windows-1258' ? [k] : [])));
         const u16 = r.read.filter((x) => x.encoding === 'utf-16').length;
@@ -604,7 +614,7 @@ export function ImportScreen() {
   const isDecTab = statusF === 'import' || statusF === 'hold' || statusF === 'skip';
   const filtering = statusF !== 'all' || onlyBad || onlyIdBD || texOnlyBad || !!pkgFilter || fileF !== 'all';
   const stepNow = result ? 4 : !rows.length ? 0 : confirm ? 3 : anaDone ? 2 : 1;
-  const pickFiles = () => { if (isDesktop()) void chooseFiles().then(loadPaths); else file.current?.click(); };
+  const pickFiles = () => { if (isDesktop()) void chooseFiles('Chọn tệp .tex, .txt hoặc .docx').then((ps) => openRef.current(ps)); else file.current?.click(); };
   const drop = (
       <button type="button" className={`nd-drop${dragOver ? ' over' : ''}`} disabled={!!loadProg} onClick={pickFiles}>
         <IcImport size={20} />

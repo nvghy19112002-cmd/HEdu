@@ -257,7 +257,7 @@ export function PdfViewer({ id, title, stale, note, onClose, embedded, mode = 'n
           )}
           {!load && !embedded && <button type="button" className="btn btn-sm" onClick={save}>Lưu bản sao…</button>}
           {!load && !embedded && <button type="button" className="btn btn-sm" onClick={external}>Mở bằng ứng dụng khác</button>}
-          {onClose && <button type="button" className="btn btn-sm btn-primary" onClick={onClose}>Đóng</button>}
+          {onClose && <button type="button" className="btn btn-sm btn-accent" onClick={onClose}>Đóng</button>}
         </span>
       </div>
       {stale && <div className="note warn pv-note" role="status"><div className="note-body"><b>BẢN CŨ</b><span>Lần biên dịch gần nhất không thành công; đây là PDF tốt gần nhất trước đó.</span></div></div>}
