@@ -2,23 +2,23 @@
 // Lõi chọn câu/trộn/đáp án/dựng .tex nằm ở lib/examgen.ts (có kiểm thử); bản nháp ở lib/examdraft.ts.
 import { ask } from '../components/Ask';
 import { mergeImages } from '../lib/qimages';
-import { memo, useEffect, useMemo, useRef, useState, Fragment } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../app-context';
 import { QuestionView } from '../components/QuestionView';
 import { ExamTemplatesDialog } from '../components/ExamTemplatesDialog';
 import { ExamExportDialog } from '../components/ExamExportDialog';
 import { ExamWordDialog } from '../components/ExamWordDialog';
 import { ExamUsagePanel, useUsageScan } from '../components/ExamUsagePanel';
-import { ExamStrip, SlotRow, type StripCell } from '../components/ExamSlots';
+import { ExamSummary, SlotRow, type StripCell } from '../components/ExamSlots';
 import { ExamMatrixGrid } from '../components/ExamMatrixGrid';
-import { SlotMatrix, SlotStats } from '../components/SlotMatrix';
-import { applyForm, expandRows, levelStats, moveSlot, patchSlots } from '../lib/examslots';
+import { SlotMatrix } from '../components/SlotMatrix';
+import { applyForm, expandRows, formOf, levelStats, moveSlot, patchSlots, shortages, whyShort, widerSource } from '../lib/examslots';
 import { stockIndex } from '../lib/examgrid';
 import { useEffectiveOf } from '../components/IdReviewControl';
-import { IcAlert, IcCheck, IcPlus, IcRefresh, IcX } from '../components/Icons';
-import { chapters as chaptersOf, useTaxonomy } from '../lib/curriculum';
-import { allocate, brokenQuestions, candidatesFor, checkVariants, collect, keyStats, verifyAgainstOriginal, countsOf, DS_POINTS_CENTI, eligible, examFiles, fmtScore, hasControlChars, LOST_LABEL, rowMatches, makeVariants, PART_NAME, PARTS, partOf, POLICY_LABEL, reconcile, sourceHashes, specJson, totalCenti, variantFile, verified, type PartKey, type Policy, type Row, type Slot } from '../lib/examgen';
-import { subjectFor, confirmRow, effectiveRows, lastGrade, loadDraft, newRowId, rescopeRow, rowsFromPick, saveDraft, scopeLabel, scopeParts, template2025, draftSig as sigOf, draftTitle, isBlank, isUnsaved, loadShelf, removeParked, switchDraft, type Draft } from '../lib/examdraft';
+import { IcAlert, IcCheck, IcInfo, IcRefresh, IcX } from '../components/Icons';
+import { useTaxonomy } from '../lib/curriculum';
+import { allocate, type AllocOpts, brokenQuestions, candidatesFor, checkVariants, collect, keyStats, verifyAgainstOriginal, countsOf, DS_POINTS_CENTI, eligible, examFiles, fmtScore, hasControlChars, LOST_LABEL, rowMatches, makeVariants, PART_NAME, PARTS, partOf, POLICY_LABEL, reconcile, sourceHashes, specJson, totalCenti, variantFile, verified, type PartKey, type Policy, type Row, type Slot } from '../lib/examgen';
+import { subjectFor, effectiveRows, loadDraft, newRowId, rowsFromPick, saveDraft, scopeLabel, draftSig as sigOf, draftTitle, isBlank, isUnsaved, loadShelf, removeParked, switchDraft, type Draft } from '../lib/examdraft';
 import { avoidSet, avoidedFor, buildIndex, lockedUsed, scanUsage, traceOf, usageSig, usedAtLabel } from '../lib/examusage';
 import { parseExTest } from '../lib/extest';
 import { createFromFiles, toSource } from '../lib/examsources';
@@ -30,7 +30,8 @@ import { stemSnippet } from '../lib/snippet';
 import { useBank } from '../lib/store';
 import { getRec } from '../lib/idreview';
 import { busiestGrade, scopeCounts } from '../lib/examscope';
-import { LEVELS, LEVEL_LABEL, TYPES, TYPE_LABEL, type Level, type QType, type Question } from '../lib/types';
+import { LEVEL_LABEL, TYPES, TYPE_LABEL, type Question } from '../lib/types';
+import { Down } from '../components/BankDrop';
 
 const PART_HEAD: Record<PartKey, string> = {
   p1: 'PHẦN I. Câu trắc nghiệm nhiều phương án lựa chọn.',
@@ -38,9 +39,6 @@ const PART_HEAD: Record<PartKey, string> = {
   p3: 'PHẦN III. Câu trắc nghiệm trả lời ngắn.',
   p4: 'PHẦN IV. Tự luận.',
 };
-const LEVEL_COLOR: Record<Level, string> = { NB: 'var(--lv-nb)', TH: 'var(--lv-th)', VD: 'var(--lv-vd)', VDC: 'var(--lv-vdc)' };
-/** số câu của một đề 2025 đủ ba phần: 12 trắc nghiệm, 4 đúng sai, 6 trả lời ngắn */
-const FULL_EXAM = 22;
 const POLICIES: Policy[] = ['duyet', 'xac-minh', 'tat-ca'];
 const POLICY_SHORT: Record<Policy, string> = { duyet: 'Đã duyệt', 'xac-minh': 'Đã xác minh', 'tat-ca': 'Mọi câu' };
 
@@ -75,7 +73,7 @@ function DraftMenu({ d, onSwitch }: { d: Draft; onSwitch(target: string | null):
   };
   return (
     <span className="more-wrap te-drafts" ref={box}>
-      <button type="button" className="btn btn-sm" aria-expanded={open} onClick={() => setOpen(!open)}>Đề soạn dở{shelf.length > 0 ? ` · ${shelf.length + (isBlank(d) ? 0 : 1)}` : ''} ▾</button>
+      <button type="button" className="btn btn-sm" aria-expanded={open} onClick={() => setOpen(!open)}>Đề soạn dở{shelf.length > 0 ? ` · ${shelf.length + (isBlank(d) ? 0 : 1)}` : ''} <Down /></button>
       {open && (
         <span className="more-menu xl-pop" role="group" aria-label="Đề soạn dở">
           <span className="te-dr on"><span><b>{draftTitle(d)}</b><small>Đang mở{isBlank(d) ? ' · chưa soạn gì' : isUnsaved(d) ? '' : ' · đã lưu vào Thư viện đề'}</small></span></span>
@@ -113,10 +111,11 @@ function ExamEditor({ pick, onSwitch }: { pick?: string[]; onSwitch(cur: Draft, 
   const [shown, setShown] = useState(0);
   const [swap, setSwap] = useState<string | null>(null);
   const [active, setActive] = useState<string | null>(null);
-  const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState(false);
   const [tplDlg, setTplDlg] = useState(false);
-  const [rescope, setRescope] = useState<string | null>(null);
+  /** bước Ma trận: xem theo từng câu hay nhập theo bảng Dạng × mức độ */
+  const [view, setView] = useState<'cau' | 'bang'>('cau');
+  const [usageOpen, setUsageOpen] = useState(false);
   /** bản nháp ngay trước lần áp dụng mẫu gần nhất, để hoàn tác (chỉ trong phiên) */
   const [undoTpl, setUndoTpl] = useState<{ prev: Draft; note: string } | null>(null);
   const [saved, setSaved] = useState<{ id: string; name: string; sig: string } | null>(null);
@@ -177,7 +176,10 @@ function ExamEditor({ pick, onSwitch }: { pick?: string[]; onSwitch(cur: Draft, 
   /** Tự chọn: chỉ các câu giáo viên đã chọn (khóa) vào đề; ô chưa chọn để trống, không để máy điền */
   const allocRows = useMemo(() => (d.mode === 'manual' ? rows.filter((r) => d.locked[r.id]?.length) : rows), [rows, d.mode, d.locked]);
   const unchosen = rows.length - allocRows.length;
-  const alloc = useMemo(() => allocate(pool, allocRows, { policy: d.policy, eff: effOf, seed: d.seed, locked: d.locked, prefer: d.held, exclude, exceptions, avoid }), [pool, allocRows, d.policy, d.seed, d.locked, d.held, exclude, exceptions, avoid, effOf]);
+  const allocOpts = useMemo<AllocOpts>(() => ({ policy: d.policy, eff: effOf, seed: d.seed, locked: d.locked, prefer: d.held, exclude, exceptions, avoid }), [d.policy, d.seed, d.locked, d.held, exclude, exceptions, avoid, effOf]);
+  const alloc = useMemo(() => allocate(pool, allocRows, allocOpts), [pool, allocRows, allocOpts]);
+  /** mọi ô nếu để máy điền: ở Tự chọn cho biết trước ô nào nguồn không đủ câu */
+  const probe = useMemo(() => (allocRows === rows ? alloc : allocate(pool, rows, allocOpts)), [pool, rows, allocRows, alloc, allocOpts]);
   const picked = useMemo(() => collect(allocRows, alloc.picks, byUid), [allocRows, alloc, byUid]);
   /** mức độ của đề cho bảng thống kê: mức câu đã chọn, ô chưa có câu thì mức yêu cầu */
   const slotLevels = useMemo(() => levelStats(rows.map((r) => { const u = alloc.picks[r.id]?.[0]; return (u && byUid.get(u)?.level) || r.level; })), [rows, alloc, byUid]);
@@ -205,12 +207,17 @@ function ExamEditor({ pick, onSwitch }: { pick?: string[]; onSwitch(cur: Draft, 
   const flaggedN = rows.filter((r) => r.flag).length;
   const issues = useMemo(() => [...checkVariants(variants), ...verifyAgainstOriginal(variants, picked, pinSet, d.groups), ...reconcile(allocRows, alloc, picked, variants, d.scoring).filter((i) => i.kind !== 'thieu-cau')], [variants, allocRows, alloc, picked, d.scoring, pinSet, d.groups]);
   const lostLocks = alloc.lost;
-  /** dòng thiếu câu mà có ứng viên bị loại vì đã dùng: báo rõ số lượng, giáo viên tự quyết dùng lại */
-  const shortUsed = useMemo(() => rows.flatMap((r) => {
-    if (!(alloc.deficit[r.id] > 0) || !(alloc.avoided[r.id] > 0)) return [];
-    const qs = avoidedFor(pool, r, avoid, (q, row) => rowMatches(row, q) && eligible(q, effOf, d.policy) && !exclude.has(q.uid));
-    return qs.length ? [{ row: r, qs }] : [];
-  }), [rows, alloc, pool, avoid, effOf, d.policy, exclude]);
+  /** thiếu loại nào, vì sao; câu bị loại do đã dùng (giáo viên tự quyết dùng lại) hoặc do giáo viên đã bấm đổi */
+  const lacks = useMemo(() => shortages(rows, probe).map((s) => {
+    const r = s.rows[0];
+    return {
+      ...s,
+      reusable: s.avoided > 0 ? avoidedFor(pool, r, avoid, (q, row) => rowMatches(row, q) && eligible(q, effOf, d.policy) && !exclude.has(q.uid)) : [],
+      skipped: exclude.size ? pool.filter((q) => exclude.has(q.uid) && rowMatches(r, q) && eligible(q, effOf, d.policy)) : [],
+    };
+  }), [rows, probe, pool, avoid, effOf, d.policy, exclude]);
+  /** nguồn rộng hơn, chỉ khi bù được câu thật */
+  const wider = useMemo(() => (lacks.length ? widerSource(rows, d.policy, probe, (policy) => allocate(pool, rows, { ...allocOpts, policy })) : null), [lacks, rows, d.policy, probe, pool, allocOpts]);
   const lockedUsedList = useMemo(() => lockedUsed(idx, d.reuse, Object.values(alloc.picks).flat().filter((u) => lockedSet.has(u))), [idx, d.reuse, alloc, lockedSet]);
   const allowReuse = async (qs: readonly Question[]) => {
     const froms = [...new Set(qs.flatMap((q) => (idx.used.get(q.uid) ?? []).map((p) => p.name)))];
@@ -227,7 +234,6 @@ HEdu ghi dấu vết việc này vào đề (hedu-de.json) và KHÔNG sửa Ngâ
   const unverifiedN = useMemo(() => picks.filter((q) => !verified(effOf(q))).length, [picks, effOf]);
   const unreviewedN = picks.filter((q) => q.review !== 'approved').length;
   const keptN = variant ? PARTS.reduce((a, p) => a + variant.parts[p].filter((s) => s.note).length, 0) : 0;
-  const byLevel = (['NB', 'TH', 'VD', 'VDC'] as Level[]).map((l) => ({ l, n: picks.filter((q) => q.level === l).length }));
   const defaultGrade = useMemo(() => busiestGrade(tax, pool), [tax, pool]);
   /** số câu đạt từng mức lấy câu (ghi trên nút), để thấy ngay kho "Đã duyệt" có đủ không */
   const policyN = useMemo(() => Object.fromEntries(POLICIES.map((pl) => [pl, pool.reduce((a, q) => a + (!exclude.has(q.uid) && eligible(q, effOf, pl) ? 1 : 0), 0)])) as Record<Policy, number>, [pool, exclude, effOf]);
@@ -247,7 +253,7 @@ HEdu ghi dấu vết việc này vào đề (hedu-de.json) và KHÔNG sửa Ngâ
     return candidatesFor(pool, r, { policy: d.policy, eff: effOf, avoid }, taken).filter((q) => !exclude.has(q.uid));
   };
   const dropLocks = (ids: readonly string[]): Record<string, string[]> => Object.fromEntries(Object.entries(d.locked).filter(([k]) => !ids.includes(k)));
-  const stockOf = (r: Row): number => pool.reduce((a, q) => a + (!exclude.has(q.uid) && !avoid.has(q.uid) && rowMatches(r, q) && eligible(q, effOf, d.policy) ? 1 : 0), 0);
+  const stockOf = (r: Row): number => probe.pool[r.id] ?? 0;
   /** lý do chưa lưu/xuất được, hiện ngắn gọn cạnh nút Lưu */
   const blockers = [
     total === 0 && missing === 0 && unchosen === 0 ? 'ma trận chưa có câu' : '',
@@ -259,8 +265,6 @@ HEdu ghi dấu vết việc này vào đề (hedu-de.json) và KHÔNG sửa Ngâ
     usageBlocked ? 'đang kiểm câu đã dùng' : '',
     pimg.conflicts.length > 0 ? `ảnh trùng tên nhưng khác nội dung (${pimg.conflicts.slice(0, 3).join(', ')})` : '',
   ].filter(Boolean);
-  const refWarn = useRef<HTMLElement>(null);
-  const setRow = (id: string, p: Partial<Row>) => upd({ rows: d.rows.map((r) => (r.id === id ? { ...r, ...p } : r)) });
   const delRow = (id: string) => { const { [id]: _drop, ...rest } = d.locked; upd({ rows: d.rows.filter((r) => r.id !== id), locked: rest }); };
   const toggleLock = (uid: string) => {
     const rid = rowOf.get(uid);
@@ -282,7 +286,6 @@ HEdu ghi dấu vết việc này vào đề (hedu-de.json) và KHÔNG sửa Ngâ
   const swapRow = swap ? rows.find((r) => r.id === rowOf.get(swap)) : undefined;
   const candidates = useMemo<Question[]>(() => (swapRow ? candidatesFor(pool, swapRow, { policy: d.policy, eff: effOf, avoid }, new Set(picks.map((q) => q.uid))) : []), [swapRow, pool, d.policy, effOf, picks, avoid]);
 
-  const refMatrix = useRef<HTMLElement>(null);
   const refSheet = useRef<HTMLElement>(null);
   // câu đang chọn: bản in cuộn riêng tới câu đó, không kéo cả trang
   useEffect(() => {
@@ -290,11 +293,10 @@ HEdu ghi dấu vết việc này vào đề (hedu-de.json) và KHÔNG sửa Ngâ
     const el = active && box?.querySelector<HTMLElement>(`[data-pq="${CSS.escape(active)}"]`);
     if (box && el) box.scrollTop += el.getBoundingClientRect().top - box.getBoundingClientRect().top - box.clientHeight / 3;
   }, [active, shown, step]);
-  const refExport = useRef<HTMLDivElement>(null);
   const desktop = isDesktop();
   const draftSig = useMemo(() => sigOf(d), [d]);
   const canExport = !usageBlocked && unchosen === 0 && total > 0 && missing === 0 && variants.length > 0 && issues.length === 0 && lostLocks.length === 0;
-  const jump = (r: { current: HTMLElement | null }) => r.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
 
   /** Tệp .tex của đề: theo mẫu in đang dùng ở Cài đặt (Sky Panel) nếu dựng được bằng pdfLaTeX, không thì kiểu cũ của HEdu. Mẫu ghi vào hedu-de.json (mauIn). */
   const texSet = (withKeys: boolean): { files: ReturnType<typeof examFiles>; themeId: string; sky: boolean } => {
@@ -359,123 +361,137 @@ HEdu ghi dấu vết việc này vào đề (hedu-de.json) và KHÔNG sửa Ngâ
     if (f) showFile({ title: `Mã LaTeX · mã đề ${variant.code}`, name: f.path, text: f.text, mime: 'application/x-tex' });
   };
 
-  const rowsEmpty = rows.length === 0;
+  /** đưa một ô của ma trận vào tầm nhìn và đặt con trỏ bàn phím ở đó */
+  const showRow = (id: string) => {
+    setStep(1); setView('cau');
+    setTimeout(() => { const el = document.querySelector<HTMLElement>(`[data-row="${CSS.escape(id)}"]`); el?.scrollIntoView({ block: 'center' }); el?.querySelector<HTMLElement>('.sd-q-btn')?.focus({ preventScroll: true }); }, 50);
+  };
+  const setForm = (f: ReturnType<typeof formOf>) => { const r = applyForm(d.rows, f, { kind: 'grade', id: String(defaultGrade) }, newRowId); upd({ rows: r.rows, locked: dropLocks(r.removed) }); };
+  const uidName = (uid: string) => { const q = byUid.get(uid); return q ? `#${q.seq}` : uid; };
 
   const readyLine = blockers.length > 0
-              ? <p className="te-ready bad" role="status"><IcAlert size={14} />Chưa lưu được: {blockers.join(' · ')}.{total > 0 && <> <button type="button" className="linkbtn" onClick={() => { if (step === 3) setStep(2); setTimeout(() => jump(refWarn), 50); }}>Xem chi tiết</button></>}</p>
-              : <p className="te-ready ok" role="status"><IcCheck />Sẵn sàng lưu: {total} câu, {d.count} mã đề.</p>;
-  const cells: StripCell[] = [...rows].sort((a, b) => TYPES.indexOf(a.type) - TYPES.indexOf(b.type)).map((r) => { const uid = alloc.picks[r.id]?.[0]; return { key: r.id, part: PART_NAME[partOf(r.type)].split(' · ')[0], level: (uid && byUid.get(uid)?.level) || r.level, uid }; });
-  /** chọn một câu từ dải ô: mở bước Chọn câu, đưa câu vào tầm nhìn ở cả danh sách và bản in */
-  const focusSlot = (uid: string) => { setActive(uid); if (step !== 2) setStep(2); setTimeout(() => document.querySelector(`[data-slot="${CSS.escape(uid)}"]`)?.scrollIntoView({ block: 'center' }), 50); };
+    ? <p className="te-ready bad" role="status"><IcAlert size={14} />Chưa lưu được: {blockers.join(' · ')}.</p>
+    : <p className="te-ready ok" role="status"><IcCheck />Sẵn sàng lưu: {total} câu, {d.count} mã đề.</p>;
+  const cells: StripCell[] = [...rows].sort((a, b) => TYPES.indexOf(a.type) - TYPES.indexOf(b.type)).map((r) => { const uid = alloc.picks[r.id]?.[0]; return { key: r.id, part: partOf(r.type), level: (uid && byUid.get(uid)?.level) || r.level, uid }; });
+  /** chọn một câu từ dải ô: ở Ma trận thì tới hàng của câu, ở Chọn câu thì tới câu trong danh sách và bản in */
+  const focusSlot = (uid: string) => {
+    const rid = rowOf.get(uid);
+    if (step === 1 && rid) { showRow(rid); return; }
+    setActive(uid);
+    setTimeout(() => document.querySelector(`[data-slot="${CSS.escape(uid)}"]`)?.scrollIntoView({ block: 'center' }), 50);
+  };
+
+  const flagged = rows.filter((r) => r.flag);
+  /** Việc phải xử lí mới lưu được đề: mỗi dòng nói thiếu gì, vì sao, và nút sửa ngay tại chỗ. */
+  const needs = rows.length > 0 && (lacks.length > 0 || unchosen > 0 || flagged.length > 0 || lostLocks.length > 0 || issues.length > 0 || usageBlocked) && (
+    <section className="sd-card sd-need" aria-label="Việc cần làm để lưu được đề" role="status">
+      {lacks.length > 0 && <>
+        <div className="sd-need-h">
+          <h2><IcAlert size={16} />{d.mode === 'manual' ? 'Có ô không đủ câu để chọn' : `Đề còn thiếu ${lacks.reduce((a, s) => a + s.lack, 0)} câu`}</h2>
+          {wider && <button type="button" className="btn" title={wider.policy === 'tat-ca' ? 'Câu chưa duyệt sẽ có cảnh báo trên đề' : undefined} onClick={() => upd({ policy: wider.policy })}>Lấy từ “{POLICY_SHORT[wider.policy]}”: thêm được {wider.gain} câu</button>}
+          <button type="button" className="btn" onClick={() => go({ screen: 'editor' })}>Soạn thêm câu</button>
+        </div>
+        <ul>{lacks.map((s) => { const r = s.rows[0]; return (
+          <li key={r.id}>
+            <span><b>{TYPE_LABEL[r.type]}{r.level !== 'any' && `, ${LEVEL_LABEL[r.level]}`}: thiếu {s.lack} câu.</b> {scopeLabel(r.scope, tax) ?? r.label}: {whyShort(s, s.skipped.length)}.</span>
+            {s.reusable.length > 0 && <button type="button" className="linkbtn" onClick={() => { void allowReuse(s.reusable); }}>Cho dùng lại {s.reusable.length} câu đã dùng</button>}
+            {s.skipped.length > 0 && <button type="button" className="linkbtn" onClick={() => { const back = new Set(s.skipped.map((q) => q.uid)); upd({ rejected: d.rejected.filter((u) => !back.has(u)) }); }}>Lấy lại {s.skipped.length} câu đã đổi</button>}
+            <button type="button" className="linkbtn" onClick={() => showRow(s.empty[0].id)}>Sửa ô trống</button>
+            <button type="button" className="linkbtn" onClick={() => { const drop = new Set(s.empty.map((x) => x.id)); upd({ rows: d.rows.filter((x) => !drop.has(x.id)), locked: dropLocks([...drop]) }); }}>Bỏ {s.empty.length} ô trống</button>
+          </li>); })}</ul>
+      </>}
+      {unchosen > 0 && <p><IcAlert size={16} /><span>Còn <b>{unchosen} câu chưa chọn</b> (đang ở chế độ Tự chọn).</span><button type="button" className="linkbtn" onClick={() => showRow(rows.find((r) => !d.locked[r.id]?.length)!.id)}>Tới ô đầu tiên</button><button type="button" className="linkbtn" onClick={() => upd({ mode: 'random' })}>Để máy chọn nốt</button></p>}
+      {flagged.length > 0 && <p><IcAlert size={16} /><span><b>{flagged.length} câu cần chọn lại phạm vi</b> vì mục trong cây chương trình đã bị xoá hoặc đổi vị trí.</span><button type="button" className="linkbtn" onClick={() => showRow(flagged[0].id)}>Tới ô đầu tiên</button></p>}
+      {usageBlocked && <p><IcAlert size={16} /><span>{usage.error ? 'Chưa kiểm tra được câu đã dùng vì không quét được Thư viện đề, nên chưa lưu được.' : 'Đang quét Thư viện đề để tránh câu đã dùng; quét xong mới lưu được.'}</span>{usage.error && <button type="button" className="linkbtn" onClick={usage.refresh}>Quét lại</button>}</p>}
+      {lostLocks.length > 0 && <>
+        <p><IcAlert size={16} /><span><b>{lostLocks.length} câu đã khoá không còn vào được đề</b>, chỗ đó đang trống hoặc đã thay bằng câu khác.</span><button type="button" className="linkbtn" onClick={() => { const drop = new Set(lostLocks.map((l) => l.uid)); const next: Record<string, string[]> = {}; for (const [k, v] of Object.entries(d.locked)) next[k] = v.filter((u) => !drop.has(u)); upd({ locked: next }); }}>Bỏ khoá các câu này, máy chọn câu khác</button></p>
+        <ul>{lostLocks.slice(0, 20).map((l) => <li key={l.uid}>Câu {uidName(l.uid)}: {LOST_LABEL[l.why]}</li>)}</ul>
+      </>}
+      {issues.length > 0 && <>
+        <p><IcAlert size={16} /><b>Đáp án hoặc tổng số chưa khớp ở {issues.length} chỗ:</b></p>
+        <ul>{issues.slice(0, 8).map((i, k) => <li key={k}>{i.msg}{i.uid && ` · ${uidName(i.uid)}`}</li>)}{issues.length > 8 && <li>… và {issues.length - 8} chỗ nữa</li>}</ul>
+      </>}
+    </section>
+  );
+  /** Điều nên biết nhưng không chặn việc lưu: gói trong một dòng, bấm mới mở chi tiết. */
+  const noteList = [
+    unreviewedN > 0 && { s: `${unreviewedN} câu chưa duyệt`, t: `${unreviewedN} câu trong đề chưa được duyệt nội dung (vào đề vì bạn đã xác nhận ngoại lệ hoặc đang lấy từ “Mọi câu”).` },
+    unverifiedN > 0 && d.policy !== 'xac-minh' && { s: `${unverifiedN} câu chưa xác minh Dạng`, t: `${unverifiedN}/${total} câu chưa được giáo viên xác minh Dạng và mức độ, nên xem lại trước khi ra đề chính thức. “Đã duyệt nội dung” không phải là xác minh phân loại: số câu theo mức độ có thể lệch, và ID hợp lệ vẫn có thể sai lớp. Muốn chỉ lấy câu đã xác minh, chọn nguồn “Đã xác minh”.` },
+    keptN > 0 && { s: `${keptN} câu không trộn phương án`, t: `${keptN} câu trong mã đang xem giữ nguyên thứ tự phương án vì không nhận diện chắc (rê vào nhãn “Giữ nguyên phương án” ở bước 2 để xem lý do).` },
+    lockedUsedList.length > 0 && { s: `${lockedUsedList.length} câu khoá đã dùng ở đề khác`, t: `Câu bạn đã khoá vẫn được giữ, HEdu ghi dấu vết vào hedu-de.json: ${lockedUsedList.slice(0, 10).map((l) => `${uidName(l.uid)} (${l.from.slice(0, 3).map((p) => p.name).join('; ')})`).join(', ')}.` },
+    broken.length > 0 && { s: `${broken.length} câu trong kho không dùng được`, t: `Các câu này có ký tự điều khiển lạ trong LaTeX (làm TeX báo lỗi) nên không được bốc, vẫn còn nguyên trong Ngân hàng: ${broken.slice(0, 50).map((b) => `#${b.seq}`).join(', ')}${broken.length > 50 ? ` và ${broken.length - 50} câu nữa` : ''}.` },
+  ].filter((x) => !!x);
+  const notes = noteList.length > 0 && (
+    <details className="sd-notes"><summary><IcInfo size={15} /><span>Lưu ý: {noteList.map((x) => x.s).join(' · ')}</span></summary><ul>{noteList.map((x) => <li key={x.s}>{x.t}</li>)}</ul></details>
+  );
 
   return (
     <>
-      <header className="page-head te-head dt-head">
+      <header className="page-head te-head dt-head sd-head">
         <div className="te-title">
           <h1>Soạn đề</h1>
-          <span className="te-sub">{d.info.title || 'Đề mới'} · tự lưu nháp</span>
+          <span className="te-sub" title="Đề đang soạn tự lưu nháp">{d.info.title || 'Đề mới'} · tự lưu nháp</span>
         </div>
         <DraftMenu d={d} onSwitch={(t) => onSwitch(d, t)} />
         <nav className="te-steps" role="tablist" aria-label="Các bước">
-          {([[1, 'Ma trận'], [2, `Chọn câu & xem trước${total > 0 ? ` (${total})` : ''}`], [3, 'Trộn mã & lưu']] as const).map(([n, l], k) => (
-            <Fragment key={n}>
-              {k > 0 && <span className="te-step-sep" aria-hidden="true">›</span>}
-              <button type="button" role="tab" aria-selected={step === n} className={step > n && total > 0 ? 'done' : undefined} onClick={() => goStep(n)}><i>{step > n && total > 0 ? '✓' : n}</i>{l}</button>
-            </Fragment>
+          {([[1, 'Ma trận'], [2, 'Chọn câu & xem trước'], [3, 'Trộn mã & lưu']] as const).map(([n, l]) => (
+            <button key={n} type="button" role="tab" aria-selected={step === n} className={step > n && total > 0 ? 'done' : undefined} onClick={() => goStep(n)}><i>{step > n && total > 0 ? '✓' : n}</i>{l}</button>
           ))}
         </nav>
-        <div className="head-actions te-nav">
-          {step > 1 && <button type="button" className="btn btn-sm" onClick={() => goStep((step - 1) as 1 | 2)}>‹ {step === 2 ? 'Ma trận' : 'Chọn câu'}</button>}
-          {step < 3 && <button type="button" className="btn btn-sm btn-accent" disabled={step === 1 && total === 0} onClick={() => goStep((step + 1) as 2 | 3)}>Tiếp: {step === 1 ? 'Chọn câu' : 'Trộn mã'} ›</button>}
+        <div className="head-actions">
+          {step > 1 && <button type="button" className="btn" onClick={() => goStep((step - 1) as 1 | 2)}>‹ {step === 2 ? 'Ma trận' : 'Chọn câu'}</button>}
+          {step < 3 && <button type="button" className="btn btn-accent" disabled={step === 1 && total === 0} onClick={() => goStep((step + 1) as 2 | 3)}>Tiếp: {step === 1 ? 'Chọn câu' : 'Trộn mã'} ›</button>}
         </div>
       </header>
 
-      <div className="body-row">
-        <div className="te-main" hidden={step === 3}>
-          {rows.length > 0 && <ExamStrip cells={cells} score={fmtScore(centi)} active={step === 2 ? active : null} onPick={focusSlot} />}
-          {step === 1 && <section className="mx-sec" aria-label="Ma trận đề" ref={refMatrix}>
-            <div className="mx-head">
-              <h2>Chọn câu theo ma trận</h2>
-              <button type="button" className="btn btn-sm" onClick={() => setTplDlg(true)} title="Lưu ma trận vào kho (có tên), hoặc lấy ma trận đã lưu">Kho ma trận…</button>
-              <div className="seg" role="group" aria-label="Câu đủ điều kiện">
-                {POLICIES.map((p) => <button key={p} type="button" aria-pressed={d.policy === p} title={POLICY_LABEL[p]} onClick={() => upd({ policy: p })}>{POLICY_SHORT[p]} <small className="te-pn">{policyN[p].toLocaleString('vi-VN')}</small></button>)}
+      <div className="body-row sd-body">
+        {step < 3 && <div className="te-main">
+          {(step === 1 || rows.length > 0) && <ExamSummary cells={cells} score={fmtScore(centi)} stats={slotLevels} active={step === 2 ? active : null} onPick={focusSlot} onEmpty={showRow} onCount={step === 1 ? (p, n) => setForm({ ...formOf(d.rows), [p]: n }) : undefined} />}
+          {needs}
+          {notes}
+          {step === 1 && <section className="sd-card" aria-label="Ma trận đề">
+            <div className="sd-tools">
+              <div className="seg" role="group" aria-label="Kiểu xem ma trận">
+                <button type="button" aria-pressed={view === 'cau'} onClick={() => setView('cau')}>Từng câu</button>
+                <button type="button" aria-pressed={view === 'bang'} title="Nhập nhanh: gõ số câu cho từng Dạng và mức độ" onClick={() => setView('bang')}>Bảng Dạng</button>
               </div>
+              <div className="seg" role="group" aria-label="Cách lấy câu">
+                <button type="button" aria-pressed={d.mode === 'random'} title="Máy chọn ngẫu nhiên câu đúng phạm vi và mức độ cho từng ô; khoá được câu ưng ý" onClick={() => upd({ mode: 'random' })}>Máy chọn</button>
+                <button type="button" aria-pressed={d.mode === 'manual'} title="Bạn tự chọn câu cho từng ô" onClick={() => upd({ mode: 'manual' })}>Tự chọn</button>
+              </div>
+              <label className="sd-src" title={POLICY_LABEL[d.policy]}>Nguồn
+                <select className="sel" value={d.policy} onChange={(e) => upd({ policy: e.target.value as Policy })}>
+                  {POLICIES.map((p) => <option key={p} value={p} title={POLICY_LABEL[p]}>{POLICY_SHORT[p]} ({policyN[p].toLocaleString('vi-VN')} câu)</option>)}
+                </select>
+              </label>
+              <button type="button" className={`btn${d.usage.on ? ' on' : ''}`} aria-expanded={usageOpen} onClick={() => setUsageOpen(!usageOpen)}>Tránh câu đã dùng{d.usage.on && `: ${idx.used.size.toLocaleString('vi-VN')}`} <Down /></button>
+              <span className="sd-sp" />
+              <button type="button" className="btn" onClick={() => setTplDlg(true)} title="Lưu ma trận vào kho (có tên), hoặc lấy ma trận đã lưu">Kho ma trận…</button>
+              {rows.length > 0 && <button type="button" className="btn btn-ghost" title="Xoá ma trận và các câu đã chọn" onClick={() => { void ask({ title: 'Làm lại từ đầu?', ok: 'Xoá ma trận', cancel: 'Giữ lại', danger: true, text: 'Xoá toàn bộ ma trận và các câu đã chọn, đã khoá.' }).then((y) => { if (y) upd({ rows: [], locked: {}, rejected: [] }); }); }}>Làm lại</button>}
             </div>
-            {undoTpl && <p className="te-hint" role="status">{undoTpl.note} <button type="button" className="linkbtn" onClick={() => { setD(undoTpl.prev); setUndoTpl(null); toast('Đã hoàn tác áp dụng mẫu.'); }}>Hoàn tác áp dụng mẫu</button></p>}
-            <p className="te-hint">Lấy câu: <b>{POLICY_LABEL[d.policy]}</b>.{d.policy === 'duyet' && ' Chưa có câu nào được giáo viên xác minh Dạng thì cứ dùng mức này.'}{d.policy === 'tat-ca' && ' Câu chưa duyệt sẽ có cảnh báo trên đề.'}{broken.length > 0 && <span className="te-bad"> {broken.length} câu có ký tự điều khiển lạ trong LaTeX nên bị loại khỏi tập ứng viên (vẫn còn nguyên trong Ngân hàng).</span>}</p>
-            {(missing > 0 || (total === 0 && policyN[d.policy] < FULL_EXAM)) && d.policy !== 'tat-ca' && policyN['tat-ca'] > policyN[d.policy] && (
-              <p className="te-hint te-short" role="status"><IcAlert size={14} /> {missing > 0 ? `Còn thiếu ${missing} câu vì kho “${POLICY_SHORT[d.policy]}” chưa đủ (${policyN[d.policy].toLocaleString('vi-VN')} câu).` : `Kho “${POLICY_SHORT[d.policy]}” mới có ${policyN[d.policy].toLocaleString('vi-VN')} câu, chưa đủ một đề ${FULL_EXAM} câu. Nên chọn nguồn câu trước khi lập ma trận.`} <button type="button" className="btn btn-sm" onClick={() => upd({ policy: 'tat-ca' })}>Lấy từ Mọi câu ({policyN['tat-ca'].toLocaleString('vi-VN')} câu)</button> <span className="te-note">Câu chưa duyệt sẽ có cảnh báo trên đề.</span></p>
-            )}
-            <ExamUsagePanel scope={d.usage} onScope={(usage) => upd({ usage })} usage={usage} idx={idx} />
-            {broken.length > 0 && <details className="te-broken"><summary>Xem câu bị loại và nguyên nhân</summary><ul>{broken.slice(0, 50).map((b) => <li key={b.uid}>Câu #{b.seq} · <code>{b.uid}</code> · {b.why}</li>)}{broken.length > 50 && <li>… và {broken.length - 50} câu nữa</li>}</ul></details>}
-            <SlotMatrix rows={rows} tax={tax} defaultGrade={defaultGrade} scoring={d.scoring} mode={d.mode} picks={alloc.picks} locked={d.locked} byUid={byUid}
-              stockOf={stockOf} candidatesOf={candidatesOf} treeStock={treeStock} onMode={(mode) => upd({ mode })}
-              onForm={(f) => { const r = applyForm(d.rows, f, { kind: 'grade', id: String(defaultGrade) }, newRowId); upd({ rows: r.rows, locked: dropLocks(r.removed) }); }}
-              onPatch={(ids, patch) => { const r = patchSlots(d.rows, ids, patch); upd({ rows: r.rows, locked: dropLocks(r.touched) }); }}
-              onDelete={delRow} onMove={(id, dir) => upd({ rows: moveSlot(d.rows, id, dir) })}
-              onChoose={(rid, uid) => { const base = withoutLock(uid); upd({ locked: { ...base, [rid]: [uid] }, rejected: d.rejected.filter((u) => u !== uid) }); }}
-              onLock={(rid, uid) => upd({ locked: { ...withoutLock(uid), [rid]: [uid] } })}
-              onUnlock={(rid) => upd({ locked: dropLocks([rid]) })}
-              onReroll={reroll} />
-            <details className="mx-quick">
-              <summary>Nhập nhanh theo bảng Dạng × mức độ <span className="te-note">gõ số câu cho từng Dạng; mỗi số thành bấy nhiêu câu trong ma trận ở trên</span></summary>
+            {usageOpen && <ExamUsagePanel scope={d.usage} onScope={(u) => upd({ usage: u })} usage={usage} idx={idx} />}
+            {undoTpl && <p className="sd-undo" role="status">{undoTpl.note} <button type="button" className="linkbtn" onClick={() => { setD(undoTpl.prev); setUndoTpl(null); toast('Đã hoàn tác áp dụng mẫu.'); }}>Hoàn tác áp dụng mẫu</button></p>}
+            {view === 'cau' ? (
+              <SlotMatrix rows={rows} tax={tax} defaultGrade={defaultGrade} scoring={d.scoring} mode={d.mode} picks={alloc.picks} locked={d.locked} byUid={byUid}
+                stockOf={stockOf} candidatesOf={candidatesOf} treeStock={treeStock} onForm={setForm}
+                onPatch={(ids, patch) => { const r = patchSlots(d.rows, ids, patch); upd({ rows: r.rows, locked: dropLocks(r.touched) }); }}
+                onDelete={delRow} onMove={(id, dir) => upd({ rows: moveSlot(d.rows, id, dir) })}
+                onChoose={(rid, uid) => { const base = withoutLock(uid); upd({ locked: { ...base, [rid]: [uid] }, rejected: d.rejected.filter((u) => u !== uid) }); }}
+                onLock={(rid, uid) => upd({ locked: { ...withoutLock(uid), [rid]: [uid] } })}
+                onUnlock={(rid) => upd({ locked: dropLocks([rid]) })}
+                onReroll={reroll} />
+            ) : (
               <ExamMatrixGrid tax={tax} stock={gridStock} rows={d.rows} defaultGrade={defaultGrade} onChange={(next) => upd({ rows: next, locked: Object.fromEntries(Object.entries(d.locked).filter(([k]) => next.some((r) => r.id === k))) })} />
-            </details>
-            {!rowsEmpty && (
-              <div className="mx-foot">
-                <button type="button" className="btn btn-sm btn-ghost" onClick={() => { void ask({ title: 'Làm lại từ đầu?', ok: 'Xoá ma trận', cancel: 'Giữ lại', danger: true, text: 'Xoá toàn bộ ma trận và các câu đã chọn, đã khoá.' }).then((y) => { if (y) upd({ rows: [], locked: {}, rejected: [] }); }); }}>Làm lại từ đầu</button>
-              </div>
             )}
-            <div className="te-next"><button type="button" className="btn btn-dark" disabled={total === 0} onClick={() => goStep(2)}>Tiếp: Chọn câu &amp; xem trước →</button></div>
           </section>}
 
-          {(usageBlocked || lockedUsedList.length > 0 || missing > 0 || unreviewedN > 0 || unverifiedN > 0 || keptN > 0 || issues.length > 0 || lostLocks.length > 0) && (total > 0 || lostLocks.length > 0) && (
-            <section className="te-warn" aria-label="Lưu ý về đề" role="status" ref={refWarn}>
-              {usageBlocked && <p className="bad"><IcAlert size={16} />{usage.error ? 'Chưa kiểm tra được câu đã dùng vì không quét được Thư viện đề, nên chưa xuất được.' : 'Đang quét Thư viện đề để tránh câu đã dùng; chưa xuất được cho tới khi quét xong.'}</p>}
-              {lostLocks.length > 0 && (
-                <div className="bad">
-                  <p className="bad"><IcAlert size={16} />{lostLocks.length} câu đã khóa không còn vào được đề, nên đề đang thiếu hoặc đã thay bằng câu khác. Chưa xuất được cho tới khi bạn xử lý:</p>
-                  <ul>{lostLocks.slice(0, 20).map((l) => <li key={l.uid}>Câu <code>{byUid.get(l.uid) ? `#${byUid.get(l.uid)!.seq}` : l.uid}</code>: {LOST_LABEL[l.why]}</li>)}</ul>
-                  <button type="button" className="btn btn-sm" onClick={() => { const drop = new Set(lostLocks.map((l) => l.uid)); const next: Record<string, string[]> = {}; for (const [k, v] of Object.entries(d.locked)) next[k] = v.filter((u) => !drop.has(u)); upd({ locked: next }); }}>Bỏ khóa các câu này (máy chọn câu khác thay)</button>
-                </div>
-              )}
-              {issues.length > 0 && (
-                <div className="bad">
-                  <p className="bad"><IcAlert size={16} />Đáp án hoặc tổng số chưa khớp ở {issues.length} chỗ nên chưa xuất được:</p>
-                  <ul>{issues.slice(0, 8).map((i, k) => <li key={k}>{i.msg}{i.uid ? <> · <code>{byUid.get(i.uid) ? `#${byUid.get(i.uid)!.seq}` : i.uid}</code></> : null}</li>)}{issues.length > 8 && <li>… và {issues.length - 8} chỗ nữa</li>}</ul>
-                </div>
-              )}
-              {lockedUsedList.length > 0 && (
-                <div>
-                  <p><IcAlert size={16} />{lockedUsedList.length} câu bạn đã khóa tay đã được dùng ở đề trong phạm vi tránh (vẫn giữ trong đề; HEdu ghi dấu vết vào hedu-de.json):</p>
-                  <ul>{lockedUsedList.slice(0, 10).map((l) => <li key={l.uid}>Câu <code>{byUid.get(l.uid) ? `#${byUid.get(l.uid)!.seq}` : l.uid}</code>: {l.from.slice(0, 3).map((p) => p.name).join('; ')}</li>)}</ul>
-                </div>
-              )}
-              {shortUsed.length > 0 && (
-                <div className="bad">
-                  <p className="bad"><IcAlert size={16} />Thiếu câu do đã loại câu đã dùng (HEdu không tự nới). Bạn có thể cho dùng lại có chủ đích:</p>
-                  <ul>{shortUsed.map(({ row, qs }) => <li key={row.id}>{scopeLabel(row.scope, tax) ?? row.label ?? 'Dòng'}: thiếu {alloc.deficit[row.id]} câu, đã loại <b>{qs.length}</b> ứng viên vì đã dùng ở {[...new Set(qs.flatMap((q) => (idx.used.get(q.uid) ?? []).map((p) => p.name)))].slice(0, 3).join('; ')}. <button type="button" className="btn btn-sm" onClick={() => allowReuse(qs)}>Cho phép dùng lại {qs.length} câu này</button></li>)}</ul>
-                </div>
-              )}
-              {missing > 0 && <p className="bad"><IcAlert size={16} />Còn thiếu {missing} câu so với ma trận. Hạ số câu, đổi mức lấy câu hoặc <button type="button" className="linkbtn" onClick={() => go({ screen: 'editor' })}>soạn thêm câu</button>. Chưa xuất được đề.</p>}
-              {unreviewedN > 0 && <p><IcAlert size={16} />{unreviewedN} câu chưa được duyệt nội dung (chỉ vào đề qua ngoại lệ bạn đã xác nhận hoặc khi lấy “Mọi câu”).</p>}
-              {unverifiedN > 0 && d.policy !== 'xac-minh' && (
-                <details className="te-why">
-                  <summary><IcAlert size={16} />{unverifiedN} / {total} câu chưa được giáo viên xác minh Dạng và mức độ, nên xem lại trước khi ra đề chính thức.</summary>
-                  <p>“Đã duyệt nội dung” không phải là xác minh phân loại: số câu theo mức độ có thể lệch, và ID hợp lệ vẫn có thể sai lớp (từng có câu Toán 10 mang mã lớp 12). Muốn chỉ lấy câu đã xác minh, chọn mức “Đã xác minh” ở đầu ma trận.</p>
-                </details>
-              )}
-              {keptN > 0 && <p><IcAlert size={16} />{keptN} câu trong mã đang xem giữ nguyên thứ tự phương án vì không nhận diện chắc (rê vào nhãn “Giữ nguyên phương án” để xem lý do).</p>}
-            </section>
-          )}
-
-          {step === 2 && <>
+          {step === 2 && (
           <section className="mk-list" aria-label="Các câu trong đề">
             <div className="mk-bar">
               <button type="button" className="btn" onClick={resample} disabled={total === 0} title="Chọn lại câu ngẫu nhiên, giữ nguyên câu đã khoá"><IcRefresh />Bốc lại câu chưa khoá</button>
               <span className="te-note">{lockedSet.size > 0 ? `Đang khoá ${lockedSet.size} câu` : 'Khoá câu muốn giữ rồi hãy bốc lại'}</span>
             </div>
-            {total === 0 && <p className="sheet-blank">Chưa có câu nào. Thêm dòng vào ma trận hoặc chọn câu trong Ngân hàng rồi bấm “Thêm vào đề”.</p>}
+            {total === 0 && <div className="sd-empty"><b>Chưa có câu nào</b><span>Đặt số câu ở bước Ma trận, hoặc chọn câu trong Ngân hàng rồi bấm “Thêm vào đề”.</span><button type="button" className="btn" onClick={() => goStep(1)}>Về bước Ma trận</button></div>}
             {variant && PARTS.map((p) => variant.parts[p].length > 0 && (
               <div key={p}>
                 <h2 className="mk-ph">{PART_NAME[p].replace(' · ', '. ')}<small>{variant.parts[p].length} câu</small></h2>
@@ -500,34 +516,8 @@ HEdu ghi dấu vết việc này vào đề (hedu-de.json) và KHÔNG sửa Ngâ
               </div>
             ))}
           </section>
-
-          {variants.length > 0 && total > 0 && d.withKeys && (
-            <section className="panel" aria-label="Bảng đáp án">
-              <h2>Bảng đáp án các mã đề</h2>
-              <div style={{ overflowX: 'auto' }}>
-                <table className="keytbl">
-                  <thead>
-                    <tr>
-                      <th>Mã đề</th>
-                      {variants[0].parts.p1.map((_, i) => <th key={'a' + i}>I.{i + 1}</th>)}
-                      {variants[0].parts.p2.map((_, i) => <th key={'b' + i}>II.{i + 1}</th>)}
-                      {variants[0].parts.p3.map((_, i) => <th key={'c' + i}>III.{i + 1}</th>)}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {variants.map((v) => (
-                      <tr key={v.code}>
-                        <td>{v.code}</td>
-                        {[...v.parts.p1, ...v.parts.p2, ...v.parts.p3].map((s, i) => <td key={i}>{s.key}</td>)}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </section>
           )}
-          </>}
-        </div>
+        </div>}
 
         {step === 2 && (
           <aside className="mk-print" aria-label="Bản in" ref={refSheet}>
@@ -555,83 +545,93 @@ HEdu ghi dấu vết việc này vào đề (hedu-de.json) và KHÔNG sửa Ngâ
             {readyLine}
           </aside>
         )}
-        {step !== 2 && <aside className={`aside te-aside${step === 3 ? ' is-wide' : ''}`} aria-label="Thiết lập đề">
-          {step === 3 && <div className="panel te-sum" aria-live="polite">
-            <div className="te-big"><b>{total}</b><span>câu</span><b>{fmtScore(centi)}</b><span>điểm</span></div>
-            <div className="te-parts">{PARTS.filter((p) => counts[p] > 0).map((p) => <span key={p} className="code-tag">{PART_NAME[p].split(' · ')[0]}: {counts[p]}</span>)}</div>
-            {total > 0 && (
-              <div className="te-lv" role="img" aria-label={byLevel.map((x) => `${LEVEL_LABEL[x.l]} ${x.n}`).join(', ')}>
-                <div className="te-lv-bar">{byLevel.filter((x) => x.n).map((x) => <i key={x.l} style={{ flexGrow: x.n, background: LEVEL_COLOR[x.l] }} />)}</div>
-                <div className="te-lv-key">{byLevel.map((x) => <span key={x.l}><i style={{ background: LEVEL_COLOR[x.l] }} />{x.l} {x.n}</span>)}</div>
-              </div>
-            )}
-          </div>}
 
-          {step === 1 && rows.length > 0 && <SlotStats s={slotLevels} filled={rows.filter((r) => alloc.picks[r.id]?.length).length} total={rows.length} />}
-
-          {step === 3 && <div className="panel">
+        {step === 3 && <div className="sd-out">
+          {needs}
+          <section className="sd-card sd-form" aria-label="Thông tin đề">
             <h2>Thông tin đề</h2>
-            <label className="lbl">Sở / phòng giáo dục<input className="inp" type="text" placeholder="SỞ GD&ĐT …" value={d.info.dept} onChange={(e) => upd({ info: { ...d.info, dept: e.target.value } })} /></label>
-            <label className="lbl">Trường<input className="inp" type="text" placeholder="TRƯỜNG THPT …" value={d.info.school} onChange={(e) => upd({ info: { ...d.info, school: e.target.value } })} /></label>
-            <label className="lbl">Tổ / bộ môn<input className="inp" type="text" value={d.info.group} onChange={(e) => upd({ info: { ...d.info, group: e.target.value } })} /></label>
             <label className="lbl">Kỳ thi<input className="inp" type="text" value={d.info.title} onChange={(e) => upd({ info: { ...d.info, title: e.target.value } })} /></label>
             <div className="grid2">
               <label className="lbl">Môn<input className="inp" type="text" value={d.info.subject} onChange={(e) => upd({ info: { ...d.info, subject: e.target.value } })} /></label>
               <label className="lbl">Thời gian (phút)<input className="inp" type="number" min={1} max={600} value={d.info.minutes} onChange={(e) => upd({ info: { ...d.info, minutes: Math.max(1, Math.min(600, Number(e.target.value) || 1)) } })} /></label>
             </div>
+            <label className="lbl">Sở / phòng giáo dục<input className="inp" type="text" placeholder="SỞ GD&ĐT …" value={d.info.dept} onChange={(e) => upd({ info: { ...d.info, dept: e.target.value } })} /></label>
+            <label className="lbl">Trường<input className="inp" type="text" placeholder="TRƯỜNG THPT …" value={d.info.school} onChange={(e) => upd({ info: { ...d.info, school: e.target.value } })} /></label>
+            <label className="lbl">Tổ / bộ môn<input className="inp" type="text" value={d.info.group} onChange={(e) => upd({ info: { ...d.info, group: e.target.value } })} /></label>
             <label className="lbl">Ghi chú dưới thời gian<input className="inp" type="text" placeholder="(Đề thi có … trang)" value={d.info.note} onChange={(e) => upd({ info: { ...d.info, note: e.target.value } })} /></label>
-          </div>}
+          </section>
 
-          {step === 3 && <div className="panel" style={{ gap: 12 }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-              <h2>Số mã đề</h2>
-              <div className="stepper">
-                <button type="button" aria-label="Bớt một mã đề" onClick={() => upd({ count: Math.max(1, d.count - 1) })}>−</button>
-                <span aria-live="polite">{d.count}</span>
-                <button type="button" aria-label="Thêm một mã đề" onClick={() => upd({ count: Math.min(24, d.count + 1) })}>+</button>
+          <section className="sd-card sd-form" aria-label="Mã đề và cách trộn">
+            <h2>Mã đề và cách trộn</h2>
+            <div className="grid2">
+              <div className="lbl">Số mã đề
+                <span className="sd-count">
+                  <button type="button" aria-label="Bớt một mã đề" disabled={d.count <= 1} onClick={() => upd({ count: Math.max(1, d.count - 1) })}>−</button>
+                  <output aria-live="polite">{d.count}</output>
+                  <button type="button" aria-label="Thêm một mã đề" disabled={d.count >= 24} onClick={() => upd({ count: Math.min(24, d.count + 1) })}>+</button>
+                </span>
               </div>
+              <label className="lbl">Mã đề đầu tiên<input className="inp" type="number" min={1} max={9999} value={d.firstCode} onChange={(e) => upd({ firstCode: Math.max(1, Math.min(9999, Number(e.target.value) || 101)) })} /></label>
             </div>
-            <label className="lbl">Mã đề đầu tiên<input className="inp" type="number" min={1} max={9999} value={d.firstCode} onChange={(e) => upd({ firstCode: Math.max(1, Math.min(9999, Number(e.target.value) || 101)) })} /></label>
-            <div className="divider" />
-            <label className="lbl">Điểm tối đa mỗi câu tự luận<input className="inp" type="number" min={0} max={10} step={0.25} value={d.scoring.p4 / 100} onChange={(e) => upd({ scoring: { ...d.scoring, p4: Math.max(0, Math.min(1000, Math.round((Number(e.target.value) || 0) * 100))) } })} /></label>
-            <p className="te-note">Điểm tối đa mỗi câu: Phần I {fmtScore(d.scoring.p1)}, Phần II {fmtScore(d.scoring.p2)}, Phần III {fmtScore(d.scoring.p3)}. Điểm thực tế của câu Đúng/Sai tính theo số ý đúng: 1 ý {fmtScore(DS_POINTS_CENTI[1])}, 2 ý {fmtScore(DS_POINTS_CENTI[2])}, 3 ý {fmtScore(DS_POINTS_CENTI[3])}, 4 ý {fmtScore(DS_POINTS_CENTI[4])}.</p>
-            <div className="divider" />
-            <label className="sw">Trộn thứ tự câu trong từng phần<input type="checkbox" checked={d.shuffleQuestions} onChange={(e) => upd({ shuffleQuestions: e.target.checked })} /></label>
-            <label className="sw">Trộn phương án A, B, C, D<input type="checkbox" checked={d.shuffleOptions} onChange={(e) => upd({ shuffleOptions: e.target.checked })} /></label>
-            <label className="sw" title="Mỗi mã có số đáp án A, B, C, D gần đều nhau và hạn chế một câu có cùng đáp án ở mọi mã">Cân bằng đáp án A–D giữa các mã<input type="checkbox" checked={d.balanceKeys} disabled={!d.shuffleOptions} onChange={(e) => upd({ balanceKeys: e.target.checked })} /></label>
-            <p className="te-note">Ghim vị trí hoặc giữ phương án cho từng câu ở nút trên mỗi câu (bước xem kết quả). Đang ghim {d.pins.length} câu, giữ phương án {d.fixedOpts.length} câu.</p>
-            {stats.perCode.length > 0 && stats.perCode.some((c) => c.counts.some(Boolean)) && (
-              <div className="te-bal" role="status">
-                <h3>Cân bằng đáp án Phần I</h3>
-                <table className="te-bal-t">
-                  <thead><tr><th>Mã</th><th>A</th><th>B</th><th>C</th><th>D</th><th aria-label="Tỉ lệ" /></tr></thead>
-                  <tbody>{stats.perCode.map((c) => { return (
-                    <tr key={c.code}><td>{c.code}</td>{c.counts.map((x, i) => <td key={i}>{x}</td>)}
-                      <td className="te-bal-c"><div className="te-bal-bar">{c.counts.map((x, i) => <i key={i} className={`k${i}`} style={{ flexGrow: x, flexBasis: 0 }} title={`${'ABCD'[i]}: ${x}`} />)}</div></td></tr>); })}
+            <div className="sd-sws">
+              <label><input type="checkbox" checked={d.shuffleQuestions} onChange={(e) => upd({ shuffleQuestions: e.target.checked })} /><span>Trộn thứ tự câu trong từng phần{d.pins.length > 0 && <small>Đang ghim vị trí {d.pins.length} câu</small>}</span></label>
+              <label><input type="checkbox" checked={d.shuffleOptions} onChange={(e) => upd({ shuffleOptions: e.target.checked })} /><span>Trộn phương án A, B, C, D{d.fixedOpts.length > 0 && <small>Đang giữ phương án {d.fixedOpts.length} câu</small>}</span></label>
+              <label><input type="checkbox" checked={d.balanceKeys} disabled={!d.shuffleOptions} onChange={(e) => upd({ balanceKeys: e.target.checked })} /><span>Cân bằng đáp án A–D giữa các mã<small>Số đáp án A, B, C, D gần đều nhau, hạn chế trùng đáp án giữa các mã</small></span></label>
+              <label><input type="checkbox" checked={d.withKeys} onChange={(e) => upd({ withKeys: e.target.checked })} /><span>Tạo tệp đáp án cho giáo viên<small>Tệp riêng, không nằm trong PDF đề</small></span></label>
+            </div>
+            <p className="te-note">Mã đầu giữ nguyên thứ tự gốc, các mã sau được trộn. Ghim vị trí hoặc giữ phương án từng câu ở bước 2.</p>
+            <details className="sd-score" open={counts.p4 > 0 || undefined}>
+              <summary>Thang điểm mỗi câu: {fmtScore(d.scoring.p1)} · {fmtScore(d.scoring.p2)} · {fmtScore(d.scoring.p3)}{counts.p4 > 0 && ` · ${fmtScore(d.scoring.p4)}`}</summary>
+              <label className="lbl">Điểm tối đa mỗi câu tự luận<input className="inp" type="number" min={0} max={10} step={0.25} value={d.scoring.p4 / 100} onChange={(e) => upd({ scoring: { ...d.scoring, p4: Math.max(0, Math.min(1000, Math.round((Number(e.target.value) || 0) * 100))) } })} /></label>
+              <p className="te-note">Phần I {fmtScore(d.scoring.p1)}, Phần II {fmtScore(d.scoring.p2)}, Phần III {fmtScore(d.scoring.p3)} điểm mỗi câu. Câu Đúng/Sai tính theo số ý đúng: 1 ý {fmtScore(DS_POINTS_CENTI[1])}, 2 ý {fmtScore(DS_POINTS_CENTI[2])}, 3 ý {fmtScore(DS_POINTS_CENTI[3])}, 4 ý {fmtScore(DS_POINTS_CENTI[4])}.</p>
+            </details>
+          </section>
+
+          <section className="sd-card sd-form sd-save" aria-label="Lưu và xuất đề">
+            <h2>Lưu và xuất</h2>
+            <p className="sd-tot"><b>{total}</b> câu <b>{fmtScore(centi)}</b> điểm <b>{d.count}</b> mã đề</p>
+            <p className="te-note">{PARTS.filter((p) => counts[p] > 0).map((p) => `${counts[p]} ${PART_NAME[p].split(' · ')[1].toLowerCase()}`).join(', ')}</p>
+            {readyLine}
+            <button type="button" className="btn btn-accent" disabled={!canExport || busy || !desktop} onClick={() => { void saveToLibrary(); }}>{busy ? 'Đang lưu…' : 'Lưu vào Thư viện đề'}</button>
+            <button type="button" className="btn" disabled={!saved || saved.sig !== draftSig || busy || !desktop} title={saved && saved.sig === draftSig ? 'PDF từng mã đề và gói ZIP giáo viên/học sinh' : 'Lưu vào Thư viện đề trước (đề đã đổi sau lần lưu gần nhất)'} onClick={() => setExportDlg(true)}>Xuất PDF từng mã / ZIP…</button>
+            <div className="grid2">
+              <button type="button" className="btn" disabled={!canExport || busy || !desktop} title={desktop ? 'Xuất từng mã đề ra Word (.docx), không cần lưu trước' : 'Xuất Word chỉ có trong bản cài trên Windows'} onClick={() => setWordDlg(true)}>Xuất Word…</button>
+              <button type="button" className="btn" disabled={!canExport || busy} onClick={desktop ? () => { void exportFolder(); } : viewTex}>{desktop ? 'Thư mục .tex' : 'Xem mã .tex'}</button>
+            </div>
+            {desktop && canExport && !(saved && saved.sig === draftSig) && <p className="te-note">Lưu vào Thư viện đề trước rồi mới xuất được PDF, ZIP. Word và .tex thì xuất ngay được.</p>}
+            {!desktop && <p className="te-note">Lưu vào Thư viện đề và biên dịch PDF chỉ có trong bản cài trên Windows. Ở đây xem được mã .tex.</p>}
+          </section>
+
+          {variants.length > 0 && total > 0 && (d.withKeys || stats.perCode.some((c) => c.counts.some(Boolean))) && (
+            <section className="sd-card sd-form sd-keys" aria-label="Bảng đáp án">
+              <h2>Đáp án các mã đề</h2>
+              {stats.perCode.some((c) => c.counts.some(Boolean)) && <p className={issues.length === 0 ? 'te-note' : 'te-bad'} role="status">{issues.length === 0 ? '✓ Đối chiếu câu gốc: mọi mã khớp.' : `${issues.length} chỗ chưa khớp câu gốc (xem cảnh báo).`}{stats.sameEverywhere.length > 0 ? ` ${stats.sameEverywhere.length} câu có cùng một đáp án ở mọi mã.` : ' Không câu nào trùng đáp án ở mọi mã.'}</p>}
+              <div className="sd-keys-t" tabIndex={0} role="group" aria-label="Bảng đáp án, cuộn ngang được">
+                <table className="keytbl">
+                  <thead>
+                    <tr>
+                      <th>Mã đề</th>
+                      {'ABCD'.split('').map((x) => <th key={x} className="n" title={`Số câu Phần I có đáp án ${x}`}>Số {x}</th>)}
+                      {d.withKeys && <>
+                      {variants[0].parts.p1.map((_, i) => <th key={'a' + i}>I.{i + 1}</th>)}
+                      {variants[0].parts.p2.map((_, i) => <th key={'b' + i}>II.{i + 1}</th>)}
+                      {variants[0].parts.p3.map((_, i) => <th key={'c' + i}>III.{i + 1}</th>)}</>}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {variants.map((v, k) => (
+                      <tr key={v.code}>
+                        <td>{v.code}</td>
+                        {[0, 1, 2, 3].map((i) => <td key={'n' + i} className="n">{stats.perCode[k]?.counts[i] ?? 0}</td>)}
+                        {d.withKeys && [...v.parts.p1, ...v.parts.p2, ...v.parts.p3].map((s, i) => <td key={i}>{s.key.replace(/^\$([^$]*)\$$/, '$1').replace('{,}', ',')}</td>)}
+                      </tr>
+                    ))}
                   </tbody>
                 </table>
-                <p className={issues.length === 0 ? 'te-ok' : 'te-bad'}>{issues.length === 0 ? '✓ Đối chiếu câu gốc: mọi mã khớp.' : `${issues.length} chỗ chưa khớp câu gốc (xem cảnh báo).`}{stats.sameEverywhere.length > 0 ? ` ${stats.sameEverywhere.length} câu có cùng một đáp án ở mọi mã.` : ' Không câu nào trùng đáp án ở mọi mã.'}</p>
               </div>
-            )}
-            <label className="sw">Tạo tệp đáp án cho giáo viên (không nằm trong PDF đề)<input type="checkbox" checked={d.withKeys} onChange={(e) => upd({ withKeys: e.target.checked })} /></label>
-            <p className="te-note">Mã đầu giữ nguyên thứ tự và phương án gốc; các mã sau được trộn. Câu được chép nguyên văn.</p>
-          </div>}
-
-          <div className="te-export" ref={refExport}>
-            {step !== 3 && <button type="button" className="btn btn-dark" style={{ height: 44 }} disabled={step === 1 && total === 0} onClick={() => goStep(step === 1 ? 2 : 3)}>{step === 1 ? 'Tiếp: Chọn câu & xem trước →' : 'Tiếp: Trộn mã & lưu →'}</button>}
-            {step === 3 && <>
-            <button type="button" className="btn btn-dark" style={{ height: 48 }} disabled={!canExport || busy || !desktop} onClick={() => { void saveToLibrary(); }}>{busy ? 'Đang lưu…' : 'Lưu vào Thư viện đề'}</button>
-            <button type="button" className="btn btn-outline" style={{ height: 44 }} disabled={!saved || saved.sig !== draftSig || busy || !desktop} title={saved && saved.sig === draftSig ? 'PDF từng mã đề và gói ZIP giáo viên/học sinh' : 'Lưu vào Thư viện đề trước (đề đã đổi sau lần lưu gần nhất)'} onClick={() => setExportDlg(true)}>Xuất PDF từng mã / ZIP…</button>
-            {desktop && canExport && !(saved && saved.sig === draftSig) && <span className="te-note">PDF từng mã / ZIP lấy từ bản đã lưu: bấm “Lưu vào Thư viện đề” trước (Word và thư mục .tex thì xuất được ngay).</span>}
-            {!desktop && <span className="te-note">Lưu vào Thư viện đề và biên dịch PDF chỉ có trong bản cài trên Windows. Ở đây xem được mã .tex.</span>}
-            <div className="grid2" style={{ gap: 10 }}>
-              <button type="button" className="btn btn-outline" style={{ height: 44 }} disabled={!canExport || busy} onClick={desktop ? () => { void exportFolder(); } : viewTex}>{desktop ? 'Xuất thư mục .tex' : 'Xem mã .tex'}</button>
-              <button type="button" className="btn btn-outline" style={{ height: 44 }} disabled={!canExport || busy || !desktop} title={desktop ? 'Xuất từng mã đề ra Word (.docx), không cần lưu trước' : 'Xuất Word chỉ có trong bản cài trên Windows'} onClick={() => setWordDlg(true)}>Xuất Word…</button>
-            </div>
-            </>}
-            {readyLine}
-          </div>
-        </aside>}
+            </section>
+          )}
+        </div>}
       </div>
       {tplDlg && <ExamTemplatesDialog draft={d} onToast={toast} onClose={() => setTplDlg(false)} onApply={(next, prev, note) => { setUndoTpl({ prev, note }); setD(next); setSwap(null); }} />}
       {wordDlg && (() => {

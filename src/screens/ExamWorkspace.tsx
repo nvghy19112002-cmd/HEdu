@@ -30,6 +30,7 @@ import { clampLog, clampPdf, lacksPreamble, loadLayout, saveLayout, treeShown, t
 import { TEX_KEYS_HINT } from '../lib/texextras';
 import { inputName, needsXeLaTeX, wrapFiles, type WrapEngine } from '../lib/examwrap';
 import { HEDU_THEME_ID, loadDefaultInfo, loadThemeId, themeOf } from '../lib/examtheme';
+import { Down } from '../components/BankDrop';
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 type Pane = 'files' | 'edit' | 'pdf' | 'log';
@@ -528,9 +529,9 @@ export const ExamWorkspace = forwardRef<ExamWorkspaceHandle, Props>(function Exa
               <label>Số lượt <select className="xl-in" value={runs} disabled={compiling} onChange={(e) => setRuns(+e.target.value)}>{[1, 2, 3].map((n) => <option key={n} value={n}>{n}</option>)}</select></label>
             </div>
           </details>
-          {!compiling ? <button type="button" className="btn btn-sm btn-primary" disabled={!mainFile} onClick={compile}>Biên dịch</button> : <button type="button" className="btn btn-sm" title={queued ? 'Đang chờ lượt: 2 đề khác đang biên dịch' : undefined} onClick={() => { if (queued) { gen.current++; setQueued(false); setCompiling(false); } else void examCompileCancel(id); }}>{queued ? 'Huỷ chờ' : 'Dừng'}</button>}
+          {!compiling ? <button type="button" className="btn btn-sm btn-accent" disabled={!mainFile} onClick={compile}>Biên dịch</button> : <button type="button" className="btn btn-sm" title={queued ? 'Đang chờ lượt: 2 đề khác đang biên dịch' : undefined} onClick={() => { if (queued) { gen.current++; setQueued(false); setCompiling(false); } else void examCompileCancel(id); }}>{queued ? 'Huỷ chờ' : 'Dừng'}</button>}
           <details className="ew-opts ew-more">
-            <summary className="btn btn-sm" title="Tới chỗ này trên PDF, Kiểm lỗi mã, Lịch sử phiên bản">Công cụ ▾</summary>
+            <summary className="btn btn-sm" title="Tới chỗ này trên PDF, Kiểm lỗi mã, Lịch sử phiên bản">Công cụ <Down /></summary>
             <div className="ew-pop">
               <button type="button" className="btn btn-sm btn-ghost" disabled={!goods.length || !active} onClickCapture={closeMenu} onClick={() => { void toPdf(); }} title="Tô trên PDF chỗ ứng với dòng đang đặt con trỏ (Ctrl+bấm hoặc bấm đúp trên PDF thì đi ngược lại)">Tới chỗ này trên PDF</button>
               <button type="button" className="btn btn-sm btn-ghost" disabled={!active} onClickCapture={closeMenu} onClick={() => setLintOpen(true)} title="Kiểm ngoặc, dấu $ và lỗi mã LaTeX hay gặp trong tệp đang mở (ChkTeX)">Kiểm lỗi mã</button>
@@ -560,7 +561,7 @@ export const ExamWorkspace = forwardRef<ExamWorkspaceHandle, Props>(function Exa
             {newName !== null && (
               <div className="xl-box" role="group" aria-label="Tệp mới">
                 <input className="xl-in" autoFocus value={newName} placeholder="chapters/c2.tex" onChange={(e) => setNewName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void createFile(); if (e.key === 'Escape') { e.stopPropagation(); setNewName(null); } }} />
-                <button type="button" className="btn btn-sm btn-primary" onClick={createFile}>Tạo</button>
+                <button type="button" className="btn btn-sm btn-accent" onClick={createFile}>Tạo</button>
                 <button type="button" className="btn btn-sm" onClick={() => setNewName(null)}>Huỷ</button>
               </div>
             )}
@@ -683,7 +684,7 @@ export const ExamWorkspace = forwardRef<ExamWorkspaceHandle, Props>(function Exa
             <p>{tabs.filter((t) => t.dirty).map((t) => t.rel).join(', ')}</p>
             <p className="xl-meta">Nếu đóng không lưu, bản nháp tự lưu vẫn được giữ và hỏi khôi phục lần sau.</p>
             <div className="xl-actions">
-              <button type="button" className="btn btn-sm btn-primary" onClick={async () => { if (await saveAll()) onClose(); else setLeave(false); }}>Lưu tất cả rồi đóng</button>
+              <button type="button" className="btn btn-sm btn-accent" onClick={async () => { if (await saveAll()) onClose(); else setLeave(false); }}>Lưu tất cả rồi đóng</button>
               <button type="button" className="btn btn-sm" onClick={() => onClose()}>Đóng không lưu</button>
               <button type="button" className="btn btn-sm" onClick={() => setLeave(false)}>Quay lại</button>
             </div>

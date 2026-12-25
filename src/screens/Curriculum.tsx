@@ -1,10 +1,13 @@
 // Màn Chương trình: bảng chương, bài, dạng kèm số câu theo mức độ; nút "Sửa cây" mở cây mục lục để SỬA.
 // Cây nằm trong dữ liệu của bạn, nên đổi sách giáo khoa chỉ cần sửa ở đây hoặc nạp file cây khác.
-import { Fragment, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useApp } from '../app-context';
 import { IcCheck, IcEdit, IcImport, IcTrash, IcX } from '../components/Icons';
-import { taxMaps } from '../lib/bankfilter';
-import { fullTree, nodeStats, type TreeNode } from '../lib/banktree';
+import { emptyFilters, taxMaps } from '../lib/bankfilter';
+import { fold } from '../lib/banksearch';
+import { saveSession } from '../lib/banksession';
+import { fullTree, nodeStats, visibleTree, type TreeNode } from '../lib/banktree';
+import { loadSort } from '../lib/bankview';
 import { useTaxonomy } from '../lib/curriculum';
 import { lackText, THIN, topGrade } from '../lib/home';
 import { affectedByTaxChange, codeClashes, newClash } from '../lib/idsync';
@@ -13,7 +16,7 @@ import {
   addChild, childKind, countNodes, fromJson, KIND_LABEL, moveNode, removeNode, renameNode,
   setNodeCode, shortName, toJson,
 } from '../lib/taxonomy';
-import { LEVELS, LEVEL_LABEL, type Branch, type Chapter, type Form, type Grade, type Lesson, type Question, type Taxonomy, type TaxKind } from '../lib/types';
+import { LEVELS, LEVEL_LABEL, type Branch, type Chapter, type Form, type Grade, type Lesson, type Level, type Question, type Taxonomy, type TaxKind } from '../lib/types';
 import { useNoIdOf } from '../lib/usetriage';
 
 const nf = new Intl.NumberFormat('vi-VN');
@@ -21,6 +24,9 @@ const nf = new Intl.NumberFormat('vi-VN');
 const THIN_LESSON = 10;
 const NO_LV = [0, 0, 0, 0] as const;
 const sum = (a: readonly number[]) => a.reduce((x, n) => x + n, 0);
+
+/** Chỗ đang xem, giữ trong phiên: bấm số sang màn Câu hỏi rồi quay lại vẫn đứng đúng chỗ cũ. */
+let kept: { open: Set<string>; grade: string | null } | null = null;
 
 type AnyNode = Grade | Branch | Chapter | Lesson | Form;
 
@@ -37,11 +43,11 @@ function kidsOf(node: AnyNode, kind: TaxKind): AnyNode[] {
 }
 
 export function CurriculumScreen() {
-  const { toast, showFile } = useApp();
+  const { go, toast, showFile } = useApp();
   const { tax } = useTaxonomy();
   const { questions } = useBank();
   const [edit, setEdit] = useState(false);
-  const [open, setOpen] = useState<Set<string>>(() => new Set(tax.grades.flatMap((g) => g.branches.find((b) => b.chapters.length)?.chapters[0].id ?? []))); // mở sẵn chương đầu mỗi lớp
+  const [open, setOpen] = useState<Set<string>>(() => kept?.open ?? new Set(tax.grades.flatMap((g) => g.branches.find((b) => b.chapters.length)?.chapters[0].id ?? []))); // mở sẵn chương đầu mỗi lớp
   const [renaming, setRenaming] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
   const [confirmDel, setConfirmDel] = useState<string | null>(null);
@@ -53,7 +59,9 @@ export function CurriculumScreen() {
   const noIdOf = useNoIdOf();
   const stats = useMemo(() => nodeStats(questions, taxMaps(tax), noIdOf), [questions, tax, noIdOf]);
   const tree = useMemo(() => fullTree(tax, new Map([...stats].map(([k, s]) => [k, sum(s.lv)]))), [tax, stats]);
-  const [gradePick, setGrade] = useState<string | null>(null);
+  const [gradePick, setGrade] = useState<string | null>(kept?.grade ?? null);
+  const [query, setQuery] = useState('');
+  useEffect(() => { kept = { open, grade: gradePick }; }, [open, gradePick]);
   const gradeId = tax.grades.some((g) => g.id === gradePick) ? gradePick : topGrade(tax, stats);
   const gradeNode = tree.find((g) => g.path.gradeId === gradeId);
   const startEdit = () => {
@@ -95,26 +103,43 @@ export function CurriculumScreen() {
     }
   };
 
-  /** Hàng của bảng xem; bấm chương để mở bài, bấm bài để mở dạng. `max` = mục nhiều câu nhất cùng cấp, để thanh dài ngắn so được với nhau. */
-  const viewRow = (x: TreeNode, max: number): ReactNode => {
+  const q = fold(query.trim());
+  const shown = q ? visibleTree(tree, { query, showEmpty: true, selected: null, selectedPath: new Set() }) : gradeNode ? [gradeNode] : [];
+  const hitDeep = (x: TreeNode): boolean => fold(`${x.code} ${x.label}`).includes(q) || x.children.some(hitDeep);
+  const chapters = gradeNode?.children.flatMap((b) => b.children.map((c) => c.key.slice(2))) ?? [];
+  const allOpen = chapters.length > 0 && chapters.every((id) => open.has(id));
+  const flipAll = () => setOpen((s) => { const x = new Set(s); for (const id of chapters) allOpen ? x.delete(id) : x.add(id); return x; });
+  /** Mở màn Câu hỏi đúng mục vừa bấm (và đúng mức độ, nếu bấm ở cột mức độ) */
+  const openBank = (x: TreeNode, l?: Level) => {
+    saveSession({ f0: { ...emptyFilters(), ...x.path, levels: new Set(l ? [l] : []) }, text: '', wide: false, sort: loadSort(), page: 0 });
+    go({ screen: 'bank' });
+  };
+
+  /** Hàng của bảng xem; bấm chương để mở bài, bấm bài để mở dạng, bấm số để xem câu. `max` = mục nhiều câu nhất cùng cấp, để thanh dài ngắn so được với nhau. */
+  const viewRow = (x: TreeNode, max: number, grade = ''): ReactNode => {
     const id = x.key.slice(2);
+    if (x.kind === 'grade') return x.children.map((b) => viewRow(b, 0, x.label));
     if (x.kind === 'branch') {
-      return <Fragment key={x.key}><tr className="vc-br"><th scope="rowgroup" colSpan={4}>{x.label}</th><td>{nf.format(x.count)}</td></tr>{x.children.map((k) => viewRow(k, 0))}</Fragment>;
+      const m = Math.max(0, ...x.children.map((k) => k.count));
+      return <Fragment key={x.key}><tr className="vc-br"><th scope="rowgroup" colSpan={7}>{q ? `${grade} · ${x.label}` : x.label}</th><td>{nf.format(x.count)}</td></tr>{x.children.map((k) => viewRow(k, m))}</Fragment>;
     }
     const lv = stats.get(x.key)?.lv ?? NO_LV;
-    const on = open.has(id);
-    const lack = x.kind === 'form' ? '' : lackText(lv, x.kind === 'chapter' ? THIN : THIN_LESSON);
+    const on = open.has(id) || (!!q && x.children.some(hitDeep));
+    const min = x.kind === 'chapter' ? THIN : x.kind === 'lesson' ? THIN_LESSON : 0;
     const kidMax = Math.max(0, ...x.children.map((k) => k.count));
     const name = x.kind === 'chapter' ? x.label : shortName(x.label);
     return (
       <Fragment key={x.key}>
-        <tr className={`vc-${x.kind}`}>
+        <tr className={`vc-${x.kind}${x.count ? '' : ' vc-0'}`}>
           <td className="mono">{x.code}</td>
           <td>{x.children.length ? <button type="button" className="vc-open" aria-expanded={on} onClick={() => flip(id)}><i aria-hidden="true">›</i>{name}</button> : <span className="vc-leaf">{name}</span>}</td>
-          <td>{x.count > 0 && <div className="vc-dist" role="img" aria-label={LEVELS.map((l, i) => `${LEVEL_LABEL[l]} ${lv[i]}`).join(', ')} title={LEVELS.map((l, i) => `${LEVEL_LABEL[l]}: ${lv[i]}`).join(' · ')}
-            style={{ width: max ? `${Math.max(8, (x.count / max) * 100)}%` : undefined }}>{LEVELS.map((l, i) => lv[i] > 0 && <i key={l} className={`lvm-${l}`} style={{ flexGrow: lv[i] }} />)}</div>}</td>
-          <td>{lack && <span className="vc-lack" title={LEVELS.map((l, i) => `${LEVEL_LABEL[l]}: ${nf.format(lv[i])} câu`).join(' · ')}>{lack.replace(/ còn /g, '\u00a0còn\u00a0')}</span>}</td>
-          <td>{nf.format(x.count)}</td>
+          {x.count > 0 ? <>
+            <td><div className="vc-dist" aria-hidden="true" style={{ width: max ? `${Math.max(8, (x.count / max) * 100)}%` : undefined }}>{LEVELS.map((l, i) => lv[i] > 0 && <i key={l} className={`lvm-${l}`} style={{ flexGrow: lv[i] }} />)}</div></td>
+            {LEVELS.map((l, i) => <td key={l} className="vc-n">{lv[i] > 0
+              ? <button type="button" className={lv[i] < min ? 'vc-num thin' : 'vc-num'} aria-label={`${name}, ${LEVEL_LABEL[l]}: xem ${nf.format(lv[i])} câu`} onClick={() => openBank(x, l)}>{nf.format(lv[i])}</button>
+              : <span className={min ? 'vc-num thin' : 'vc-num'}>0</span>}</td>)}
+            <td><button type="button" className="vc-num" title={min ? lackText(lv, min) || undefined : undefined} aria-label={`${name}: xem cả ${nf.format(x.count)} câu`} onClick={() => openBank(x)}>{nf.format(x.count)}</button></td>
+          </> : <><td colSpan={5}>Chưa có câu</td><td>0</td></>}
         </tr>
         {on && x.children.map((k) => viewRow(k, kidMax))}
       </Fragment>
@@ -202,8 +227,10 @@ export function CurriculumScreen() {
             </div>
           ) : (
             <div className="vc-tools">
-              <div className="seg" role="group" aria-label="Chọn lớp">{tree.map((g) => <button key={g.key} type="button" aria-pressed={g.path.gradeId === gradeId} onClick={() => setGrade(g.path.gradeId)}>{g.label}</button>)}</div>
-              <div className="vc-leg">{LEVELS.map((l) => <span key={l} className={`lvm-${l}`}><i aria-hidden="true" />{LEVEL_LABEL[l]}</span>)}</div>
+              <div className="seg" role="group" aria-label="Chọn lớp">{tree.map((g) => <button key={g.key} type="button" aria-pressed={!q && g.path.gradeId === gradeId} onClick={() => { setQuery(''); setGrade(g.path.gradeId); }}>{g.label}</button>)}</div>
+              <input type="search" className="vc-find" value={query} placeholder="Tìm chương, bài, dạng, mã" aria-label="Tìm chương, bài, dạng hoặc mã ở cả ba lớp" onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') setQuery(''); }} />
+              {!q && chapters.length > 0 && <button type="button" className="btn btn-outline" onClick={flipAll}>{allOpen ? 'Gập hết' : 'Mở hết bài'}</button>}
+              <span className="vc-leg"><i aria-hidden="true" />Còn mỏng: chương dưới {THIN} câu, bài dưới {THIN_LESSON} câu</span>
             </div>
           )}
           {codeAsk && (
@@ -223,12 +250,12 @@ export function CurriculumScreen() {
           )}
           <div className="vc-scroll">
             {edit ? <ul className="cttree vc-tree">{tax.grades.map((g) => editRow(g, 'grade', 0))}</ul>
-              : gradeNode?.children.length ? (
+              : shown.some((g) => g.children.length) ? (
                 <table className="vc-t">
-                  <thead><tr><th scope="col">Mã</th><th scope="col">Chương, bài</th><th scope="col">Mức độ</th><th scope="col" title={`Chương có mức độ dưới ${THIN} câu, bài có mức độ dưới ${THIN_LESSON} câu`}>Cần bổ sung</th><th scope="col">Số câu</th></tr></thead>
-                  <tbody>{gradeNode.children.map((x) => viewRow(x, 0))}</tbody>
+                  <thead><tr><th scope="col">Mã</th><th scope="col">Chương, bài</th><th scope="col">Phân bố</th>{LEVELS.map((l) => <th key={l} scope="col" className={`vc-n lvm-${l}`}><i aria-hidden="true" />{LEVEL_LABEL[l]}</th>)}<th scope="col">Số câu</th></tr></thead>
+                  <tbody>{shown.map((x) => viewRow(x, 0))}</tbody>
                 </table>
-              ) : <p className="vc-empty">Lớp này chưa có chương nào. Bấm Sửa cây để thêm.</p>}
+              ) : q ? <p className="vc-empty"><b>Không có mục nào khớp “{query.trim()}”</b>Thử gõ ngắn hơn, không cần dấu.</p> : <p className="vc-empty">Lớp này chưa có chương nào. Bấm Sửa cây để thêm.</p>}
           </div>
         </section>
       </div>

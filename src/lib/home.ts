@@ -32,6 +32,12 @@ export function topGrade(tax: Taxonomy, stats: ReadonlyMap<string, NodeStat>): s
   return best;
 }
 
+/** Việc nên làm trước: việc đầu tiên còn câu. Việc đứng trước còn đang đếm thì chưa chỉ (-1), tránh chỉ xong lại đổi. */
+export function firstStep(steps: readonly { n: number; wait?: boolean }[]): number {
+  const i = steps.findIndex((s) => s.n > 0 || s.wait);
+  return i >= 0 && steps[i].n > 0 ? i : -1;
+}
+
 const PART: Record<QType, number> = { tn: 0, ds: 1, tln: 2, tl: 3 };
 export interface Cell { level: Level | 'any'; filled: boolean }
 /** Dải ô của đề đang soạn: mỗi câu một ô, xếp theo phần; ô chưa có câu thì để trống. */

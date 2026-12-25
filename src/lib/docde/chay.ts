@@ -17,7 +17,7 @@ import { dungHinh, type LuotHinh } from './dunghinh';
 import { cacMoc, dauMa, nhanCau, texCuoi } from './ghep';
 import { ganKhoa } from './khoa';
 import { chuChay, datChay, layKho, sua } from './kho';
-import { chiaLoNoi, laHinh, loiNhanLo, type Cau, type Hinh, type Khung, type Project } from './project';
+import { chiaLoNoi, laHinh, loiNhanLo, noiPhan, type Cau, type Hinh, type Khung, type Project } from './project';
 
 type Ev = { type: 'started' | 'waiting' | 'done' | 'failed' | 'finished'; pageId?: string; secs?: number; reply?: { text: string; promptTokens?: number; outputTokens?: number }; error?: { message: string }; done?: number; failed?: number; cancelled?: boolean; stoppedReason?: string | null };
 interface Luot { id: string; anh: string[]; user?: string }
@@ -67,7 +67,7 @@ export const chayBoCuc = (only?: number): Promise<string> => viec(async (p) => {
   const pages = p.pages.filter((x) => only == null || x.n === only);
   const loi = (n: number) => sua((q) => ({ ...q, pages: q.pages.map((x) => (x.n === n ? { ...x, trangThai: 'loi' } : x)) }));
   const luot = await Promise.all(pages.map(async (x) => ({ id: String(x.n), anh: [await b64Trang(p, x.n)] })));
-  return bao(await goiLoat(p.model, BO_CUC_SYSTEM, BO_CUC_SCHEMA, BO_CUC_USER, luot, 'Khoanh trang', {
+  const k = await goiLoat(p.model, BO_CUC_SYSTEM, BO_CUC_SCHEMA, BO_CUC_USER, luot, 'Khoanh trang', {
     loi: (id) => loi(Number(id)),
     xong: (id, text) => {
       const n = Number(id);
@@ -76,7 +76,9 @@ export const chayBoCuc = (only?: number): Promise<string> => viec(async (p) => {
         sua((q) => ({ ...q, pages: q.pages.map((x) => (x.n === n ? { ...x, kieu: r.kieu, trangThai: 'xong' } : x)), boCuc: { chot: false, khung: [...q.boCuc.khung.filter((k) => k.page !== n), ...r.khung] } }));
       } catch { loi(n); }
     },
-  }), 'trang');
+  });
+  sua((q) => ({ ...q, boCuc: { ...q.boCuc, khung: noiPhan(q) } }));
+  return bao(k, 'trang');
 });
 
 export const cacLo = (p: Project): number[][] => chiaLoNoi(p.pages, p.boCuc.khung, 3);

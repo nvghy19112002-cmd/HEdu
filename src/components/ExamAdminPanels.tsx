@@ -105,7 +105,7 @@ export function ExamBackupPanel({ onClose, onChanged, toast }: { onClose(): void
   return (
     <Shell title="Sao lưu thư viện đề" onClose={onClose}>
       <p className="xl-meta">Sao lưu RIÊNG của thư viện đề (tệp .tex, ảnh, .sty, sổ và nguồn câu hỏi), không nằm trong sao lưu của Ngân hàng câu hỏi. HEdu giữ 5 bản gần nhất và chỉ dọn bản cũ SAU KHI bản mới thành công. Khôi phục luôn tạo đề MỚI.</p>
-      <div className="xl-actions"><button type="button" className="btn btn-sm btn-primary" disabled={busy !== null} onClick={create}>{busy === 'create' ? 'Đang sao lưu…' : 'Sao lưu ngay'}</button></div>
+      <div className="xl-actions"><button type="button" className="btn btn-sm btn-accent" disabled={busy !== null} onClick={create}>{busy === 'create' ? 'Đang sao lưu…' : 'Sao lưu ngay'}</button></div>
       {err && <div className="note bad" role="alert"><div className="note-body"><span>{err}</span></div></div>}
       {list === null && !err && <p className="aid-wait" role="status">Đang đọc…</p>}
       {list?.length === 0 && <p className="xl-meta">Chưa có bản sao lưu nào.</p>}

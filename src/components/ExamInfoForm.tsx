@@ -89,7 +89,7 @@ export function ExamInfoForm({ detail, folders, busy, hasPdf, checks, onSave, op
           </select>
         </label>
         <div className="xl-actions">
-          <button type="submit" className="btn btn-sm btn-primary" disabled={busy}>Lưu thông tin</button>
+          <button type="submit" className="btn btn-sm btn-accent" disabled={busy}>Lưu thông tin</button>
           {!final && <button type="button" className="btn btn-sm" disabled={busy || !hasPdf} title={hasPdf ? '' : 'Cần có PDF biên dịch thành công trước'} onClick={() => setAsk(true)}>Chốt đề…</button>}
         </div>
         {!final && checks && (

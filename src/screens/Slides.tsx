@@ -1,21 +1,25 @@
 // Màn "Trình chiếu": giống phần mềm trình chiếu.
-//  - Đầu trang: chọn bộ, Thêm câu, ⋯ (đổi tên, xuất PDF, xoá bộ…), Chiếu (F5).
-//  - Trái: các slide thu nhỏ; bấm để chọn, bấm đúp để chiếu từ câu đó.
-//  - Giữa: slide lớn đúng như khi chiếu, ghi chú cho giáo viên (đáp án, lời giải), thanh chuyển câu / đổi chỗ / cách chiếu.
+//  - Đầu trang: chọn bộ, ⋯ (đổi tên, xuất PDF, xoá bộ…), Chiếu (F5).
+//  - Trái: Thêm câu và các slide thu nhỏ; bấm để chọn, bấm đúp để chiếu từ câu đó, kéo để sắp lại.
+//  - Giữa: slide lớn đúng như khi chiếu, ghi chú cho giáo viên (đáp án, lời giải), thanh chuyển câu / đổi chỗ / bỏ câu / cách chiếu.
+//  - Phím: ← → ↑ ↓ chọn câu, Alt ↑ ↓ đổi chỗ, Delete bỏ câu, F5 chiếu.
 // Thêm câu: hộp "Thêm câu" (dán LaTeX, mở tệp .tex, hoặc chọn ở Ngân hàng). Bộ chụp nội dung câu lúc lưu; sửa/xoá bộ không đụng ngân hàng.
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../app-context';
 import { IcPlus } from '../components/Icons';
 import { Tex } from '../components/QuestionView';
+import { ask } from '../components/Ask';
 import { SlideCard, SlideShow } from '../components/SlideShow';
 import { parseExTest, splitExBlocks } from '../lib/extest';
 import { withoutFigures } from '../lib/home';
-import { addToDeck, createDeck, deleteDeck, loadDecks, moveItem, removeItem, renameDeck, useDecks, type Deck, type DeckItem } from '../lib/slidedeck';
+import { startDrag } from '../lib/examdrag';
+import { addToDeck, createDeck, deleteDeck, listDecks, loadDecks, moveItem, removeItem, renameDeck, useDecks, type Deck, type DeckItem } from '../lib/slidedeck';
 import { answerText, estimateSecs, loadPlayOpts, savePlayOpts, type PlayOpts } from '../lib/slideshow';
 import { exportSlidesPdf } from '../lib/slidepdf';
 import { chooseProjectFolder } from '../lib/examlib';
 import { isDesktop } from '../lib/platform';
 import type { QType } from '../lib/types';
+import { Down } from '../components/BankDrop';
 
 const LAST_KEY = 'hedu.slides.last';
 const TYPE_SHORT: Record<QType, string> = { tn: 'Trắc nghiệm', ds: 'Đúng/Sai', tln: 'Trả lời ngắn', tl: 'Tự luận' };
@@ -29,8 +33,8 @@ const Thumb = memo(function Thumb({ item, k, on, theme, onPick, onPlay }: { item
   const ref = useRef<HTMLLIElement>(null);
   useEffect(() => { if (on) ref.current?.scrollIntoView({ block: 'nearest' }); }, [on]);
   return (
-    <li ref={ref}>
-      <button type="button" className="tc-th" aria-current={on ? 'true' : undefined} aria-label={`Câu ${k + 1}`} title="Bấm để chọn, bấm đúp để chiếu từ câu này" onClick={() => onPick(k)} onDoubleClick={() => onPlay(k)}>
+    <li ref={ref} data-node={`tc:${k}`}>
+      <button type="button" className="tc-th" aria-current={on ? 'true' : undefined} aria-label={`Câu ${k + 1}`} title="Bấm để chọn, bấm đúp để chiếu từ câu này, kéo để đổi chỗ" onClick={() => onPick(k)} onDoubleClick={() => onPlay(k)}>
         <span>{k + 1}</span>
         <span className={`tc-nen ${theme}`}><Tex src={p.stem} defs={p.defs} className="tc-th-q" /></span>
       </button>
@@ -57,15 +61,14 @@ export function SlidesScreen() {
   const [playing, setPlaying] = useState<number | null>(null);
   const [ren, setRen] = useState<string | null>(null);
   const [menu, setMenu] = useState<null | 'deck' | 'more' | 'opts'>(null);
-  const [askDel, setAskDel] = useState(false);
-  const [adding, setAdding] = useState<null | { forNew: boolean }>(null);
+  const [adding, setAdding] = useState<null | { forNew: boolean; file?: boolean }>(null);
   const busy = useRef(false);
   useEffect(() => { void loadDecks().catch((e) => toast(`Không đọc được bộ trình chiếu: ${msg(e)}`)); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const deck: Deck | undefined = decks.find((d) => d.id === sel) ?? decks[0];
   useEffect(() => { if (deck && deck.id !== sel) setSel(deck.id); }, [deck, sel]);
   useEffect(() => { try { if (deck) localStorage.setItem(LAST_KEY, deck.id); } catch { /* tiện lợi */ } }, [deck]);
-  const pickDeck = (id: string) => { setSel(id); setCur(0); setAskDel(false); setRen(null); setMenu(null); };
+  const pickDeck = (id: string) => { setSel(id); setCur(0); setRen(null); setMenu(null); };
   const setOpts = (o: PlayOpts) => { setOptsState(o); savePlayOpts(o); };
 
   const n = deck?.items.length ?? 0;
@@ -77,7 +80,36 @@ export function SlidesScreen() {
   const run = async (f: () => Promise<unknown>, ok?: string) => { try { await f(); if (ok) toast(ok); } catch (e) { toast(msg(e)); } };
   /** đổi bộ đang mở; bấm liên tiếp thì chờ lần ghi trước xong */
   const change = async (f: () => Promise<unknown>) => { if (busy.current) return; busy.current = true; await run(f); busy.current = false; };
-  const move = (d: 1 | -1) => { if (deck && cur + d >= 0 && cur + d < n) void change(async () => { await moveItem(deck.id, cur, cur + d); setCur(cur + d); }); };
+  const move = (from: number, to: number) => { if (deck && from !== to && to >= 0 && to < n) void change(async () => { await moveItem(deck.id, from, to); setCur(to); }); };
+  const remove = () => {
+    if (!deck || !item) return;
+    const id = deck.id, at = cur, it = item;
+    void change(async () => {
+      await removeItem(id, at);
+      toast(`Đã bỏ câu ${at + 1} khỏi bộ. Câu trong ngân hàng còn nguyên.`, { label: 'Hoàn tác', run: () => void change(async () => {
+        const { added } = await addToDeck(id, [it]); // thêm lại vào cuối rồi đưa về chỗ cũ
+        const len = listDecks().find((d) => d.id === id)?.items.length ?? 0;
+        if (added) { await moveItem(id, len - 1, at); setCur(at); }
+      }) });
+    });
+  };
+  const delDeck = async (d: Deck) => {
+    if (!(await ask({ title: `Xoá bộ “${d.name}”?`, text: 'Bộ này sẽ mất hẳn. Các câu trong ngân hàng còn nguyên.', ok: 'Xoá bộ', cancel: 'Giữ lại', danger: true }))) return;
+    setCur(0); void run(() => deleteDeck(d.id), `Đã xoá bộ “${d.name}”.`);
+  };
+  /** Kéo một slide thu nhỏ tới chỗ khác; rê sát mép trên/dưới thì danh sách tự cuộn. */
+  const dragThumb = (e: React.PointerEvent<HTMLOListElement>) => {
+    const li = (e.target as HTMLElement).closest<HTMLElement>('li'), box = e.currentTarget;
+    if (e.button || e.pointerType === 'touch' || !li) return;
+    const from = [...box.children].indexOf(li);
+    let y = e.clientY;
+    const track = (ev: PointerEvent) => { y = ev.clientY; if (document.body.classList.contains('xdragging')) li.classList.add('tc-drag'); };
+    const t = setInterval(() => { if (!li.classList.contains('tc-drag')) return; const r = box.getBoundingClientRect(); if (y < r.top + 36) box.scrollBy(0, -14); else if (y > r.bottom - 36) box.scrollBy(0, 14); }, 30);
+    const off = () => { clearInterval(t); li.classList.remove('tc-drag'); window.removeEventListener('pointermove', track); window.removeEventListener('pointerup', off); window.removeEventListener('pointercancel', off); window.removeEventListener('keydown', esc, true); };
+    const esc = (ev: KeyboardEvent) => { if (ev.key === 'Escape') off(); };
+    startDrag(e.nativeEvent, `Câu ${from + 1}`, (k) => k.startsWith('tc:') && k !== `tc:${from}`, (k) => move(from, Number(k.slice(3))));
+    window.addEventListener('pointermove', track); window.addEventListener('pointerup', off); window.addEventListener('pointercancel', off); window.addEventListener('keydown', esc, true);
+  };
   /** Xuất bộ ra PDF khổ 16:9 (mỗi câu một trang), dịch bằng TeX Live trên máy. */
   const pdfOut = async (d: Deck, solution: boolean) => {
     const dir = await chooseProjectFolder();
@@ -88,16 +120,19 @@ export function SlidesScreen() {
 
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
-      if (playing !== null || !n || document.querySelector('[role="dialog"]')) return;
+      if (playing !== null || !n || document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
       if (e.key === 'F5') { e.preventDefault(); setMenu(null); setPlaying(cur); return; }
       const t = e.target as HTMLElement;
+      if (menu || e.ctrlKey || e.metaKey || t.closest?.('input:not([type="checkbox"]), textarea, select, [contenteditable="true"], .rail')) return;
+      if (e.key === 'Delete' && t.closest?.('.tc-list, .tc-slide')) { e.preventDefault(); remove(); return; }
+      if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); move(cur, cur + (e.key === 'ArrowUp' ? -1 : 1)); return; }
       const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
-      if (!d || menu || e.ctrlKey || e.metaKey || e.altKey || t.closest?.('input:not([type="checkbox"]), textarea, select, [contenteditable="true"], .rail')) return;
+      if (!d || e.altKey) return;
       e.preventDefault(); setCur(Math.max(0, Math.min(n - 1, cur + d)));
     };
     window.addEventListener('keydown', k);
     return () => window.removeEventListener('keydown', k);
-  }, [playing, n, cur, menu]);
+  });
   // bấm ra ngoài hoặc Esc thì đóng danh sách đang mở
   useEffect(() => {
     if (!menu) return;
@@ -107,10 +142,7 @@ export function SlidesScreen() {
     return () => { window.removeEventListener('click', off); window.removeEventListener('keydown', esc); };
   }, [menu]);
   const toggle = (m: 'deck' | 'more' | 'opts') => setMenu(menu === m ? null : m);
-  const set2 = <>
-    <Switch on={opts.countdown} label="Đếm giờ" onChange={(v) => setOpts({ ...opts, countdown: v })} />
-    <Switch on={opts.allowSolution} label="Cho xem lời giải" onChange={(v) => setOpts({ ...opts, allowSolution: v })} />
-  </>;
+  const count = <Switch on={opts.countdown} label="Đếm giờ" onChange={(v) => setOpts({ ...opts, countdown: v })} />;
 
   return (
     <div className="tc">
@@ -120,7 +152,7 @@ export function SlidesScreen() {
           {deck && (ren !== null
             ? <input className="xl-in tc-ren" value={ren} autoFocus maxLength={120} aria-label="Tên bộ" onChange={(e) => setRen(e.target.value)} onBlur={() => { const v = ren; setRen(null); if (v.trim() && v !== deck.name) void run(() => renameDeck(deck.id, v)); }} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') setRen(null); }} />
             : <span className="tc-pop tc-decks">
-              <button type="button" className="tc-pick" aria-haspopup="menu" aria-expanded={menu === 'deck'} title="Chọn bộ trình chiếu" onClick={() => toggle('deck')}><b>{deck.name}</b><span>, {n} câu ▾</span></button>
+              <button type="button" className="tc-pick" aria-haspopup="menu" aria-expanded={menu === 'deck'} title="Chọn bộ trình chiếu" onClick={() => toggle('deck')}><b>{deck.name}</b><span>{n} câu <Down /></span></button>
               {menu === 'deck' && (
                 <span className="more-menu xl-pop" role="menu">
                   {decks.map((d) => <button key={d.id} type="button" role="menuitemradio" aria-checked={d.id === deck.id} onClick={() => pickDeck(d.id)}><b>{d.name}</b><small>{d.items.length} câu, sửa {dateVi(d.updatedAt)}</small></button>)}
@@ -132,7 +164,6 @@ export function SlidesScreen() {
         </div>
         <span className="fx-sp" />
         {!deck ? <button type="button" className="btn btn-accent" onClick={() => setAdding({ forNew: true })}><IcPlus />Bộ mới</button> : <>
-          <button type="button" className="btn" onClick={() => setAdding({ forNew: false })}><IcPlus />Thêm câu</button>
           <span className="tc-pop">
             <button type="button" className="btn" aria-haspopup="menu" aria-expanded={menu === 'more'} aria-label="Thao tác khác với bộ này" onClick={() => toggle('more')}>⋯</button>
             {menu === 'more' && (
@@ -143,22 +174,15 @@ export function SlidesScreen() {
                   <button type="button" role="menuitem" onClick={() => { setMenu(null); void pdfOut(deck, false); }}>Xuất PDF trình chiếu…</button>
                   <button type="button" role="menuitem" onClick={() => { setMenu(null); void pdfOut(deck, true); }}>Xuất PDF kèm lời giải…</button>
                 </>}
-                <button type="button" role="menuitem" className="danger" onClick={() => { setMenu(null); setAskDel(true); }}>Xoá bộ này…</button>
+                <button type="button" role="menuitem" className="danger" onClick={() => { setMenu(null); void delDeck(deck); }}>Xoá bộ này…</button>
               </span>
             )}
           </span>
           <button type="button" className="btn btn-accent" disabled={!n} onClick={() => setPlaying(cur)}>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true"><path d="M6 4v16l14-8Z" /></svg>Chiếu <kbd>F5</kbd>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true"><path d="M6 4v16l14-8Z" /></svg>{cur ? `Chiếu từ câu ${cur + 1}` : 'Chiếu'} <kbd>F5</kbd>
           </button>
         </>}
       </header>
-
-      {askDel && deck && (
-        <div className="note warn sl2-del tc-del" role="alert"><div className="note-body">
-          <span>Xoá hẳn bộ “{deck.name}”? Các câu trong ngân hàng không bị ảnh hưởng.</span>
-          <span className="head-actions"><button type="button" className="btn btn-sm btn-ghost" onClick={() => setAskDel(false)}>Không</button><button type="button" className="btn btn-sm danger" onClick={() => { setAskDel(false); setCur(0); void run(() => deleteDeck(deck.id), `Đã xoá bộ “${deck.name}”.`); }}>Xoá bộ</button></span>
-        </div></div>
-      )}
 
       {!deck ? (
         <main className="tc-empty dt-sl"><div className="sl2-hero">
@@ -166,7 +190,7 @@ export function SlidesScreen() {
           <p>Chọn cách đưa câu hỏi vào. Câu hiện theo đúng thứ tự, chiếu toàn màn hình bằng phím F5.</p>
           <div className="sl2-ways">
             <button type="button" onClick={() => setAdding({ forNew: true })}><b>Dán mã LaTeX</b><span>Các khối \begin&#123;ex&#125;…\end&#123;ex&#125;</span></button>
-            <button type="button" onClick={() => setAdding({ forNew: true })}><b>Mở tệp .tex</b><span>Một hoặc nhiều tệp đề</span></button>
+            <button type="button" onClick={() => setAdding({ forNew: true, file: true })}><b>Mở tệp .tex</b><span>Một hoặc nhiều tệp đề</span></button>
             <button type="button" onClick={() => go({ screen: 'bank' })}><b>Chọn ở Ngân hàng</b><span>Tick câu rồi bấm Trình chiếu</span></button>
           </div>
         </div></main>
@@ -174,15 +198,19 @@ export function SlidesScreen() {
         <main className="tc-empty dt-sl"><div className="sl2-hero">
           <h2>Bộ này chưa có câu nào</h2>
           <div className="sl2-ways">
-            <button type="button" onClick={() => setAdding({ forNew: false })}><b>Dán LaTeX hoặc mở .tex</b><span>Câu vào theo đúng thứ tự</span></button>
+            <button type="button" onClick={() => setAdding({ forNew: false })}><b>Dán mã LaTeX</b><span>Câu vào theo đúng thứ tự</span></button>
+            <button type="button" onClick={() => setAdding({ forNew: false, file: true })}><b>Mở tệp .tex</b><span>Một hoặc nhiều tệp đề</span></button>
             <button type="button" onClick={() => go({ screen: 'bank' })}><b>Chọn ở Ngân hàng</b><span>Tick câu → Trình chiếu → Thêm vào bộ</span></button>
           </div>
         </div></main>
       ) : (
         <div className="tc-body">
-          <ol className="tc-list" aria-label="Các slide">
+          <div className="tc-side">
+          <button type="button" className="btn tc-addq" onClick={() => setAdding({ forNew: false })}><IcPlus />Thêm câu</button>
+          <ol className="tc-list" aria-label="Các câu trong bộ" onPointerDown={dragThumb}>
             {deck.items.map((it, k) => <Thumb key={`${deck.id}-${k}-${it.latex.length}-${it.uid ?? ''}`} item={it} k={k} on={k === cur} theme={opts.theme} onPick={setCur} onPlay={setPlaying} />)}
           </ol>
+          </div>
           <section className="tc-stage" aria-label={`Câu ${cur + 1}`}>
             <div className="tc-area">
               <div className={`tc-slide tc-nen ${opts.theme}`} key={`${deck.id}-${cur}`} tabIndex={0} role="group" aria-label="Slide xem trước" onDoubleClick={() => setPlaying(cur)}><SlideCard p={p} n={cur + 1} raw={item.latex} /></div>
@@ -199,20 +227,22 @@ export function SlidesScreen() {
               <b>{cur + 1} / {n}</b>
               <button type="button" className="tc-ic" disabled={cur === n - 1} onClick={() => setCur(cur + 1)} aria-label="Câu sau" title="Câu sau (→)">›</button>
               <span className="tc-sep" />
-              <button type="button" className="tc-ic" disabled={cur === 0} onClick={() => move(-1)} aria-label="Đưa câu này lên trước" title="Đưa lên trước">↑</button>
-              <button type="button" className="tc-ic" disabled={cur === n - 1} onClick={() => move(1)} aria-label="Đưa câu này ra sau" title="Đưa ra sau">↓</button>
-              <button type="button" className="tc-ic danger" onClick={() => void change(() => removeItem(deck.id, cur))} aria-label="Bỏ câu này khỏi bộ" title="Bỏ khỏi bộ (câu trong ngân hàng không bị xoá)">✕</button>
+              <button type="button" className="tc-tx" disabled={cur === 0} onClick={() => move(cur, cur - 1)} title="Đưa câu này lên trước (Alt ↑), hoặc kéo ở danh sách bên trái">↑ Lên trước</button>
+              <button type="button" className="tc-tx" disabled={cur === n - 1} onClick={() => move(cur, cur + 1)} title="Đưa câu này ra sau (Alt ↓), hoặc kéo ở danh sách bên trái">↓ Ra sau</button>
+              <button type="button" className="tc-tx danger" onClick={remove} title="Bỏ câu này khỏi bộ (Delete). Câu trong ngân hàng không bị xoá">Bỏ câu</button>
               <span className="fx-sp" />
-              <span className="tc-wide">{set2}</span>
-              <span className="seg" role="group" aria-label="Nền khi chiếu">
+              <span className="tc-wide">{count}</span>
+              <span className="tc-lb" id="tc-nen-lb">Nền</span>
+              <span className="seg" role="group" aria-labelledby="tc-nen-lb">
                 <button type="button" aria-pressed={opts.theme === 'dark'} title="Cho phòng tối, TV" onClick={() => setOpts({ ...opts, theme: 'dark' })}>Tối</button>
                 <button type="button" aria-pressed={opts.theme === 'light'} title="Cho máy chiếu ở phòng sáng" onClick={() => setOpts({ ...opts, theme: 'light' })}>Sáng</button>
               </span>
               <span className="tc-pop">
-                <button type="button" className="btn btn-sm" aria-expanded={menu === 'opts'} onClick={() => toggle('opts')}>Tuỳ chọn</button>
+                <button type="button" className="btn btn-sm" aria-expanded={menu === 'opts'} onClick={() => toggle('opts')}>Cách chiếu <Down /></button>
                 {menu === 'opts' && (
                   <div className="more-menu tc-opts">
-                    <span className="tc-narrow">{set2}</span>
+                    <span className="tc-narrow">{count}</span>
+                    <Switch on={opts.allowSolution} label="Cho xem lời giải" hint="Hiện nút Lời giải lúc chiếu" onChange={(v) => setOpts({ ...opts, allowSolution: v })} />
                     <Switch on={opts.autoAnswer} disabled={!opts.countdown} label="Hết giờ tự hiện đáp án" hint={opts.countdown ? undefined : 'Cần bật Đếm giờ'} onChange={(v) => setOpts({ ...opts, autoAnswer: v })} />
                     <Switch on={opts.shuffle} label="Trộn thứ tự câu" hint="Câu đang chọn chiếu đầu, bộ đã lưu không đổi" onChange={(v) => setOpts({ ...opts, shuffle: v })} />
                     <b className="tc-h">Thời gian mỗi câu</b>
@@ -228,9 +258,10 @@ export function SlidesScreen() {
                         <div><dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Chuyển câu</dd></div>
                         <div><dt><kbd>Space</kbd></dt><dd>Hiện / ẩn đáp án</dd></div>
                         <div><dt><kbd>G</kbd></dt><dd>Lời giải</dd></div>
-                        <div><dt><kbd>T</kbd></dt><dd>Đồng hồ</dd></div>
+                        <div><dt><kbd>T</kbd></dt><dd>Bấm giờ</dd></div>
                         <div><dt><kbd>F</kbd></dt><dd>Toàn màn hình</dd></div>
                         <div><dt><kbd>+</kbd> <kbd>−</kbd></dt><dd>Cỡ chữ</dd></div>
+                        <div><dt><kbd>Shift</kbd> <kbd>↑</kbd> <kbd>↓</kbd></dt><dd>Cuộn câu dài</dd></div>
                         <div><dt><kbd>Esc</kbd></dt><dd>Thoát</dd></div>
                       </dl>
                     </div>
@@ -242,19 +273,20 @@ export function SlidesScreen() {
         </div>
       )}
 
-      {adding && <AddDialog deck={adding.forNew ? null : deck ?? null} onClose={() => setAdding(null)} onDone={(id, m) => { setAdding(null); if (id) pickDeck(id); toast(m); }} onBank={() => { setAdding(null); go({ screen: 'bank' }); }} />}
+      {adding && <AddDialog file={adding.file} deck={adding.forNew ? null : deck ?? null} onClose={() => setAdding(null)} onDone={(id, m) => { setAdding(null); if (id) pickDeck(id); toast(m); }} onBank={() => { setAdding(null); go({ screen: 'bank' }); }} />}
       {playing !== null && deck && <SlideShow title={deck.name} items={deck.items} opts={opts} start={playing} onClose={(last) => { setPlaying(null); setCur(last); }} />}
     </div>
   );
 }
 
 /** Hộp "Thêm câu": dán LaTeX hoặc mở tệp .tex; tách các khối \begin{ex}…\end{ex} theo đúng thứ tự. */
-function AddDialog({ deck, onClose, onDone, onBank }: { deck: Deck | null; onClose(): void; onDone(id: string | null, m: string): void; onBank(): void }) {
+function AddDialog({ deck, file, onClose, onDone, onBank }: { deck: Deck | null; /** mở luôn hộp chọn tệp */ file?: boolean; onClose(): void; onDone(id: string | null, m: string): void; onBank(): void }) {
   const [text, setText] = useState('');
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const fileIn = useRef<HTMLInputElement>(null);
+  useEffect(() => { if (file) fileIn.current?.click(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const found = useMemo(() => splitExBlocks(text), [text]);
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } }; window.addEventListener('keydown', k, true); return () => window.removeEventListener('keydown', k, true); }, [onClose]);
   const openTex = async (files: FileList | null) => {

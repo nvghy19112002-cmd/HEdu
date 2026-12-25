@@ -269,18 +269,8 @@
 .dt-head ~ .body-row { padding: 0 20px 20px; gap: 12px; }
 .dt-head ~ .body-row .te-main { gap: 12px; }
 .dt-head ~ .body-row :is(.panel, .mx-sec) { border: 0; border-radius: 14px; box-shadow: 0 0 0 1px var(--line-3), 0 1px 2px #14234a0a; }
-.mk-strip, .mk-list, .mk-print { border-radius: 14px; background: var(--paper); box-shadow: 0 0 0 1px var(--line-3), 0 1px 2px #14234a0a; }
+.mk-list, .mk-print { border-radius: 14px; background: var(--paper); box-shadow: 0 0 0 1px var(--line-3), 0 1px 2px #14234a0a; }
 /* dải ô */
-.mk-strip { padding: 14px 18px 12px; }
-.mk-strip-h { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; color: var(--ink-2); font-size: 13.5px; }
-.mk-strip-h > b { font: 600 26px/32px var(--f-ui); color: var(--ink); font-variant-numeric: tabular-nums; }
-.mk-leg { margin-left: auto; display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: 12.5px; }
-.mk-leg i { display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 3px; background: var(--lv); } .mk-leg b { color: var(--ink); font-weight: 600; }
-.mk-cells { display: flex; flex-wrap: wrap; gap: 8px 14px; margin-top: 10px; }
-.mk-cells > div { min-width: 0; } .mk-cells > div > div { display: flex; flex-wrap: wrap; gap: 4px; } .mk-cells small { display: block; margin-top: 5px; font-size: 12px; color: var(--ink-3); }
-.mk-cells button { width: 26px; height: 28px; padding: 0; border: 1px dashed color-mix(in srgb, var(--lv, var(--ink-3)) 60%, transparent); border-radius: 6px; background: color-mix(in srgb, var(--lv, var(--ink-3)) 10%, transparent); }
-.mk-cells button.on { border: 0; background: var(--lv, var(--ink-3)); } .mk-cells button.on:hover { filter: brightness(1.1); }
-.mk-cells button[aria-pressed="true"] { outline: 2px solid var(--pri); outline-offset: 2px; }
 /* danh sách câu */
 .mk-list { padding-bottom: 8px; }
 .mk-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; padding: 12px 18px; border-bottom: 1px solid var(--line); }
@@ -311,16 +301,9 @@
 .mk-print .opt, .mk-print .opt > b { border: 0; background: none; min-height: 0; padding: 0; color: inherit; } .mk-print .opt > b { width: auto; font: inherit; font-weight: 700; } .mk-print .opt > b::after { content: "."; }
 @media (max-width: 1100px) { .mk-print { position: static; max-width: none; max-height: 80vh; } .mk-leg { margin-left: 0; } }
 /* cột thống kê ở bước Ma trận: mức độ đã có trên dải ô nên không lặp; vòng tròn dùng chung màu mức độ */
-.te-aside .sm-lvs { display: none; } .te-aside .sm-stats { --sm-easy: var(--lv-th); --sm-hard: var(--lv-vd); }
 [data-theme="dark"] .dt-head .te-steps button.done i { color: var(--bg); }
-[data-theme="dark"] .sm-auto.is-lock { color: var(--pri-ink); }
 /* bước Trộn mã: cột trái là tổng kết và các nút lưu, hai cột phải là thông tin */
-.te-aside.is-wide { gap: 12px; }
-.te-aside.is-wide .panel .sw { width: 100%; margin-left: 0; justify-content: space-between; }
 @media (min-width: 1000px) {
-  .te-aside.is-wide { grid-template-columns: minmax(260px, .8fr) minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto 1fr; }
-  .te-aside.is-wide > .te-sum { grid-area: 1 / 1; } .te-aside.is-wide > .te-export { grid-area: 2 / 1; }
-  .te-aside.is-wide > .panel:not(.te-sum) { grid-row: 1 / span 2; }
 }
 
 /* ---------- Chặng 4: Thư viện đề và hộp Xuất đề ---------- */
@@ -405,5 +388,3 @@
 .qlist .fm-btn, .mf-pop .fm-btn { border-color: var(--line-2); border-radius: 8px; }
 .fx-h, .fx-star { min-height: 24px; }
 /* Soạn đề: phần lấy câu và từng phần câu hỏi nằm liền trong tấm trắng, không bo góc lần hai */
-.mx-sec > .smx { gap: 0; } .mx-sec > .smx > :is(.sm-bar, .sm-part) { border-width: 1px 0 0; border-radius: 0; }
-.mx-sec > .smx > .sm-bar { padding: 14px 20px; } .mx-sec > .smx > .sm-part > .sm-part-h { padding: 10px 20px; }

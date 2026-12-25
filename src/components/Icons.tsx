@@ -36,7 +36,13 @@ export const IcGauge = ({ size = 16 }: P) => <svg {...base(size)} strokeWidth={2
 export const IcMonitor = ({ size = 16 }: P) => <svg {...base(size)} strokeWidth={2}><rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8M12 16v4" /></svg>;
 // Thanh bên và nút nền
 export const IcHome = ({ size = 16 }: P) => <svg {...base(size)} strokeWidth={2}><path d="M4 11l8-7 8 7v8a1.500 1.500 0 0 1-1.500 1.500H15V14H9v6.500H5.500A1.500 1.500 0 0 1 4 19z" /></svg>;
-export const IcTodo = ({ size = 16 }: P) => <svg {...base(size)} strokeWidth={2}><path d="M3 5.500L4.500 7l3-3M3 12.500L4.500 14l3-3M3 19.500L4.500 21l3-3M11 6h10M11 13h10M11 20h10" /></svg>;
 export const IcSliders = ({ size = 16 }: P) => <svg {...base(size)} strokeWidth={2}><path d="M4 7h9M19 7h1M4 17h1M11 17h9" /><circle cx="16" cy="7" r="2.500" /><circle cx="8" cy="17" r="2.500" /></svg>;
 export const IcSun = ({ size = 16 }: P) => <svg {...base(size)} strokeWidth={2}><circle cx="12" cy="12" r="4" /><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600L7 7M17 17l1.400 1.400M5.600 18.400L7 17M17 7l1.400-1.400" /></svg>;
 export const IcMoon = ({ size = 16 }: P) => <svg {...base(size)} strokeWidth={2}><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500z" /></svg>;
+export const IcChev = ({ size = 16 }: P) => <svg {...base(size)} strokeWidth={2.2}><path d="m9 6 6 6-6 6" /></svg>;
+export const IcStar = ({ size = 16 }: P) => <svg {...base(size)}><path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z" /></svg>;
+export const IcAskMark = ({ size = 16 }: P) => <svg {...base(size)}><circle cx="12" cy="12" r="8.5" /><path d="M9.6 9.5a2.5 2.5 0 1 1 3.4 2.4c-.7.3-1 .8-1 1.6M12 16.5v.1" /></svg>;
+export const IcColumn = ({ size = 16 }: P) => <svg {...base(size)}><rect x="3.5" y="5" width="17" height="14" rx="2.5" /><path d="M9.5 5v14" /></svg>;
+export const IcRows = ({ size = 16 }: P) => <svg {...base(size)}><path d="M4 6h16M4 12h16M4 18h16" /></svg>;
+export const IcGrid = ({ size = 16 }: P) => <svg {...base(size)}><rect x="4" y="4" width="7" height="7" rx="1.5" /><rect x="13" y="4" width="7" height="7" rx="1.5" /><rect x="4" y="13" width="7" height="7" rx="1.5" /><rect x="13" y="13" width="7" height="7" rx="1.5" /></svg>;
+export const IcExpand = ({ size = 16 }: P) => <svg {...base(size)}><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7" /></svg>;

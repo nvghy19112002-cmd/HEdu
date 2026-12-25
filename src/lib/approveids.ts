@@ -1,5 +1,5 @@
 // Duyệt hàng loạt các câu ĐÃ CÓ ID (thuần, có kiểm thử): "Đã duyệt" (nội dung) + giáo viên xác minh Dạng và mức độ.
-// Không đụng câu chưa có ID, câu giáo viên đã đánh "Cần sửa" (mặc định), câu có Dạng "cần xem lại". Việc ghi do màn Sức khoẻ ngân hàng làm.
+// Không đụng câu chưa có ID, câu giáo viên đã đánh "Cần sửa" (mặc định), câu có Dạng "cần xem lại". Việc ghi do approverun.ts làm.
 import type { EffState } from './bankhealth';
 import type { Question } from './types';
 

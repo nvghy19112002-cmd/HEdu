@@ -14,6 +14,7 @@ import { trashBlockReason } from '../lib/trashflow';
 import { keepHint, navInfo, nextKeyAfter } from '../lib/dupnav';
 import { ALL_SCOPE, changedCount, isAll, scopeKey, scopeLabel, scopeOptions, scopeUids, setLevel, type ScanMode, type Scope } from '../lib/dupscope';
 import { LEVEL_LABEL, TYPE_LABEL, type Question } from '../lib/types';
+import { Down } from './BankDrop';
 
 const SHOWN: DupKind[] = ['raw', 'conflict', 'same', 'near', 'template', 'insufficient'];
 const HINT: Record<DupKind, string> = {
@@ -111,9 +112,9 @@ export function DupCheck({ questions, selected, initialSelection, onClose, onOpe
         <div className="dc-acts">
           {busy
             ? <button type="button" className="btn btn-sm" onClick={() => { abort.current.aborted = true; }}>Dừng quét</button>
-            : <button type="button" className="btn btn-primary btn-sm" onClick={run}>{pairs ? 'Quét lại' : `Quét ${sideA} câu`}</button>}
+            : <button type="button" className="btn btn-accent btn-sm" onClick={run}>{pairs ? 'Quét lại' : `Quét ${sideA} câu`}</button>}
         <span className="dc-io dc-tools">
-            <button type="button" className="btn btn-sm" aria-haspopup="menu" aria-expanded={toolsOpen} onClick={() => setToolsOpen(!toolsOpen)}>Công cụ ▾</button>
+            <button type="button" className="btn btn-sm" aria-haspopup="menu" aria-expanded={toolsOpen} onClick={() => setToolsOpen(!toolsOpen)}>Công cụ <Down /></button>
             {toolsOpen && (
               <span className="dc-tools-pop" role="menu" onMouseLeave={() => setToolsOpen(false)}>
                 <button type="button" role="menuitem" className="btn btn-sm" onClick={() => {
@@ -138,7 +139,7 @@ export function DupCheck({ questions, selected, initialSelection, onClose, onOpe
       {!scopeOpen && (
         <div className="dc-scope-min">
           <span><b>Phạm vi:</b> {scopeLabel(tax, scope, selCount, shortName)} · {mode === 'vsAll' && !isAll(scope) ? 'đối chiếu với toàn ngân hàng' : 'trong phạm vi'} · {sideA} câu</span>
-          <button type="button" className="btn btn-sm" aria-expanded={false} onClick={() => setScopeOpen(true)}>Đổi phạm vi ▾</button>
+          <button type="button" className="btn btn-sm" aria-expanded={false} onClick={() => setScopeOpen(true)}>Đổi phạm vi <Down /></button>
         </div>
       )}
       <div className="dc-scope" role="group" aria-label="Phạm vi quét" hidden={!scopeOpen}>
@@ -193,7 +194,7 @@ export function DupCheck({ questions, selected, initialSelection, onClose, onOpe
 
       {plan && (
         <p className="dc-stale" role="status">Nhập quyết định: sẽ <b>thêm {plan.added}</b>, <b>cập nhật {plan.updated}</b> (bản trong file mới hơn), bỏ qua {plan.skipped}. Quyết định hiện có không bị xoá.{' '}
-          <button type="button" className="btn btn-sm btn-primary" onClick={async () => { const j = plan.json; setPlan(null); try { const r = await importDecisions(j); setMsg({ ok: r.saved, text: `Đã nhập: thêm ${r.added}, cập nhật ${r.updated}, bỏ qua ${r.skipped}.${r.saved ? '' : ' Nhưng CHƯA lưu được vào tệp (đang giữ tạm).'}` }); } catch (err) { setMsg({ ok: false, text: err instanceof Error ? err.message : String(err) }); } }}>Áp dụng</button>{' '}
+          <button type="button" className="btn btn-sm btn-accent" onClick={async () => { const j = plan.json; setPlan(null); try { const r = await importDecisions(j); setMsg({ ok: r.saved, text: `Đã nhập: thêm ${r.added}, cập nhật ${r.updated}, bỏ qua ${r.skipped}.${r.saved ? '' : ' Nhưng CHƯA lưu được vào tệp (đang giữ tạm).'}` }); } catch (err) { setMsg({ ok: false, text: err instanceof Error ? err.message : String(err) }); } }}>Áp dụng</button>{' '}
           <button type="button" className="btn btn-sm" onClick={() => setPlan(null)}>Huỷ</button></p>
       )}
       {stats && stats.templateTotal > stats.templateShown && pairs !== null && <p className="dc-stale" role="status">Có {stats.templateTotal.toLocaleString('vi-VN')} cặp “{DUP_KIND_LABEL.template}” (thường là câu khác nhau); danh sách chỉ giữ {stats.templateShown.toLocaleString('vi-VN')} cặp giống nhất. Các loại trùng khác hiện đầy đủ.</p>}
@@ -324,7 +325,7 @@ function PairView({ hit, A, B, snap, onOpen, onGoto, onTrash, onMsg, beforeDecid
           </label>
           {(['not_duplicate', 'legit_variant', 'review_later'] as const).map((d) => <button key={d} type="button" className={`btn btn-sm${d === 'review_later' ? ' btn-ghost' : ''}`} disabled={st.status === 'valid' && st.rec!.d === d} onClick={() => decide(d)}>{DECISION_LABEL[d]}</button>)}
           <span className="dc-del">
-            <button type="button" className="btn btn-sm btn-danger-soft" aria-expanded={del} onClick={() => { setDel(!del); setAsk(null); }}>Loại một câu… ▾</button>
+            <button type="button" className="btn btn-sm btn-danger-soft" aria-expanded={del} onClick={() => { setDel(!del); setAsk(null); }}>Loại một câu… <Down /></button>
             {del && (
               <span className="dc-del-pop" role="group" aria-label="Chuyển một câu vào thùng rác">
                 <small>Câu được chuyển vào <b>thùng rác</b> (mở màn Thùng rác ở thanh bên trái), không mất hẳn: có thể khôi phục. Cặp còn lại không bị ảnh hưởng.</small>

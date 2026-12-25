@@ -1,6 +1,6 @@
 // Cây mục lục kiểu thư mục của màn Ngân hàng: số đếm theo mục, ẩn mục 0 câu, tìm thư mục không dấu, chọn mục.
 import { computeFacets, emptyFilters, facetCtx, type BankFilters } from './bankfilter';
-import { fullTree, hasSolution, nodeKey, nodeStats, pathKeys, pickPath, selectedKey, visibleTree, type TreeNode } from './banktree';
+import { findToc, fullTree, hasSolution, nodeKey, nodeStats, pathKeys, pickPath, selectedKey, splitNo, statN, THIN, thinCounts, tocNo, tocOf, tocPath, tocSibling, tocTitle, visibleTree, type TreeNode } from './banktree';
 import { buildDefault } from './taxonomy';
 import type { Question } from './types';
 let fail = 0;
@@ -71,6 +71,48 @@ console.log('Thống kê từng mục cho mục lục mới');
   ok(st.get(nodeKey('form', fm.id))!.lv.reduce((a, b) => a + b, 0) === 3, 'cộng xuống tới Dạng');
   const st2 = nodeStats(qs, facetCtx(tax, () => true, false), ((x: Question) => (x.uid === 'u1' ? 0 : null)) as never);
   ok(st2.get(nodeKey('chapter', ch.id))!.lv[0] === 1, 'câu Chưa có ID không cộng vào mục nào');
+}
+
+console.log('Mục lục đánh số (màn Câu hỏi)');
+{
+  const toc = tocOf(tax);
+  ok(tocOf(tax) === toc, 'cùng một cây thì dùng lại, không dựng lại');
+  const by = (kind: 'chapter' | 'lesson' | 'form' | 'branch' | 'grade', id: string) => toc.by.get(nodeKey(kind, id))!;
+  const c1 = by('chapter', ch.id), l1 = by('lesson', ls.id), f1 = by('form', fm.id);
+  ok(c1.no === '1' && l1.no === '1.1' && f1.no === '1.1.1', 'số mục ghép theo cấp: 1, 1.1, 1.1.1');
+  ok(tocNo(c1) === 'Chương 1' && tocNo(l1) === 'Bài 1.1' && tocNo(f1) === 'Dạng 1.1.1' && tocNo(by('branch', br.id)) === '', 'tên gọi kèm số');
+  ok(!/^(Chương|Bài|Dạng)\s*\d/.test(c1.name + l1.name + f1.name) && tocTitle(l1) === `1.1 ${l1.name}`, 'tên đã bỏ tiền tố');
+  ok(tocPath(f1).map((x) => x.kind).join() === 'grade,branch,chapter,lesson,form' && f1.grade.num === g.grade, 'đường dẫn đủ năm cấp, biết lớp của mục');
+  const f = pickPath(F(), f1.path);
+  ok(f.gradeId === g.id && f.branchId === br.id && f.chapterId === ch.id && f.lessonId === ls.id && f.formId === fm.id, 'chọn mục điền đủ vị trí');
+  const cd = tax.grades.flatMap((x) => x.branches).flatMap((b) => b.chapters).find((c) => /^Chuyên đề 1\./.test(c.name))!;
+  ok(by('chapter', cd.id).no === 'CĐ1' && tocNo(by('chapter', cd.id)) === 'Chuyên đề 1' && by('lesson', cd.lessons[0].id).no === 'CĐ1.1', 'chuyên đề không trùng số với chương');
+  ok(splitNo('Dạng 5')[0] === '5' && splitNo('Dạng 5')[1] === 'Dạng 5' && splitNo('Ôn tập')[0] === '', 'tên chỉ có số, tên không có số');
+
+  const l2 = ch.lessons[1], l3 = ch.lessons[2];
+  const cnt = new Map([[nodeKey('lesson', ls.id), 3], [nodeKey('lesson', l3.id), 2]]);
+  ok(tocSibling(toc, l1, 1, cnt)?.key === nodeKey('lesson', l3.id), 'mục kế bỏ qua bài chưa có câu');
+  ok(tocSibling(toc, by('lesson', l2.id), -1, cnt) === l1 && tocSibling(toc, l1, -1, cnt) === null && tocSibling(toc, by('grade', g.id), 1, cnt) === null, 'mục trước; đầu lớp thì hết; Lớp không có mục kế');
+
+  const st = nodeStats([...qs, q({}), q({})], facetCtx(tax, () => true, false));
+  const thin = thinCounts(toc, st);
+  ok(statN(st.get(f1.key)) === 5 && THIN === 5 && thin.get(f1.key) === 0 && thin.get(l1.key) === ls.forms.length - 1, 'Dạng đủ 5 câu thì hết mỏng; bài cộng số dạng mỏng của mình');
+
+  const word = 'tiem can', r = findToc(toc, word, by('grade', g.id).key);
+  ok(r.length > 0 && r.every((n) => n.find.includes(word)) && r[0].grade.key === nodeKey('grade', g.id), 'tìm mục theo tên không dấu, lớp đang xem đứng trước');
+  ok(findToc(toc, '#12', null).length === 0 && findToc(toc, 'a', null).length === 0, 'gõ #số hoặc một chữ thì không tìm mục');
+}
+
+console.log('Sắp theo mục lục');
+{
+  const last = ls.forms[1] ?? fm;
+  const mix = [q({ formId: last.id, level: 'NB' }), q({ level: 'VD' }), q({ level: 'NB' }), q({ chapterId: ch2.id, lessonId: '', formId: '' }), q({ level: 'NB' })];
+  const noId = (x: Question) => (x === mix[4] ? 0 : null);
+  const r = computeFacets(mix, F({ all: true }), facetCtx(tax, () => true, false, 'toc', noId));
+  ok(r.list.map((x) => mix.indexOf(x)).join() === '2,1,0,3,4', 'theo Dạng, rồi mức độ; câu chưa phân loại đứng cuối');
+  ok(r.node.get(nodeKey('form', fm.id)) === 2 && r.nodeWait.get(nodeKey('form', fm.id)) === 0 && r.inScope === 5 && r.okInScope === 5, 'đếm câu chờ duyệt theo mục và câu đã duyệt trong mục đang xem');
+  const w = computeFacets(mix.map((x, i) => (i === 1 ? { ...x, review: undefined } : x)), F({ all: true }), facetCtx(tax, () => true, false, 'toc', noId));
+  ok(r.waitAll === 0 && w.waitAll === 1 && w.nodeWait.get(nodeKey('form', fm.id)) === 1 && w.okInScope === 4, 'một câu chưa duyệt thì số chờ duyệt tăng đúng một ở cả kho và ở Dạng của nó');
 }
 
 if (fail) process.exit(1);

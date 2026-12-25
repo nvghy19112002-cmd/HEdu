@@ -32,6 +32,7 @@ import { boundsOf, readTikz } from '../lib/vehinh/read';
 import { Builder, clone, evalFig, is3d, removeObjs, type Fig, type FigId, type Style, type Vals } from '../lib/vehinh/scene';
 import { anHien, chepRa, danVao, maKep, suaO, thuTu, type Kep } from '../lib/vehinh/sua';
 import { flatten, GROUPS, PAGE_KEY, toolOf, TOOLS, unfold, type Tool } from '../lib/vehinh/tools';
+import { Down } from '../components/BankDrop';
 
 interface His { u: unknown[]; r: unknown[]; key: string; t: number }
 interface Giu { id: string; doc: Doc; his: Partial<Record<Trang, His>> }
@@ -196,8 +197,8 @@ function Man({ nhung, goc }: { nhung?: Nhung; goc?: HTMLElement }) {
         <div className="vh-trang" role="tablist" aria-label="Trang">{TRANG.map(([t, n]) => <button key={t} type="button" role="tab" aria-selected={t === trang} onClick={() => goTo(t)}>{n}</button>)}</div>
         <div className="vh-tep">
           <button type="button" title="Hoàn tác (Ctrl Z)" aria-label="Hoàn tác" disabled={!his?.u.length} onClick={() => di('u')}><Ic d="M9 7L4 12l5 5M4 12h10a5 5 0 0 1 0 10h-2" /></button><button type="button" title="Làm lại (Ctrl Y)" aria-label="Làm lại" disabled={!his?.r.length} onClick={() => di('r')}><Ic d="M15 7l5 5-5 5M20 12H10a5 5 0 0 0 0 10h2" /></button><button type="button" title="Phím tắt" aria-label="Phím tắt" onClick={() => setHop('phim')}><Ic d="M3 6h18v12H3zM7 10h.01M11 10h.01M15 10h.01M18 10h.01M7 14h.01M10 14h5M18 14h.01" /></button><span className="vh-vach" />
-          {!nhung && <><input className="vh-ten" aria-label="Tên hình" title="Tên hình, dùng làm tên tệp" value={doc.ten} onChange={(e) => { g.doc = { ...doc, ten: e.target.value }; changed(); }} /><button type="button" className="chu vh-nut-hinh" aria-haspopup="dialog" aria-expanded={hinhs} onClick={() => { cat(); setHinhs(!hinhs); }}>Hình của tôi ▾</button></>}
-          <button type="button" className="chu" aria-haspopup="menu" aria-expanded={menu?.label === 'Tệp'} onClick={tepMenu}>Tệp ▾</button>
+          {!nhung && <><input className="vh-ten" aria-label="Tên hình" title="Tên hình, dùng làm tên tệp" value={doc.ten} onChange={(e) => { g.doc = { ...doc, ten: e.target.value }; changed(); }} /><button type="button" className="chu vh-nut-hinh" aria-haspopup="dialog" aria-expanded={hinhs} onClick={() => { cat(); setHinhs(!hinhs); }}>Hình của tôi <Down /></button></>}
+          <button type="button" className="chu" aria-haspopup="menu" aria-expanded={menu?.label === 'Tệp'} onClick={tepMenu}>Tệp <Down /></button>
           {nhung && <><button type="button" className="btn btn-outline btn-sm" onClick={() => void thoiNhung()}>Thôi</button><button type="button" className="btn btn-accent btn-sm" title="Ctrl S" onClick={xongNhung}>{nhung.nut}</button></>}
           <input ref={tep} type="file" hidden accept=".hinh,.json,.tex,.tikz,.txt" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void moTep(f); }} />
           {hinhs && <HinhCuaToi id={g.id} onMo={(id, d) => (id === g.id ? setHinhs(false) : doiHinh(id, d))} onMoi={() => { const h = hinhMoi(); doiHinh(h.id, h.doc); }} onChep={(d) => { doiHinh(hinhMoi().id, { ...d, ten: `${d.ten} (bản sao)` }); toast('Đã nhân bản và mở bản sao.'); }} onXoa={async (id, ten) => { if (!(await ask({ title: 'Xoá hình này?', text: `“${ten}” sẽ bị xoá khỏi Hình của tôi, không lấy lại được.`, ok: 'Xoá', danger: true }))) return false; if (id === g.id) { const h = hinhMoi(); doiHinh(h.id, h.doc, false); setHinhs(true); } xoaHinh(localStorage, id); return true; }} onClose={() => setHinhs(false)} />}</div>

@@ -140,6 +140,21 @@ export function danhSoHinh(khung: Khung[]): Khung[] {
   const moi = new Map([...khung].filter((k) => laHinh(k) && !k.so).sort((a, b) => a.page - b.page || a.box[0] - b.box[0] || a.box[1] - b.box[1]).map((k) => [k.id, ++n]));
   return khung.map((k) => (moi.has(k.id) ? { ...k, so: moi.get(k.id) } : k));
 }
+/** Trang không in lại tiêu đề phần thì AI để trống: lấy theo phần đang dở của trang trước (cùng đề, số câu không lùi). */
+export function noiPhan(p: Project): Khung[] {
+  const nh = nhomTrang(p.pages), moi = new Map<string, Phan>();
+  let g = -1, phan: Phan = '', so = 0;
+  for (const k of p.boCuc.khung.filter((x) => x.loai === 'cau').sort((a, b) => a.page - b.page || a.box[0] - b.box[0] || a.box[1] - b.box[1])) {
+    const d = nh.get(k.page) ?? 0, n = Number(k.cau);
+    if (d !== g) { g = d; phan = ''; so = 0; }
+    if (k.phan) phan = k.phan;
+    else if (phan && n && n >= so) moi.set(k.id, phan);
+    else phan = '';
+    if (n) so = n;
+  }
+  const cau = p.boCuc.khung.filter((x) => x.loai === 'cau').map((x) => ({ ...x, phan: moi.get(x.id) ?? x.phan }));
+  return p.boCuc.khung.map((k) => (k.phan ? k : { ...k, phan: moi.get(k.id) ?? (laHinh(k) && k.cau ? cau.find((c) => c.page === k.page && c.cau === k.cau)?.phan : undefined) ?? '' }));
+}
 export const laHinh = (k: Khung): boolean => k.loai === 'hinh' || k.loai === 'bbt';
 
 const LOAI_TEN: Record<Loai, string> = { cau: 'cau', hinh: 'hinh', bbt: 'bang bien thien', dapan: 'bang dap an' };

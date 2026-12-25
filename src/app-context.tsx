@@ -1,7 +1,8 @@
 // Điều hướng giữa các màn hình và thông báo nhỏ dùng chung.
 import { createContext, useContext } from 'react';
+import type { TriageKind } from './lib/banktriage';
 
-export type Screen = 'home' | 'editor' | 'bank' | 'exam' | 'import' | 'tex' | 'examlib' | 'curriculum' | 'khohinh' | 'trash' | 'system' | 'health' | 'slides' | 'docde' | 'vehinh';
+export type Screen = 'home' | 'editor' | 'bank' | 'exam' | 'import' | 'tex' | 'examlib' | 'curriculum' | 'khohinh' | 'trash' | 'system' | 'slides' | 'docde' | 'vehinh';
 
 export interface Nav {
   screen: Screen;
@@ -18,7 +19,7 @@ export interface Nav {
   /** về Ngân hàng và dừng ở câu này (vd câu vừa lưu) */
   focusUid?: string;
   /** về Ngân hàng với bộ lọc "Cần xử lí" bật sẵn */
-  triage?: 'dup' | 'noid' | 'nosol';
+  triage?: TriageKind | 'all';
 }
 
 export interface NewAt {

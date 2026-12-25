@@ -5,7 +5,7 @@
 // Bấm thẻ đề = mở đề thành một tab (thanh tab trên cùng: tab Thư viện cố định + tối đa 8 đề; nhớ tab khi tắt app; logic ở examtabs.ts).
 // Thông tin đề ở ngăn bên phải; chuột phải vào thẻ mở menu thao tác; Space trên thẻ xem nhanh PDF; kéo-thả tệp .tex/thư mục vào để nhập.
 // Biên dịch/soạn tệp nằm ở không gian Biên tập (ExamWorkspace). Thiết kế: claude/thiet-ke-de-thi.md.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useApp } from '../app-context';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { examSlideItems } from '../lib/examslides';
@@ -55,6 +55,7 @@ import { exportMatrixXlsx } from '../lib/exampack';
 import { getState, useBank } from '../lib/store';
 import { draftTitle, isUnsaved, loadDraft, loadShelf } from '../lib/examdraft';
 import { featureOn } from '../lib/features';
+import { Down } from '../components/BankDrop';
 
 const nf = new Intl.NumberFormat('vi-VN');
 const dayMonth = (d: string) => new Date(d).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' }).replace('-', '/');
@@ -83,6 +84,7 @@ interface Pending { path: string; scan: ExamScan; name: string; main: string }
 
 /** Khung cửa sổ dùng chung của màn này (Esc đóng, trừ khi đang có hộp xác nhận). */
 function Modal({ title, onClose, wide, side, children, foot }: { title: React.ReactNode; onClose(): void; wide?: boolean; /** ngăn trượt bên phải (thông tin đề) thay vì hộp giữa màn */ side?: boolean; children: React.ReactNode; foot?: React.ReactNode }) {
+  const ten = useId();
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.querySelector('.cfm') && !document.querySelector(".ew:not(.off), .pv:not(.pv-embedded)")) { e.stopPropagation(); onClose(); } };
     document.addEventListener('keydown', k);
@@ -91,8 +93,8 @@ function Modal({ title, onClose, wide, side, children, foot }: { title: React.Re
   return (
     <>
       <div className={`qm-scrim${side ? ' xm-side-scrim' : ''}`} onClick={onClose} />
-      <div className={`qm xm${wide ? '' : ' xm-sm'}${side ? ' xm-side' : ''}`} role="dialog" aria-modal="true">
-        <div className="qm-head"><div className="xm-title">{title}</div><button type="button" className="btn btn-sm qm-x" aria-label="Đóng (Esc)" onClick={onClose}>✕</button></div>
+      <div className={`qm xm${wide ? '' : ' xm-sm'}${side ? ' xm-side' : ''}`} role="dialog" aria-modal="true" aria-labelledby={ten}>
+        <div className="qm-head"><div className="xm-title" id={ten}>{title}</div><button type="button" className="btn btn-sm qm-x" aria-label="Đóng (Esc)" onClick={onClose}>✕</button></div>
         <div className="qm-body">{children}</div>
         {foot && <div className="qm-foot">{foot}</div>}
       </div>
@@ -777,7 +779,7 @@ export function ExamLibraryScreen() {
           </label>
           <span className="xl-menu">
             <button type="button" className="btn btn-sm" disabled={!desktop || busy || !undoLabel} onClick={() => void undo()} title={undoLabel ? `Hoàn tác: ${undoLabel} (Ctrl+Z)` : 'Chưa có gì để hoàn tác'} aria-label="Hoàn tác">↶</button>
-            <button type="button" className="btn btn-sm" disabled={!desktop} aria-haspopup="menu" aria-expanded={menu === 'tools'} onClick={() => setMenu(menu === 'tools' ? null : 'tools')}>Công cụ ▾</button>
+            <button type="button" className="btn btn-sm" disabled={!desktop} aria-haspopup="menu" aria-expanded={menu === 'tools'} onClick={() => setMenu(menu === 'tools' ? null : 'tools')}>Công cụ <Down /></button>
             {menu === 'tools' && (
               <span className="more-menu xl-pop" role="menu">
                 <button type="button" role="menuitem" onClick={() => { setMenu(null); setFdlg({ kind: 'new', path: node?.startsWith('f:') ? node.slice(2) : '', name: '' }); }}><b>Thư mục mới…</b><small>{node?.startsWith('f:') ? `Tạo trong “${node.slice(2)}”` : 'Thư mục riêng để gom đề theo ý bạn'}</small></button>
@@ -787,7 +789,7 @@ export function ExamLibraryScreen() {
             )}
           </span>
           <span className="xl-menu">
-            <button type="button" className="btn" disabled={!desktop || busy} aria-haspopup="menu" aria-expanded={menu === 'add'} onClick={() => setMenu(menu === 'add' ? null : 'add')}>Thêm đề có sẵn ▾</button>
+            <button type="button" className="btn" disabled={!desktop || busy} aria-haspopup="menu" aria-expanded={menu === 'add'} onClick={() => setMenu(menu === 'add' ? null : 'add')}>Thêm đề có sẵn <Down /></button>
             {menu === 'add' && (
               <span className="more-menu xl-pop" role="menu">
                 <button type="button" role="menuitem" onClick={() => { setMenu(null); setNewName(''); }}><b>Tạo đề trống{place ? ' tại mục này' : ''}</b><small>{place ? trail.join(' › ') : 'Soạn LaTeX trực tiếp'}</small></button>
@@ -821,7 +823,7 @@ export function ExamLibraryScreen() {
           </span>
           <span className="fx-sp" />
           <span className="xl-menu">
-            <button type="button" className={`btn btn-sm fs-open${nFilters ? ' on' : ''}`} aria-haspopup="dialog" aria-expanded={menu === 'filter'} onClick={() => setMenu(menu === 'filter' ? null : 'filter')}>Lọc và sắp xếp ▾{nFilters > 0 && <em className="fs-badge">{nFilters}</em>}</button>
+            <button type="button" className={`btn btn-sm fs-open${nFilters ? ' on' : ''}`} aria-haspopup="dialog" aria-expanded={menu === 'filter'} onClick={() => setMenu(menu === 'filter' ? null : 'filter')}>Lọc và sắp xếp <Down />{nFilters > 0 && <em className="fs-badge">{nFilters}</em>}</button>
             {menu === 'filter' && (
               <span className="more-menu xl-pop xl-filter" role="dialog" aria-label="Lọc và sắp xếp">
                 <label>Sắp xếp theo

@@ -1,5 +1,6 @@
 // Bảng ký hiệu: một nút “Chèn ký hiệu” mở ra hộp nhỏ, chọn xong chèn vào vị trí con trỏ.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Down } from './BankDrop';
 
 const BBT = String.raw`\begin{center}
 \begin{tikzpicture}
@@ -52,7 +53,7 @@ export function SymbolPalette({ onPick }: { onPick: (snippet: string, raw: boole
 
   return (
     <div className="symp" ref={box}>
-      <button type="button" className="btn btn-sm" aria-expanded={open} aria-haspopup="true" onClick={() => setOpen(!open)}>Chèn ký hiệu ▾</button>
+      <button type="button" className="btn btn-sm" aria-expanded={open} aria-haspopup="true" onClick={() => setOpen(!open)}>Chèn ký hiệu <Down /></button>
       {open && (
         <div className="symp-pop" role="group" aria-label="Ký hiệu toán học">
           <span className="symp-hint">Bấm để chèn vào vị trí con trỏ</span>

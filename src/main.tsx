@@ -3,6 +3,7 @@ import 'katex/dist/katex.min.css';
 import './styles.css';
 import './macos.css';
 import './muc.css';
+import './muc-cau-hoi.css';
 import './muc-kho-hinh.css';
 import './muc-viec.css';
 import './muc-nhap-de.css';
@@ -18,6 +19,8 @@ import './muc-trinh-chieu.css'; // để riêng cuối: các màn khác cũng th
 import './muc-ve-hinh.css';
 import './muc-doc-de.css';
 import './muc-chia-se.css';
+import './muc-trang-chinh.css';
+import './muc-soan-de.css';
 
 // Chọn nơi lưu (SQLite / JSON cũ), hỏi nâng cấp nếu cần, đọc dữ liệu đã lưu, rồi mới vẽ giao diện.
 async function start() {

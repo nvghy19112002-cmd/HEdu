@@ -1,9 +1,9 @@
-// Trang chính: đề đang soạn dở, việc cần xử lí, chỗ ngân hàng còn mỏng, đề gần đây, câu vừa thêm. Mọi số lấy từ kho đang mở.
+// Trang chính: làm tiếp đề nào, việc nào nên làm trước, chương nào còn mỏng, đề gần đây, câu vừa thêm. Mọi số lấy từ kho đang mở.
 import { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../app-context';
 import { useEffectiveOf } from '../components/IdReviewControl';
-import { IcAlert, IcExam, IcImport, IcPlus } from '../components/Icons';
-import { Mini, peekExam } from '../components/ExamMini';
+import { IcAlert, IcBackup, IcCheck, IcCompass, IcExam, IcImport, IcPlus, IcScan } from '../components/Icons';
+import { Mini } from '../components/ExamMini';
 import { chapterBranchMap, emptyFilters, taxMaps, type BankFilters } from '../lib/bankfilter';
 import { saveSession } from '../lib/banksession';
 import { nodeStats } from '../lib/banktree';
@@ -11,11 +11,11 @@ import { loadSort } from '../lib/bankview';
 import type { TriageKind } from '../lib/banktriage';
 import { useTaxonomy } from '../lib/curriculum';
 import { draftCount, effectiveRows, isBlank, loadDraft, switchDraft } from '../lib/examdraft';
-import { allocate, collect } from '../lib/examgen';
+import { allocate, collect, hasControlChars } from '../lib/examgen';
 import { examList, STATUS_LABEL, type ExamSummary } from '../lib/examlib';
 import { loadTabs, openTab, saveTabs } from '../lib/examtabs';
 import { featureOn } from '../lib/features';
-import { draftCells, heatRows, THIN, topGrade } from '../lib/home';
+import { draftCells, firstStep, heatRows, THIN, topGrade } from '../lib/home';
 import { loadFullDir } from '../lib/fullbackup';
 import { getRec } from '../lib/idreview';
 import { requestPane } from '../lib/settingsnav';
@@ -30,58 +30,24 @@ import { useNoIdOf, useTriage } from '../lib/usetriage';
 const nf = (n: number) => n.toLocaleString('vi-VN');
 const dm = (d: string) => new Date(d).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' }).replace('-', '/');
 
-function RecentExams() {
-  const { go, toast } = useApp();
-  const [list, setList] = useState<ExamSummary[] | null>(null);
+/** Đề trong Thư viện, mới sửa xếp trước; null = đang đọc */
+function useRecentExams() {
+  const [list, setList] = useState<ExamSummary[] | null>(() => (isDesktop() ? null : []));
   const [err, setErr] = useState('');
-  const [peek, setPeek] = useState<Record<string, string[]>>({});
   useEffect(() => {
-    if (!isDesktop()) { setList([]); return; }
+    if (!isDesktop()) return;
     let off = false;
-    void (async () => {
-      try {
-        const l = [...await examList()].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 5);
-        if (off) return;
-        setList(l);
-        for (const e of l.slice(0, 2)) {
-          const qs = await peekExam(e).catch(() => []); // chỉ là hình nhận diện: không đọc được thì để tờ trắng có tên đề
-          if (off) return;
-          setPeek((p) => ({ ...p, [e.id]: qs }));
-        }
-      } catch (e) { if (!off) { setList([]); setErr(String(e)); } }
-    })();
+    examList().then(
+      (l) => { if (!off) setList([...l].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 3)); },
+      (e) => { if (!off) { setList([]); setErr(String(e)); } },
+    );
     return () => { off = true; };
   }, []);
-  const open = (e: ExamSummary) => {
-    const n = openTab(loadTabs(), e.id);
-    if (n === 'full') toast('Đang mở quá nhiều đề. Đóng bớt một đề trong Thư viện rồi mở lại.');
-    else saveTabs(n);
-    go({ screen: 'examlib' });
-  };
-  return (
-    <section className="hcard" aria-label="Đề gần đây">
-      <h2>Đề gần đây <button type="button" className="btn btn-sm" onClick={() => go({ screen: 'examlib' })}>Thư viện</button></h2>
-      {err && <p className="hempty">Chưa đọc được Thư viện đề: {err}</p>}
-      {!err && list?.length === 0 && <p className="hempty">Thư viện chưa có đề nào. Đề bạn lưu hoặc nhập vào sẽ hiện ở đây.</p>}
-      {!!list?.length && <>
-        <div className="hexams">
-          {list.slice(0, 2).map((e) => (
-            <button key={e.id} type="button" className="hexam" onClick={() => open(e)}>
-              <Mini title={e.name} qs={peek[e.id] ?? []} empty={peek[e.id]?.length === 0} />
-              <b>{e.name}</b>
-              <span className="hexam-i"><span className={`htag ${e.status}`}>{STATUS_LABEL[e.status]}</span>{dm(e.updatedAt)}</span>
-            </button>
-          ))}
-        </div>
-        {list.length > 2 && <div className="hlist">
-          {list.slice(2).map((e) => (
-            <button key={e.id} type="button" className="hjob" onClick={() => open(e)}><IcExam /><span className="grow el">{e.name}</span><small>{dm(e.updatedAt)}</small></button>
-          ))}
-        </div>}
-      </>}
-    </section>
-  );
+  return { list, err };
 }
+
+/** Tên cột ngắn cho vừa bảng; tên đủ nằm ở title và nhãn đọc màn hình */
+const LV_SHORT: Record<Level, string> = { NB: 'Nhận biết', TH: 'Th. hiểu', VD: 'V. dụng', VDC: 'VD cao' };
 
 export function HomeScreen() {
   const { go, toast } = useApp();
@@ -90,10 +56,11 @@ export function HomeScreen() {
   const effOf = useEffectiveOf();
   const noIdOf = useNoIdOf();
   const tri = useTriage(questions);
+  const recent = useRecentExams();
   const needFix = useMemo(() => questions.reduce((n, q) => n + (q.review === 'needs_fix' ? 1 : 0), 0), [questions]);
 
   /** Mở màn Câu hỏi với đúng bộ lọc của ô vừa bấm */
-  const openBank = (f: Partial<BankFilters>, triage?: TriageKind) => {
+  const openBank = (f: Partial<BankFilters>, triage?: TriageKind | 'all') => {
     saveSession({ f0: { ...emptyFilters(), ...f }, text: '', wide: false, sort: loadSort(), page: 0 });
     go({ screen: 'bank', triage });
   };
@@ -113,6 +80,12 @@ export function HomeScreen() {
     const qs = [...p.p1, ...p.p2, ...p.p3, ...p.p4];
     return { cells: draftCells(rows, picks, (u) => byUid.get(u)?.level), qs, total: draftCount(d) };
   }, [blank, d, questions, tax, effOf]);
+  const openExam = (e: ExamSummary) => {
+    const n = openTab(loadTabs(), e.id);
+    if (n === 'full') toast('Đang mở quá nhiều đề. Đóng bớt một đề trong Thư viện rồi mở lại.');
+    else saveTabs(n);
+    go({ screen: 'examlib' });
+  };
   const newExam = () => {
     try { switchDraft(loadDraft(), null); go({ screen: 'exam' }); }
     catch (e) { toast(`Chưa mở được đề mới: ${String(e)}. Đề đang soạn vẫn nguyên.`); }
@@ -123,7 +96,8 @@ export function HomeScreen() {
   const [gradePick, setGrade] = useState<string | null>(null);
   const gradeId = tax.grades.some((g) => g.id === gradePick) ? gradePick! : topGrade(tax, stats);
   const heat = useMemo(() => (gradeId ? heatRows(tax, gradeId, stats) : []), [tax, gradeId, stats]);
-  const max = Math.max(1, ...heat.flatMap((r) => r.lv));
+  const max = Math.max(1, ...heat.map((r) => r.total));
+  const branchOf = useMemo(() => chapterBranchMap(tax), [tax]);
   const heatTotal = heat.reduce((a, r) => a + r.total, 0);
 
   const latest = useMemo(() => {
@@ -134,29 +108,47 @@ export function HomeScreen() {
   }, [questions]);
 
   const waiting = useMemo(() => questions.reduce((n, q) => n + ((q.review ?? 'unreviewed') === 'unreviewed' ? 1 : 0), 0), [questions]);
-  /** câu lấy vào đề được ngay với mức mặc định "Đã duyệt": có mã và đã duyệt */
-  const ready = useMemo(() => questions.reduce((n, q) => n + (q.review === 'approved' && noIdOf(q) === null ? 1 : 0), 0), [questions, noIdOf]);
+  /** câu lấy vào đề được ngay với mức mặc định "Đã duyệt": có mã, đã duyệt, không vướng ký tự ẩn (Soạn đề loại câu có ký tự ẩn) */
+  const ready = useMemo(() => questions.reduce((n, q) => n + (q.review === 'approved' && noIdOf(q) === null && !hasControlChars(q) ? 1 : 0), 0), [questions, noIdOf]);
   // thứ tự là thứ tự nên làm: sửa lỗi, gán mã, bỏ trùng, bổ sung lời giải, rồi mới duyệt
-  const jobs = [
-    { k: 'fix', n: needFix, tone: 'bad', t: 'Câu cần sửa', s: 'Đã đánh dấu có lỗi', run: () => openBank({ all: true, review: 'needs_fix' }) },
-    { k: 'noid', n: tri.count.noid, tone: 'warn', t: 'Câu chưa có mã', s: 'Chưa bốc vào đề được', run: () => openBank({ all: true }, 'noid') },
-    { k: 'dup', n: tri.count.dup, tone: 'warn', t: 'Câu trùng nhau', s: 'Nên giữ lại một', run: () => openBank({ all: true }, 'dup') },
-    { k: 'nosol', n: tri.count.nosol, tone: 'warn', t: 'Câu thiếu lời giải', s: 'Nên bổ sung trước khi in', run: () => openBank({ all: true }, 'nosol') },
-    { k: 'wait', n: waiting, tone: 'warn', t: 'Câu chờ duyệt', s: 'Soạn đề mặc định chỉ lấy câu đã duyệt', run: () => openBank({ all: true, review: 'unreviewed' }) },
-  ].filter((j) => j.n > 0);
+  const steps = [
+    { k: 'fix', n: needFix, t: 'Sửa câu lỗi', s: 'Đã đánh dấu có lỗi', run: () => openBank({ all: true, review: 'needs_fix' }) },
+    { k: 'noid', n: tri.count.noid, t: 'Gán mã', s: 'Chưa lấy vào đề được', run: () => openBank({ all: true }, 'noid') },
+    { k: 'dup', n: tri.count.dup, wait: !!tri.pending, t: 'Bỏ câu trùng', s: 'Giữ lại một câu', run: () => openBank({ all: true }, 'dup') },
+    { k: 'nosol', n: tri.count.nosol, t: 'Thêm lời giải', s: 'Nên có trước khi in', run: () => openBank({ all: true }, 'nosol') },
+    { k: 'wait', n: waiting, t: 'Duyệt câu', s: 'Soạn đề chỉ lấy câu đã duyệt', run: () => openBank({ all: true, review: 'unreviewed' }) },
+  ];
+  const first = firstStep(steps);
   const noFull = isDesktop() && isSqlite() && questions.length > 0 && !loadFullDir();
   const today = new Date().toLocaleDateString('vi-VN', { weekday: 'long', day: 'numeric', month: 'numeric' });
 
+  const last = recent.list?.[0];
+  const backup = (block: string) => { requestPane('backup', block); go({ screen: 'system' }); };
+
   return (
-    <div className="hm">
+    <div className="hm tch">
       <header className="hm-top">
         <h1>Trang chính</h1><span className="hm-date">{today}</span>
+        <button type="button" className="btn btn-outline" onClick={() => go({ screen: 'vehinh' })}><IcCompass size={16} />Vẽ hình</button>
+        <button type="button" className="btn btn-outline" onClick={() => go({ screen: 'docde' })}><IcScan size={16} />Đọc đề PDF</button>
         <button type="button" className="btn btn-outline" onClick={() => go({ screen: 'import' })}><IcImport size={16} />Nhập đề</button>
-        {featureOn('exam') && <button type="button" className="btn btn-accent" onClick={newExam}><IcPlus />Soạn đề mới</button>}
+        {featureOn('exam') && questions.length > 0 && <button type="button" className="btn btn-accent" onClick={newExam}><IcPlus />Soạn đề mới</button>}
       </header>
-      <div className="hm-grid">
-        <section className="hcard hero" aria-label="Đề đang soạn">
-          {draft ? <>
+      <div className="tch-grid">
+        {!questions.length && (
+          <section className="hcard tch-het tch-moi" aria-label="Bắt đầu">
+            <h2>Kho đang trống, đưa đề đầu tiên vào</h2>
+            <p>Có câu rồi, HEdu xếp chúng theo chương và mức độ, sau đó lấy câu soạn đề cho bạn.</p>
+            <div className="tch-loi">
+              <button type="button" onClick={() => go({ screen: 'import' })}><IcImport /><b>Nhập tệp .tex hoặc Word</b><small>Nhanh nhất nếu đề đã có trên máy</small></button>
+              <button type="button" onClick={() => go({ screen: 'docde' })}><IcScan /><b>Đọc đề từ PDF hoặc ảnh</b><small>HEdu chép lại thành câu, bạn soát rồi lưu</small></button>
+              <button type="button" onClick={() => backup(isSqlite() ? 'Sao lưu trọn bộ' : 'Sao lưu thủ công')}><IcBackup /><b>Lấy lại từ bản sao lưu</b><small>Khi vừa đổi máy hoặc cài lại</small></button>
+            </div>
+          </section>
+        )}
+
+        {draft ? (
+          <section className="hcard hero" aria-label="Đề đang soạn">
             <div className="hero-in">
               <span className="hero-s">Đang soạn dở</span>
               <h2>{d.info.title.trim() || 'Đề chưa đặt tên'}</h2>
@@ -169,74 +161,98 @@ export function HomeScreen() {
                 <button type="button" className="btn hero-g" onClick={() => go({ screen: 'examlib' })}>Đề khác</button>
               </div>
             </div>
-            <Mini className="b" title={d.info.title} sub={d.info.subject} qs={draft.qs.slice(3, 6).map((q) => q.latex)} />
-            <Mini title={d.info.title} sub={d.info.subject} qs={draft.qs.slice(0, 3).map((q) => q.latex)} />
-          </> : (
-            <div className="hero-in">
-              <h2>Chưa có đề nào đang soạn</h2>
-              <p className="hero-s">{questions.length ? <>Chọn cấu trúc, HEdu bốc câu từ {nf(questions.length)} câu trong kho, bạn đổi và khoá từng câu.</> : 'Kho đang trống. Đưa vài đề .tex hoặc Word vào trước, rồi HEdu bốc câu soạn đề cho bạn.'}</p>
-              <div className="hero-a">
-                {questions.length > 0 && <button type="button" className="btn hero-p" onClick={newExam}>Soạn đề mới</button>}
-                {!questions.length && <button type="button" className="btn hero-p" onClick={() => go({ screen: 'import' })}>Nhập đề</button>}
-                <button type="button" className="btn hero-g" onClick={() => go({ screen: 'examlib' })}>Mở Thư viện đề</button>
-              </div>
+            {draft.qs.length > 0 && <Mini title={d.info.title} sub={d.info.subject} qs={draft.qs.slice(0, 3).map((q) => q.latex)} />}
+          </section>
+        ) : questions.length > 0 && (
+          <section className="hcard tch-khong" aria-label="Đề đang soạn">
+            <h2>Không có đề nào đang soạn dở</h2>
+            {last ? <p>Đề sửa gần nhất: <b>{last.name}</b>{last.status === 'needs_review' && ', còn cần rà soát'}.</p>
+              : <p>Chọn cấu trúc, HEdu lấy câu từ {nf(questions.length)} câu trong kho, bạn đổi và khoá từng câu.</p>}
+            <div>
+              {last ? <button type="button" className="btn btn-outline" onClick={() => openExam(last)}>Mở lại đề này</button>
+                : featureOn('exam') && <button type="button" className="btn btn-outline" onClick={newExam}>Chọn cấu trúc đề</button>}
+              <button type="button" className="btn btn-outline" onClick={() => go({ screen: 'examlib' })}>Thư viện đề</button>
             </div>
-          )}
-        </section>
+          </section>
+        )}
 
-        <section className="hcard" aria-label="Cần xử lí">
-          <h2>Cần xử lí <button type="button" className="btn btn-sm" onClick={() => go({ screen: 'health' })}>Xem hết</button></h2>
-          {questions.length > 0 && (
-            <div className="hready">
-              <span><b>{nf(ready)}</b> trên {nf(questions.length)} câu sẵn sàng ra đề</span>
-              <progress max={questions.length} value={ready} aria-label="Câu sẵn sàng ra đề: có mã và đã duyệt" />
-            </div>
-          )}
-          {noFull && (
-            <button type="button" className="hjob" onClick={() => { requestPane('backup', 'Sao lưu trọn bộ'); go({ screen: 'system' }); }}>
-              <span className="hjob-n warn"><IcAlert size={20} /></span><span className="grow"><b>Chưa sao lưu ra ổ khác</b><small>Hỏng ổ đĩa là mất cả bản gốc lẫn bản sao</small></span>
+        <section className={`hcard${!draft && !questions.length ? ' tch-het' : ''}`} aria-label="Đề gần đây">
+          <h2>Đề gần đây <button type="button" className="btn btn-sm" onClick={() => go({ screen: 'examlib' })}>Thư viện</button></h2>
+          {recent.err && <p className="hempty">Chưa đọc được Thư viện đề: {recent.err}</p>}
+          {!recent.err && recent.list?.length === 0 && <p className="hempty">Đề bạn lưu hoặc nhập vào sẽ hiện ở đây.</p>}
+          {recent.list?.map((e) => (
+            <button key={e.id} type="button" className="tch-row" title={e.name} onClick={() => openExam(e)}>
+              <IcExam size={16} /><span className="grow el">{e.name}</span>
+              {e.status !== 'finalized' && <span className={`htag ${e.status}`}>{STATUS_LABEL[e.status]}</span>}
+              <small>{dm(e.updatedAt)}</small>
             </button>
-          )}
-          {jobs.length ? jobs.map((j) => (
-            <button key={j.k} type="button" className="hjob" onClick={j.run}>
-              <b className={`hjob-n ${j.tone}`}>{nf(j.n)}</b>
-              <span className="grow"><b>{j.t}</b><small>{j.s}</small></span>
-            </button>
-          )) : !tri.pending && <p className="hempty">{questions.length ? 'Kho sạch: không có câu cần sửa, trùng, thiếu mã, thiếu lời giải hay chờ duyệt.' : 'Có câu trong kho thì việc cần làm sẽ hiện ở đây.'}</p>}
-          {tri.pending && <p className="hempty" role="status">Đang so câu trùng nhau…</p>}
+          ))}
         </section>
 
-        <section className="hcard hcard-heat" aria-label="Ngân hàng theo chương và mức độ">
-          <h2>Ngân hàng
-            <select className="hsel" aria-label="Chọn lớp" value={gradeId ?? ''} onChange={(e) => setGrade(e.target.value)}>
-              {tax.grades.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
-            </select>
-            <span className="hnote">{nf(heatTotal)} câu, ô vàng là chỗ còn dưới {THIN} câu</span>
-          </h2>
-          {heat.length ? <table className="heat">
-            <thead><tr><th scope="col"><span className="sr-only">Chương</span></th>{LEVELS.map((l) => <th key={l} scope="col">{LEVEL_LABEL[l]}</th>)}</tr></thead>
-            <tbody>{heat.map((r) => (
-              <tr key={r.chapterId}><th scope="row">{shortName(r.name)}</th>{LEVELS.map((l: Level, i) => (
-                <td key={l}><button type="button" className={r.lv[i] < THIN ? 'thin' : undefined} style={{ '--h': `${Math.round(6 + (r.lv[i] / max) * 30)}%` } as React.CSSProperties}
-                  title={`${r.name}, ${LEVEL_LABEL[l]}: ${nf(r.lv[i])} câu`} aria-label={`${r.name}, ${LEVEL_LABEL[l]}: ${nf(r.lv[i])} câu`}
-                  onClick={() => openBank({ gradeId, branchId: chapterBranchMap(tax).get(r.chapterId) ?? r.branchId, chapterId: r.chapterId, levels: new Set([l]) })}>{nf(r.lv[i])}</button></td>
-              ))}</tr>
-            ))}</tbody>
-          </table> : <p className="hempty">Lớp này chưa có chương nào. Thêm ở mục Chương trình.</p>}
-        </section>
+        {questions.length > 0 && <>
+          <section className="hcard tch-het" aria-label="Việc nên làm">
+            <h2>Việc nên làm, theo thứ tự
+              {noFull && <button type="button" className="tch-luu" title="Hỏng ổ đĩa là mất cả bản gốc lẫn bản sao" onClick={() => backup('Sao lưu trọn bộ')}><IcAlert size={16} />Chưa sao lưu ra ổ khác</button>}
+              <button type="button" className="btn btn-sm" onClick={() => openBank({ all: true }, 'all')}>Xem hết</button>
+            </h2>
+            <ol className="tch-chuoi">
+              {steps.map((j, i) => (
+                <li key={j.k}>
+                  {j.n > 0 ? (
+                    <button type="button" className={`tch-b${i === first ? ' dau' : ''}`} onClick={j.run}>
+                      <span className="tch-so">{nf(j.n)}</span><b>{j.t}</b><small>{i === first ? 'Nên làm trước' : j.wait ? 'Đang so tiếp…' : j.s}</small>
+                    </button>
+                  ) : j.wait ? <div className="tch-b" role="status"><span className="tch-so">…</span><b>{j.t}</b><small>Đang so câu trùng nhau</small></div>
+                    : <div className="tch-b xong"><span className="tch-so"><IcCheck size={20} /></span><b>{j.t}</b><small>Không còn câu nào</small></div>}
+                </li>
+              ))}
+              <li>
+                <div className="tch-b dich">
+                  <span className="tch-so">{nf(ready)} <small>trên {nf(questions.length)} câu</small></span>
+                  <progress max={questions.length} value={ready} aria-label="Câu sẵn sàng ra đề: có mã và đã duyệt" />
+                  <b>Sẵn sàng ra đề</b>
+                </div>
+              </li>
+            </ol>
+          </section>
 
-        <RecentExams />
+          <section className="hcard" aria-label="Ngân hàng theo chương và mức độ">
+            <h2>Ngân hàng <span className="hnote">{nf(heatTotal)} câu, số vàng là dưới {THIN} câu</span>
+              {tax.grades.length <= 4 ? (
+                <span className="tch-lop" role="group" aria-label="Chọn lớp">
+                  {tax.grades.map((g) => <button key={g.id} type="button" aria-pressed={g.id === gradeId} onClick={() => setGrade(g.id)}>{g.name}</button>)}
+                </span>
+              ) : (
+                <select className="hsel tch-chon" aria-label="Chọn lớp" value={gradeId ?? ''} onChange={(e) => setGrade(e.target.value)}>
+                  {tax.grades.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+                </select>
+              )}
+            </h2>
+            {heat.length ? <table className="tch-bang">
+              <colgroup><col />{LEVELS.map((l) => <col key={l} className="s" />)}<col className="t" /></colgroup>
+              <thead><tr><th scope="col">Chương</th>{LEVELS.map((l) => <th key={l} scope="col" title={LEVEL_LABEL[l]} aria-label={LEVEL_LABEL[l]}>{LV_SHORT[l]}</th>)}<th scope="col" className="ct">Tổng</th></tr></thead>
+              <tbody>{heat.map((r) => {
+                const name = shortName(r.name);
+                return r.total ? (
+                  <tr key={r.chapterId}><th scope="row"><span className="el" title={name}>{name}</span></th>{LEVELS.map((l, i) => (
+                    <td key={l}><button type="button" className={r.lv[i] < THIN ? 'thieu' : undefined} aria-label={`${name}, ${LEVEL_LABEL[l]}: ${nf(r.lv[i])} câu`}
+                      onClick={() => openBank({ gradeId, branchId: branchOf.get(r.chapterId) ?? r.branchId, chapterId: r.chapterId, levels: new Set([l]) })}>{nf(r.lv[i])}</button></td>
+                  ))}<td className="ct"><span className="tch-t"><i style={{ width: Math.max(3, (r.total / max) * 48) }} />{nf(r.total)}</span></td></tr>
+                ) : <tr key={r.chapterId} className="rong"><th scope="row"><span className="el" title={name}>{name}</span></th><td colSpan={5}>Chưa có câu</td></tr>;
+              })}</tbody>
+            </table> : <p className="hempty">Lớp này chưa có chương nào. Thêm ở mục Chương trình.</p>}
+          </section>
 
-        <section className="hcard hm-wide" aria-label="Vừa thêm vào ngân hàng">
-          <h2>Vừa thêm vào ngân hàng <button type="button" className="btn btn-sm" onClick={() => openBank({ all: true })}>Xem hết</button></h2>
-          {latest.length ? latest.map((q) => (
-            <button key={q.uid} type="button" className="hjob" onClick={() => go({ screen: 'bank', openUid: q.uid })}>
-              <span className="hlv"><i className={`lv-${q.level}`} />{LEVEL_LABEL[q.level]}</span>
-              <span className="grow el hq">{stemSnippet(q.latex, 160) || '(đề trống)'}</span>
-              <span className={`htag rv-${q.review ?? 'unreviewed'}`}>{REVIEW_LABEL[q.review ?? 'unreviewed']}</span>
-            </button>
-          )) : <p className="hempty">Kho chưa có câu nào. Bấm Nhập đề để đưa câu vào.</p>}
-        </section>
+          <section className="hcard" aria-label="Câu vừa thêm">
+            <h2>Câu vừa thêm <button type="button" className="btn btn-sm" onClick={() => openBank({ all: true })}>Xem hết</button></h2>
+            {latest.map((q) => (
+              <button key={q.uid} type="button" className="tch-row tch-2" onClick={() => go({ screen: 'bank', openUid: q.uid })}>
+                <span className="tch-q el" title={stemSnippet(q.latex, 400)}>{stemSnippet(q.latex, 160) || '(đề trống)'}</span>
+                <small><i className={`lv-${q.level}`} />{LEVEL_LABEL[q.level]}<span className={`rv-${q.review ?? 'unreviewed'}`}>{REVIEW_LABEL[q.review ?? 'unreviewed']}</span></small>
+              </button>
+            ))}
+          </section>
+        </>}
       </div>
     </div>
   );

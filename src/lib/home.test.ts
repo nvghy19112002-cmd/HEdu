@@ -1,4 +1,4 @@
-import { draftCells, firstQuestions, heatRows, lackText, topGrade, withoutFigures } from './home';
+import { draftCells, firstQuestions, firstStep, heatRows, lackText, topGrade, withoutFigures } from './home';
 import type { Row } from './examgen';
 import type { Taxonomy } from './types';
 let fail = 0;
@@ -24,4 +24,6 @@ const ex = (s: string) => `\\begin{ex}${s}\\end{ex}`;
 ok(firstQuestions(`a ${ex('1')}\n%${ex('tắt')}\n${ex('2')}${ex('3')}${ex('4')}`).join() === [ex('1'), ex('2'), ex('3')].join(), 'tờ đề nhỏ lấy ba câu đầu, bỏ câu đã tắt');
 ok(withoutFigures('Cho \\begin{tikzpicture}[x=1]\n\\draw (0,0);\n\\end{tikzpicture}$x^2$ và \\includegraphics[width=2cm]{a.png}.') === 'Cho $x^2$ và .', 'tờ đề nhỏ bỏ hình, giữ chữ và công thức');
 ok(firstQuestions('không có câu').length === 0, 'tệp không có câu thì trả rỗng');
+ok(firstStep([{ n: 0 }, { n: 3 }, { n: 5 }]) === 1 && firstStep([{ n: 0 }]) === -1, 'việc nên làm trước là việc đầu tiên còn câu');
+ok(firstStep([{ n: 0 }, { n: 0, wait: true }, { n: 5 }]) === -1 && firstStep([{ n: 2 }, { n: 0, wait: true }]) === 0, 'việc đứng trước còn đang đếm thì chưa chỉ việc sau');
 if (fail) { console.error(`${fail} lỗi`); process.exit(1); }

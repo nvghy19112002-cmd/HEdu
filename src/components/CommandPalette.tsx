@@ -1,13 +1,13 @@
 // Ô lệnh Ctrl+K: tìm câu hỏi theo nội dung/ID, chuyển màn hình nhanh.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useApp, type Screen } from '../app-context';
+import { useApp, type Nav, type Screen } from '../app-context';
 import { featureOn } from '../lib/features';
 import { useBank } from '../lib/store';
 import { questionCode, seqLabel } from '../lib/id';
 import { parseExTest } from '../lib/extest';
 import { TYPE_LABEL } from '../lib/types';
 
-const SCREENS: { s: Screen; name: string }[] = [
+const SCREENS: { s: Screen; name: string; nav?: Partial<Nav> }[] = [
   { s: 'editor', name: 'Soạn câu hỏi mới' }, // không ở thanh bên nhưng vẫn gọi được từ đây
   { s: 'home', name: 'Về Trang chính' },
   { s: 'bank', name: 'Mở ngân hàng câu hỏi' },
@@ -21,7 +21,7 @@ const SCREENS: { s: Screen; name: string }[] = [
   { s: 'vehinh', name: 'Vẽ hình: vẽ hình toán, có ngay mã TikZ' },
   { s: 'slides', name: 'Trình chiếu: các bộ câu hỏi để chiếu lên lớp' },
   { s: 'trash', name: 'Mở Thùng rác' },
-  { s: 'health', name: 'Cần xử lí: sức khoẻ ngân hàng, câu cần xem lại' },
+  { s: 'bank', name: 'Cần xử lí: câu lỗi, trùng, thiếu đáp án, chưa có ID', nav: { triage: 'all' } },
   { s: 'system', name: 'Cài đặt: cập nhật, sao lưu và khôi phục' },
 ];
 
@@ -43,7 +43,7 @@ export function CommandPalette({ onClose }: { onClose(): void }) {
 
   const items = useMemo(() => {
     const f = fold(q.trim());
-    const scr = SCREENS.filter((x) => (x.s !== 'exam' || featureOn('exam')) && (!f || fold(x.name).includes(f))).map((x) => ({ key: 's' + x.s, label: x.name, sub: 'Màn hình', run: () => go({ screen: x.s }) }));
+    const scr = SCREENS.filter((x) => (x.s !== 'exam' || featureOn('exam')) && (!f || fold(x.name).includes(f))).map((x) => ({ key: x.name, label: x.name, sub: 'Màn hình', run: () => go({ screen: x.s, ...x.nav }) }));
     const qs = f
       ? questions
           .map((x) => ({ x, text: plain(x.latex), code: questionCode(x, x.level) }))
