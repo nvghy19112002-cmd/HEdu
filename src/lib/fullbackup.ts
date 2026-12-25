@@ -3,10 +3,11 @@ import { invoke } from './platform';
 import { flushIdReview } from './idreview';
 import { flushTemplates } from './examtemplates';
 import { flushSave, isLastSaveOk } from './store';
+import { draftSig, isBlank, KEY as DE, loadShelf, parseDraft, SHELF_KEY as KE, type Parked } from './examdraft';
 
 export interface FullInfo { at: number; appVersion: string; cau: number; de: number; docDe: number; anh: number; khoHinh: boolean; bytes: number }
 export interface FullCopy { duongDan: string; so: FullInfo }
-export interface FullFill { de: number; docDe: number; anh: number; khoHinh: boolean; nhap: string | null }
+export interface FullFill { de: number; docDe: number; anh: number; /** hình thêm vào Kho hình */ hinh: number; /** bàn nháp Soạn TeX */ banTex: number; nhap: string | null }
 
 const DIR = 'hedu.fullbackup.dir';
 export const loadFullDir = (): string => { try { return localStorage.getItem(DIR) ?? ''; } catch { return ''; } };
@@ -22,11 +23,28 @@ export function gomNhap(s: Nho): string {
   for (let i = 0; i < s.length; i++) { const k = s.key(i); if (k && laNhap(k)) o[k] = s.getItem(k) ?? ''; }
   return JSON.stringify(Object.fromEntries(Object.entries(o).sort(([a], [b]) => (a < b ? -1 : 1))));
 }
-/** Chỉ điền ô đang trống; ô có sẵn trên máy giữ nguyên. Trả về số ô đã điền. */
+/** Đề soạn dở: máy chưa soạn gì (kể cả đã mở màn Soạn đề nên có sẵn đề trắng) thì mở luôn đề của bản sao lưu; đang soạn đề khác thì xếp vào "Đề soạn dở". */
+function traDe(s: Nho, o: Record<string, unknown>): number {
+  const cu = { getItem: (k: string) => (typeof o[k] === 'string' ? (o[k] as string) : null), setItem() { /* chỉ đọc */ } };
+  const dang = parseDraft(s.getItem(DE)), ke = loadShelf(s), at = Date.now();
+  const co = new Set([dang, ...ke.map((x) => x.draft)].map(draftSig));
+  const them: Parked[] = [];
+  for (const x of [{ id: `sl${at.toString(36)}`, at, draft: parseDraft(cu.getItem(DE)) }, ...loadShelf(cu)]) {
+    const sig = draftSig(x.draft);
+    if (!isBlank(x.draft) && !co.has(sig)) { co.add(sig); them.push(x); }
+  }
+  const mo = isBlank(dang) ? them[0] : undefined, xep = mo ? them.slice(1) : them;
+  if (xep.length) s.setItem(KE, JSON.stringify([...ke, ...xep]));
+  if (mo) s.setItem(DE, JSON.stringify(mo.draft));
+  return them.length;
+}
+/** Chỉ thêm thứ máy đang thiếu; việc đang làm trên máy giữ nguyên. Trả về số bản nháp đã thêm. */
 export function traNhap(s: Nho, json: string | null): number {
   let n = 0;
   try {
-    for (const [k, v] of Object.entries(JSON.parse(json ?? '{}') as Record<string, unknown>)) if (laNhap(k) && typeof v === 'string' && s.getItem(k) == null) { s.setItem(k, v); n++; }
+    const o = JSON.parse(json ?? '{}') as Record<string, unknown>;
+    n += traDe(s, o);
+    for (const [k, v] of Object.entries(o)) if (k !== DE && k !== KE && laNhap(k) && typeof v === 'string' && s.getItem(k) == null) { s.setItem(k, v); n++; }
   } catch { /* bản nháp hỏng hay hết chỗ: phần đã điền vẫn dùng được */ }
   return n;
 }

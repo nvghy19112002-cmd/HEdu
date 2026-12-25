@@ -46,7 +46,10 @@ pub struct Bu {
     pub de: usize,
     pub doc_de: usize,
     pub anh: usize,
-    pub kho_hinh: bool,
+    /// số hình thêm vào Kho hình
+    pub hinh: usize,
+    /// số bàn nháp Soạn TeX thêm lại
+    pub ban_tex: usize,
     pub nhap: Option<String>,
 }
 
@@ -138,7 +141,8 @@ pub fn tao(root: &Path, chup: impl FnOnce(&Path) -> R<Manifest>, cha: &Path, nha
     let mut nguon = tep.clone();
     quet(root, "kho-hinh", &mut nguon)?;
     quet(root, "profiles", &mut nguon)?;
-    nguon.retain(|x| !x.0.ends_with("-shm"));
+    // SQLite để lại `-shm` và `-wal` rỗng sau khi đọc: không phải dữ liệu đổi (nếu tính vào, các bản y hệt nhau sẽ đẩy bản cũ ra khỏi GIU bản được giữ)
+    nguon.retain(|x| !x.0.ends_with("-shm") && !(x.1 == 0 && x.0.ends_with("-wal")));
     nguon.sort();
     let dau = sha256_hex(format!("{nguon:?}{nhap}").as_bytes());
     let cu = liet_ke(cha);
@@ -196,6 +200,39 @@ fn bu_thu_muc(ban: &Path, root: &Path, rel: &str, ten: &str) -> R<()> {
     r
 }
 
+const TEX: &str = "xu-li-tex";
+const DS_TEX: &str = "xu-li-tex/nhap-danh-sach.tex";
+fn la_ban_tex(f: &str) -> bool { f.starts_with("xu-li-tex/nhap") && f.ends_with(".tex") && f != DS_TEX }
+fn muc_tex(p: &Path) -> Vec<serde_json::Value> {
+    fs::read(p).ok().and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok()).and_then(|j| j.get("items")?.as_array().cloned()).unwrap_or_default()
+}
+/// Bàn nháp chính của hai máy khác nhau: bản sao lưu vào một bàn nháp riêng. Rồi ghép danh sách bàn nháp, nếu không thì bàn nháp vừa lấy lại nằm trên đĩa mà không hiện ra.
+/// ponytail: app chỉ hiện 30 bàn nháp riêng đầu danh sách; phần dư vẫn còn tệp, tăng MAX_DRAFTS nếu có người chạm tới.
+fn bu_ban_tex(root: &Path, ban: &Path) -> R<usize> {
+    let (mut them, mut n) = (muc_tex(&ban.join(DS_TEX)), 0);
+    let doc = |g: &Path| fs::read(g.join(TEX).join("nhap.tex")).unwrap_or_default();
+    let (cu, nay) = (doc(ban), doc(root));
+    if !cu.trim_ascii().is_empty() && cu != nay {
+        if nay.trim_ascii().is_empty() { chep(ban, root, "xu-li-tex/nhap.tex")?; n += 1; }
+        else {
+            let id = format!("cu-{}", &sha256_hex(&cu)[..12]);
+            let f = root.join(TEX).join(format!("nhap-{id}.tex"));
+            if !f.exists() { fs::write(&f, &cu).map_err(e("Không lấy lại được bàn nháp"))?; n += 1; }
+            them.push(serde_json::json!({ "id": id, "name": "Bàn nháp chính (bản sao lưu)" }));
+        }
+    }
+    let p = root.join(DS_TEX);
+    let mut ds = muc_tex(&p);
+    let dau = ds.len();
+    for m in them { if !ds.iter().any(|x| x["id"] == m["id"]) { ds.push(m); } }
+    if ds.len() > dau {
+        let mo = fs::read(&p).ok().and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok()).map(|j| j["active"].clone()).filter(|a| a.is_string()).unwrap_or_else(|| "".into());
+        fs::create_dir_all(root.join(TEX)).map_err(e("Không tạo được thư mục"))?;
+        crate::examlib::atomic_write(&p, serde_json::json!({ "v": 1, "items": ds, "active": mo }).to_string().as_bytes()).map_err(e("Không ghi được danh sách bàn nháp"))?;
+    }
+    Ok(n)
+}
+
 /// Thêm lại những thứ máy này đang thiếu. Đề đang nằm trong Thùng rác không bị kéo về.
 pub fn bu_thieu(root: &Path, ban: &Path) -> R<Bu> {
     let so = doc_so(ban).ok_or("Thư mục này không phải một bản sao lưu trọn bộ của HEdu (không có so.json).")?;
@@ -218,15 +255,13 @@ pub fn bu_thieu(root: &Path, ban: &Path) -> R<Bu> {
         if root.join(f).exists() { continue; }
         chep(ban, root, f)?;
         if f.starts_with("question-images/") { bu.anh += 1; }
+        if la_ban_tex(f) { bu.ban_tex += 1; }
     }
-    let kh = root.join("kho-hinh/kho-hinh.db");
-    if so.kho_hinh && !kh.exists() {
+    bu.ban_tex += bu_ban_tex(root, ban)?;
+    if so.kho_hinh {
         let b = ban.join("kho-hinh.db");
         kiem_sqlite(&b)?;
-        let tam = kh.with_extension("part");
-        fs::create_dir_all(root.join("kho-hinh")).map_err(e("Không tạo được thư mục kho hình"))?;
-        fs::copy(&b, &tam).and_then(|_| fs::rename(&tam, &kh)).map_err(e("Không lấy lại được kho hình"))?;
-        bu.kho_hinh = true;
+        bu.hinh = crate::khohinh::bu_tu(&root.join("kho-hinh/kho-hinh.db"), &b)?;
     }
     bu.nhap = fs::read_to_string(ban.join("nhap.json")).ok();
     Ok(bu)
@@ -245,6 +280,11 @@ mod tests {
     use crate::db::Db;
     fn c(db: &Db) -> impl FnOnce(&Path) -> R<Manifest> + '_ { |p| crate::dbbackup::snapshot_verified(db, p, "tron-bo", "tu-dong", "t").map_err(|x| x.to_string()) }
     fn ghi(r: &Path, rel: &str, s: &str) { let p = r.join(rel); fs::create_dir_all(p.parent().unwrap()).unwrap(); fs::write(p, s).unwrap(); }
+    fn hinh(root: &Path, id: &str, ma: &str, xoa: i64) {
+        let c = crate::khohinh::open(&root.join("kho-hinh/kho-hinh.db")).unwrap();
+        c.execute("INSERT OR IGNORE INTO node(id,name) VALUES(?1,?1)", params![format!("muc-{id}")]).unwrap();
+        c.execute("INSERT INTO item(id,node_id,title,code,code_hash,search,da_xoa) VALUES(?1,?2,?1,?3,?3,?1,?4)", params![id, format!("muc-{id}"), ma, xoa]).unwrap();
+    }
     fn dung(ten: &str) -> (PathBuf, PathBuf, Db) {
         let d = crate::testutil::dir(ten);
         let _ = fs::remove_dir_all(&d);
@@ -253,7 +293,8 @@ mod tests {
         for (p, s) in [("exam-library/projects/d1/main.tex", "đề 1"), ("exam-library/projects/d1/.hedu/a.json", "{}"), ("exam-library/projects/d2/main.tex", "đề 2"), ("exam-library/backups/x/backup.json", "nặng"),
             ("exam-library/trash/d3/main.tex", "đã xoá"), ("question-images/a.png", "ảnh"), ("ocr-projects/p1-doc-de/state.json", "{}"), ("ocr-projects/p1-doc-de/pages/1.jpg", "trang"), ("xu-li-tex/nhap.tex", "nháp"), ("xu-li-tex/build/m.log", "rác")] { ghi(&root, p, s); }
         fs::create_dir_all(root.join("kho-hinh")).unwrap();
-        Connection::open(root.join("kho-hinh/kho-hinh.db")).unwrap().execute_batch("CREATE TABLE item(id TEXT); INSERT INTO item VALUES('h1');").unwrap();
+        hinh(&root, "h1", "mã 1", 0);
+        hinh(&root, "h2", "mã 2", 0);
         let p = crate::dbcmd::db_path_in(&root);
         fs::create_dir_all(p.parent().unwrap()).unwrap();
         (root, dich, Db::create(&p).unwrap())
@@ -271,13 +312,47 @@ mod tests {
 
         let moi = crate::testutil::dir("saoluu-1").join("may-moi");
         let r = bu_thieu(&moi, &p).unwrap();
-        assert_eq!((r.de, r.doc_de, r.anh, r.kho_hinh), (2, 1, 1, true));
+        assert_eq!((r.de, r.doc_de, r.anh, r.hinh, r.ban_tex), (2, 1, 1, 2, 1));
         assert_eq!(fs::read_to_string(moi.join("exam-library/projects/d1/main.tex")).unwrap(), "đề 1");
         assert!(moi.join("exam-library/projects/d1/.hedu/a.json").is_file() && moi.join("ocr-projects/p1-doc-de/pages/1.jpg").is_file());
         kiem_sqlite(&moi.join("kho-hinh/kho-hinh.db")).unwrap();
         assert_eq!(thu_muc_con(&moi.join("exam-library/projects")).len(), 2, "không sót thư mục chép dở");
         let r2 = bu_thieu(&moi, &p).unwrap();
-        assert_eq!((r2.de, r2.doc_de, r2.anh, r2.kho_hinh), (0, 0, 0, false), "lấy lại lần hai không nhân đôi");
+        assert_eq!((r2.de, r2.doc_de, r2.anh, r2.hinh, r2.ban_tex), (0, 0, 0, 0, 0), "lấy lại lần hai không nhân đôi");
+    }
+
+    /// Máy mới đã dùng một chút rồi mới lấy lại: mọi thứ trong bản sao lưu vẫn phải về đủ, đồ của máy mới giữ nguyên.
+    #[test]
+    fn may_moi_da_dung_mot_chut_van_lay_lai_du() {
+        let (root, dich, db) = dung("saoluu-5");
+        ghi(&root, "xu-li-tex/nhap-b1.tex", "nháp riêng cũ");
+        ghi(&root, DS_TEX, r#"{"v":1,"items":[{"id":"b1","name":"Riêng cũ"}],"active":"b1"}"#);
+        let b = tao(&root, c(&db), &dich, "{}", "t", 1_000_000, true).unwrap().unwrap();
+        let (p, moi) = (PathBuf::from(&b.duong_dan), crate::testutil::dir("saoluu-5").join("may-moi"));
+        fs::create_dir_all(moi.join("kho-hinh")).unwrap();
+        hinh(&moi, "moi", "mã mới", 0);
+        hinh(&moi, "h2", "mã 2 đã sửa ở máy mới", 1);
+        ghi(&moi, "xu-li-tex/nhap.tex", "chữ máy mới");
+        ghi(&moi, "xu-li-tex/nhap-m1.tex", "riêng máy mới");
+        ghi(&moi, DS_TEX, r#"{"v":1,"items":[{"id":"m1","name":"Riêng mới"}],"active":"m1"}"#);
+        let r = bu_thieu(&moi, &p).unwrap();
+        assert_eq!((r.hinh, r.ban_tex), (1, 2), "thêm h1; thêm bàn nháp riêng và bàn nháp chính cũ");
+        let k = Connection::open(moi.join("kho-hinh/kho-hinh.db")).unwrap();
+        let ds: Vec<(String, i64)> = k.prepare("SELECT code, da_xoa FROM item ORDER BY id").unwrap().query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().map(|x| x.unwrap()).collect();
+        assert_eq!(ds, vec![("mã 1".into(), 0), ("mã 2 đã sửa ở máy mới".into(), 1), ("mã mới".into(), 0)], "hình đang có và hình trong thùng rác giữ nguyên");
+        assert_eq!(k.query_row("SELECT COUNT(*) FROM node WHERE id='muc-h1'", [], |r| r.get::<_, i64>(0)).unwrap(), 1, "mục chứa hình cũng về theo");
+        assert_eq!(fs::read_to_string(moi.join("xu-li-tex/nhap.tex")).unwrap(), "chữ máy mới");
+        let j: serde_json::Value = serde_json::from_slice(&fs::read(moi.join(DS_TEX)).unwrap()).unwrap();
+        let ids: Vec<&str> = j["items"].as_array().unwrap().iter().map(|x| x["id"].as_str().unwrap()).collect();
+        assert_eq!((ids.len(), ids[0], ids[1], j["active"].as_str()), (3, "m1", "b1", Some("m1")));
+        assert!(ids[2].len() <= 40 && ids[2].bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-'), "tên ngăn hợp lệ với texscratch");
+        assert_eq!(fs::read_to_string(moi.join(format!("xu-li-tex/nhap-{}.tex", ids[2]))).unwrap(), "nháp");
+        assert_eq!(bu_thieu(&moi, &p).unwrap(), Bu { nhap: Some("{}".into()), ..Bu::default() }, "lấy lại lần hai không nhân đôi");
+
+        let trong = crate::testutil::dir("saoluu-5").join("may-trong");
+        ghi(&trong, "xu-li-tex/nhap.tex", " \n");
+        assert_eq!(bu_thieu(&trong, &p).unwrap().ban_tex, 2);
+        assert_eq!(fs::read_to_string(trong.join("xu-li-tex/nhap.tex")).unwrap(), "nháp", "bàn nháp chính trắng thì nhận luôn bản cũ");
     }
 
     #[test]
@@ -288,7 +363,7 @@ mod tests {
         ghi(&root, "question-images/a.png", "ảnh mới");
         fs::rename(root.join("exam-library/projects/d2"), root.join("exam-library/trash/d2")).unwrap();
         let r = bu_thieu(&root, Path::new(&b.duong_dan)).unwrap();
-        assert_eq!((r.de, r.anh, r.kho_hinh), (0, 0, false));
+        assert_eq!((r.de, r.anh, r.hinh), (0, 0, 0));
         assert_eq!(fs::read_to_string(root.join("exam-library/projects/d1/main.tex")).unwrap(), "đã sửa");
         assert_eq!(fs::read_to_string(root.join("question-images/a.png")).unwrap(), "ảnh mới");
     }

@@ -4,6 +4,7 @@ import { useApp } from '../app-context';
 import { restoreFrom } from '../lib/dbbackup';
 import { formatBytes } from '../lib/examlib';
 import { chooseFolder } from '../lib/exampdf';
+import { useBank } from '../lib/store';
 import { fillFromFull, findFull, fullBackup, loadFullDir, saveFullDir, type FullCopy } from '../lib/fullbackup';
 import { ConfirmDialog } from './ConfirmDialog';
 import { PathText, SetGroup, SetRow } from './SetRow';
@@ -15,6 +16,7 @@ const when = (c: FullCopy) => new Date(c.so.at * 1000).toLocaleString('vi-VN');
 
 export function FullBackupPanel({ stamp }: { /** đổi khi vừa sao lưu xong ở chỗ khác */ stamp: number }) {
   const { toast } = useApp();
+  const { questions } = useBank();
   const [dir, setDir] = useState(loadFullDir);
   const [last, setLast] = useState<FullCopy | null>(null);
   const [busy, setBusy] = useState('');
@@ -41,12 +43,12 @@ export function FullBackupPanel({ stamp }: { /** đổi khi vừa sao lưu xong 
   };
   const find = async () => {
     const d = await chooseFolder('Chọn thư mục có bản sao lưu trọn bộ');
-    if (d) await run('tim', async () => { setBank(false); setPick(await findFull(d)); });
+    if (d) await run('tim', async () => { const c = await findFull(d); setBank(!questions.length && c.so.cau > 0); setPick(c); });
   };
   const restore = (c: FullCopy) => run('lay', async () => {
     const r = await fillFromFull(c.duongDan);
     setPick(null);
-    const got = [r.de && `${nf(r.de)} đề`, r.docDe && `${nf(r.docDe)} đề đang đọc`, r.anh && `${nf(r.anh)} ảnh câu`, r.khoHinh && 'Kho hình', r.banNhap && `${nf(r.banNhap)} bản nháp`].filter(Boolean).join(', ');
+    const got = [r.de && `${nf(r.de)} đề`, r.docDe && `${nf(r.docDe)} đề đang đọc`, r.anh && `${nf(r.anh)} ảnh câu`, r.hinh && `${nf(r.hinh)} hình trong Kho hình`, r.banNhap + r.banTex && `${nf(r.banNhap + r.banTex)} bản nháp`].filter(Boolean).join(', ');
     toast(got ? `Đã lấy lại: ${got}.` : 'Máy này không thiếu gì so với bản sao lưu.');
     if (bank) await restoreFrom({ path: `${c.duongDan}\\hedu.db` }); // tự chụp điểm khôi phục trước, xong thì tải lại
   });
@@ -66,7 +68,7 @@ export function FullBackupPanel({ stamp }: { /** đổi khi vừa sao lưu xong 
       {pick && (
         <ConfirmDialog title="Lấy lại từ bản sao lưu trọn bộ" confirmLabel={bank ? 'Lấy lại và thay ngân hàng câu' : 'Lấy lại phần thiếu'} busy={busy === 'lay'} onCancel={() => { setPick(null); setErr(''); }} onConfirm={() => void restore(pick)}>
           <p>Bản lúc <b>{when(pick)}</b>: {what(pick)}.</p>
-          <p>HEdu thêm đề, ảnh, Kho hình, đề đang đọc và bản nháp mà máy này chưa có.</p>
+          <p>HEdu thêm đề, ảnh, hình trong Kho hình, đề đang đọc và bản nháp mà máy này chưa có. Thứ đang có trên máy giữ nguyên.</p>
           <label className="vc-ck"><input type="checkbox" checked={bank} disabled={!!busy} onChange={(e) => setBank(e.target.checked)} />Thay cả ngân hàng câu hiện tại bằng {nf(pick.so.cau)} câu trong bản này (HEdu tạo điểm khôi phục trước)</label>
           {err && <p className="aid-bad" role="alert">{err}</p>}
         </ConfirmDialog>
