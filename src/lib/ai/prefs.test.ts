@@ -28,6 +28,7 @@ localStorage.removeItem('hedu.ai.promodel'); localStorage.removeItem('hedu.ai.mo
 localStorage.setItem('hedu.ai.model', 'gemini-3.7-flash');
 ok(loadAiPrefs().model === DEFAULT_MODEL, 'gemini-3.7-flash (Google đã bỏ) → mặc định');
 localStorage.removeItem('hedu.ai.model');
+ok(thinkingFor('gemini-helium') === 'low', 'Helium: chưa rõ có mức minimal nên dùng low');
 ok(thinkingFor('gemini-4-hydrogen') === 'low', 'Gemini 4: mức suy nghĩ thấp nhất là low');
 ok(AI_MODELS.every((m) => validModelId(m.id)) && AI_MODELS.some((m) => m.id === DEFAULT_PRO_MODEL), 'danh sách model hợp lệ, có model Pro mặc định');
 

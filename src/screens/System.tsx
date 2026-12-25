@@ -3,6 +3,7 @@
 import { LookPanel } from '../components/LookPanel';
 import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../app-context';
+import { FullBackupPanel } from '../components/FullBackupPanel';
 import { dataSig, FREQ_LABEL, loadPrefs, runAutoBackup, savePrefs, type BackupFreq } from '../lib/autobackup';
 import { examList } from '../lib/examlib';
 import { getState } from '../lib/store';
@@ -31,7 +32,7 @@ import { ensureRestorePoint, isSqlite } from '../lib/dbbackup';
 import { aiKeyStatus } from '../lib/ai/client';
 import { initProfiles } from '../lib/ai/profiles';
 import { loadAiPrefs } from '../lib/ai/prefs';
-import { PANES, paneLabel, searchSettings, takePane, type PaneId } from '../lib/settingsnav';
+import { PANES, paneLabel, searchSettings, takeBlock, takePane, type PaneId } from '../lib/settingsnav';
 import { useUpdates } from '../update-context';
 
 function readFile(file: File): Promise<string> {
@@ -143,8 +144,9 @@ export function SystemScreen() {
   /** số cấu hình AI đã có khoá / đang dùng (null = chưa rõ) */
   const [aiInfo, setAiInfo] = useState<{ saved: number; total: number; active: string | null } | null>(null);
   const found = searchSettings(q);
-  // mở thẳng mục sao lưu chỉ có từ nút “Nhập gần đây” ở màn Nhập đề ⇒ tới luôn Nhật ký nhập
-  const jump = useRef<string | null>(pane === 'backup' ? 'Nhật ký nhập' : null);
+  // màn khác mở thẳng một khung (Nhật ký nhập, Sao lưu trọn bộ) thì cuộn tới khung đó
+  const [block] = useState(takeBlock);
+  const jump = useRef<string | null>(block);
   useEffect(() => {
     if (!desktop) return;
     void initProfiles().then(async (st) => {
@@ -362,6 +364,7 @@ export function SystemScreen() {
             </div>
           </section>
         )}
+        {isSqlite() && <FullBackupPanel stamp={autoPrefs.last} />}
         {isSqlite() && <SqlitePanel stamp={(autoPrefs.last ?? 0) + received} />}
         <section className="panel" aria-label="Sao lưu trước cập nhật">
           <h2>Sao lưu trước cập nhật</h2>

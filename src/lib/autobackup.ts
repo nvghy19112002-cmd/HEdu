@@ -3,6 +3,7 @@
 // Mỗi loại bản sao lưu giữ tối đa 5 bản (do Rust quản lý), nên không đầy ổ đĩa.
 import { examBackupCreate } from './examlib';
 import { ensureRestorePoint } from './dbbackup';
+import { fullBackup, loadFullDir } from './fullbackup';
 
 export type BackupFreq = 'off' | 'daily' | 'weekly';
 export interface BackupPrefs { freq: BackupFreq; /** thời điểm sao lưu tự động gần nhất (ms), 0 = chưa */ last: number; /** dấu dữ liệu lúc đó */ sig: string }
@@ -37,7 +38,13 @@ export interface AutoResult { ran: boolean; message: string }
 export async function runAutoBackup(sig: string, now: number, force = false): Promise<AutoResult> {
   const p = loadPrefs();
   if (!force && !isDue(p, now)) return { ran: false, message: '' };
-  if (!force && p.sig === sig) { savePrefs({ ...p, last: now }); return { ran: false, message: '' }; } // không có gì mới: dời hạn
+  // Bản trọn bộ tự so thay đổi (gồm cả Kho hình, ảnh, Đọc đề mà `sig` không biết) nên chạy trước bước so `sig`.
+  let full = '';
+  if (loadFullDir()) {
+    try { if (await fullBackup(force)) full = ' Đã chép bản trọn bộ ra thư mục sao lưu.'; }
+    catch (e) { full = ` Chưa chép được bản trọn bộ (${e instanceof Error ? e.message : String(e)}).`; }
+  }
+  if (!force && p.sig === sig) { savePrefs({ ...p, last: now }); return { ran: !!full, message: full.trim() }; } // ngân hàng và đề không đổi: dời hạn
   const parts: string[] = [];
   try {
     const rp = await ensureRestorePoint('tu-dong');
@@ -47,5 +54,5 @@ export async function runAutoBackup(sig: string, now: number, force = false): Pr
   try { await examBackupCreate(); parts.push('bản sao lưu thư viện đề'); } catch (e) { okExam = false; parts.push(`thư viện đề: ${e instanceof Error ? e.message : String(e)}`); }
   const failed = parts.some((x) => /:/.test(x));
   if (!failed || okExam) savePrefs({ ...p, last: now, sig });
-  return { ran: true, message: failed ? `Sao lưu tự động chưa trọn vẹn (${parts.join('; ')}).` : `Đã sao lưu tự động: ${parts.join(', ')}.` };
+  return { ran: true, message: (failed ? `Sao lưu tự động chưa trọn vẹn (${parts.join('; ')}).` : `Đã sao lưu tự động: ${parts.join(', ')}.`) + full };
 }

@@ -1085,7 +1085,7 @@ export function ImportScreen() {
             <PackagePanel src={multi ? rows.length ? allSources.filter((_, k) => !skip.has(k)).map((x) => x.text).join('\n') : '' : text250} blocks={blocks} activeFilter={pkgFilter?.key ?? null} onFilter={(r, key) => setPkgFilter(r ? { rows: r, key } : null)} />
           </>}
           <section>
-            <div className="nd-h-row"><h2 className="nd-h">Nhập gần đây</h2><button type="button" className="btn btn-sm nd-quiet" onClick={() => { requestPane('backup'); go({ screen: 'system' }); }} title="Cài đặt › Sao lưu › Nhật ký nhập">Lịch sử nhập</button></div>
+            <div className="nd-h-row"><h2 className="nd-h">Nhập gần đây</h2><button type="button" className="btn btn-sm nd-quiet" onClick={() => { requestPane('backup', 'Nhật ký nhập'); go({ screen: 'system' }); }} title="Cài đặt › Sao lưu › Nhật ký nhập">Lịch sử nhập</button></div>
             {recent.length ? <ul className="nd-recent">{recent.map((x) => <li key={x.at}><b>{autoName(x.name) ? `${x.imported} câu` : x.name || 'Không đặt tên'}</b><small>{autoName(x.name) ? '' : `${x.imported} câu, `}{whenText(x.at)}</small></li>)}</ul> : <p className="sys-hint">Chưa có lần nhập nào.</p>}
           </section>
         </aside>

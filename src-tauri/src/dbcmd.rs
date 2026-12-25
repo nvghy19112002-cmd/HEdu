@@ -5,6 +5,7 @@
 //! Dữ liệu cũ `data\hedu.json` KHÔNG bị đổi hay xoá; chỉ chuyển khi người dùng bấm xác nhận.
 
 use crate::db::{Batch, Db, DbError};
+use crate::saoluu;
 use crate::dbbackup;
 use crate::jsonmig::{self, SourceFiles};
 use serde::Serialize;
@@ -292,6 +293,41 @@ pub struct SnapshotOut {
     questions: i64,
     bytes: u64,
     sha256: String,
+}
+
+// ---------------- sao lưu trọn bộ (saoluu.rs) ----------------
+
+async fn nen<T: Send + 'static>(f: impl FnOnce() -> Result<T, String> + Send + 'static) -> Result<T, String> {
+    tauri::async_runtime::spawn_blocking(f).await.map_err(|e| e.to_string())?
+}
+
+/// Sao lưu trọn bộ vào thư mục đã chọn. Trả `null` khi không có gì đổi so với bản mới nhất (và không `ep`).
+#[tauri::command]
+pub async fn tron_bo_tao(app: AppHandle, path: String, nhap: String, ep: bool) -> Result<Option<saoluu::Ban>, String> {
+    let (root, ver) = (root_of(&app)?, app_version(&app));
+    nen(move || {
+        let chup = |p: &Path| {
+            let st = app.state::<DbState>();
+            let g = st.0.lock().map_err(|_| "khóa dữ liệu bị lỗi".to_string())?;
+            let db = g.as_ref().ok_or_else(|| "Chưa mở nguồn dữ liệu SQLite.".to_string())?;
+            dbbackup::snapshot_verified(db, p, "tron-bo", "tu-dong", &ver).map_err(|e| e.to_string())
+        };
+        saoluu::tao(&root, chup, Path::new(&path), &nhap, &ver, crate::db::now_secs(), ep)
+    })
+    .await
+}
+
+/// Bản trọn bộ mới nhất trong thư mục (nhận cả thư mục của chính một bản).
+#[tauri::command]
+pub async fn tron_bo_tim(path: String) -> Result<saoluu::Ban, String> {
+    nen(move || saoluu::tim_ban(Path::new(&path))).await
+}
+
+/// Thêm lại những thứ máy này đang thiếu; không ghi đè gì.
+#[tauri::command]
+pub async fn tron_bo_bu(app: AppHandle, path: String) -> Result<saoluu::Bu, String> {
+    let root = root_of(&app)?;
+    nen(move || saoluu::bu_thieu(&root, Path::new(&path))).await
 }
 
 /// Lưu một bản chụp .db (đã kiểm tra) vào đường dẫn người dùng chọn.
