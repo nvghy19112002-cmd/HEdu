@@ -9,7 +9,7 @@ export const AI_MODELS: readonly AiModelChoice[] = [
   // Tra trang models/deprecations của Google ngày 23/11/2026, trang giá ngày 25/12/2026. Google hay đổi tên: cập nhật danh sách + RETIRED cùng lúc.
   { id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash', note: 'Mặc định — có gói miễn phí; giờ cao điểm hay báo "quá tải", thử lại sau ít phút' },
   { id: 'gemini-3.6-flash', label: 'Gemini 3.6 Flash', note: 'Nhanh — có gói miễn phí; dùng khi 3.8 Flash quá tải' },
-  { id: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen', note: 'Thế hệ 4, suy luận tốt — có gói miễn phí; hợp cho câu khó, trang nhiều hình' },
+  { id: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen', note: 'Mặc định của Đọc đề — có gói miễn phí; suy luận tốt, hợp cho câu khó, trang nhiều hình' },
   { id: 'gemini-helium', label: 'Gemini Helium', note: 'Mới — có gói miễn phí; HEdu chưa đo trên đề thật' },
   { id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite', note: 'Rẻ, rất nhanh — có gói miễn phí; ứng viên cho Gán ID, chưa đo trên bộ nhãn chuẩn' },
   { id: 'gemini-3.1-pro-preview', label: 'Gemini 3.1 Pro (xem trước)', note: 'Pro — KHÔNG có gói miễn phí, cần tài khoản trả phí' },
@@ -28,6 +28,8 @@ export function thinkingFor(model: string): ThinkingLevel | undefined {
 export const DEFAULT_MODEL = 'gemini-3.8-flash';
 /** model cho câu khó: Gemini 4 Hydrogen vì có gói miễn phí (3.1 Pro chỉ dùng được khi trả phí) */
 export const DEFAULT_PRO_MODEL = 'gemini-4-hydrogen';
+/** Model đọc chữ của dự án Đọc đề mới. Đo thật 26/12/2026 trên 21 câu: 4 Hydrogen đúng 20; 3.6 và 3.8 Flash bị Google chặn (RECITATION). */
+export const DOC_DE_MODEL = 'gemini-4-hydrogen';
 
 /** Model Google đã ngừng (01/12/2026 tự chuyển sang model khác): máy nào còn lưu thì quay về mặc định. */
 const RETIRED = new Set(['gemini-2.5-pro', 'gemini-2.5-flash', 'gemini-3.7-flash', 'gemini-3.5-flash', 'gemini-3-pro-preview', 'gemini-3.1-flash-lite-preview', 'gemini-2.0-flash', 'gemini-2.0-flash-lite']);
