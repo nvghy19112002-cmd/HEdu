@@ -1,7 +1,7 @@
 // Ma trận theo TỪNG CÂU (kiểu TIAD) cho màn Tạo đề — hàm thuần, có kiểm thử.
 // Mỗi câu của đề là một dòng ma trận số câu = 1 (một "ô câu"): Câu 1 … Câu N của từng phần, mỗi ô có phạm vi (lớp/chương/bài/dạng),
 // loại câu, mức độ và (nếu giáo viên tự chọn) đúng một câu đã khóa. Nhờ vậy vẫn dùng nguyên bộ phân bổ, khóa câu, mẫu ma trận, xuất đề.
-import { partOf, type PartKey, type Row } from './examgen';
+import { partOf, type Alloc, type PartKey, type Policy, type Row } from './examgen';
 import { cellId } from './examgrid';
 import type { Level, QType } from './types';
 
@@ -134,3 +134,48 @@ export function levelStats(levels: readonly (Level | 'any' | null | undefined)[]
   return s;
 }
 export const difficultyLabel = (d: number): string => (d < 2.5 ? 'Dễ' : d < 4.5 ? 'Vừa sức' : d < 6.5 ? 'Khá khó' : 'Khó');
+
+// ---------- thiếu câu: thiếu loại nào, vì sao, mở rộng nguồn có giúp không ----------
+/** Các ô cùng loại, mức, phạm vi đang thiếu câu. */
+export interface Shortage {
+  /** mọi ô của nhóm và các ô chưa có câu */
+  rows: Row[]; empty: Row[];
+  /** số câu còn thiếu */
+  lack: number;
+  /** số câu trong nguồn đang chọn khớp nhóm này */
+  stock: number;
+  /** số câu khớp nhưng bị loại vì đã dùng ở đề khác */
+  avoided: number;
+}
+const lackOf = (rows: readonly Row[], a: Alloc): number => rows.reduce((n, r) => n + (a.deficit[r.id] ?? 0), 0);
+
+/** Gom các ô thiếu câu theo loại, mức, phạm vi. Ô có phạm vi hỏng (cờ) báo riêng nên không tính ở đây. */
+export function shortages(rows: readonly Row[], a: Alloc): Shortage[] {
+  const groups = new Map<string, Row[]>();
+  for (const r of rows) {
+    if (r.flag) continue;
+    const k = [r.type, r.level, r.scope.kind, r.scope.id].join('|');
+    groups.set(k, [...(groups.get(k) ?? []), r]);
+  }
+  return [...groups.values()].map((g) => ({ rows: g, empty: g.filter((r) => a.deficit[r.id] > 0), lack: lackOf(g, a), stock: a.pool[g[0].id] ?? 0, avoided: a.avoided[g[0].id] ?? 0 })).filter((s) => s.lack > 0);
+}
+
+/** Lý do thiếu, nói theo số câu thật của đúng nhóm đó (không theo cỡ cả kho). `skipped` = số câu khớp mà giáo viên đã bấm đổi đi. */
+export function whyShort(s: Shortage, skipped = 0): string {
+  if (s.stock === 0 && skipped > 0) return `${skipped} câu phù hợp còn lại đều đã bị bạn đổi đi`;
+  if (s.stock === 0) return s.avoided > 0 ? `cả ${s.avoided} câu phù hợp đều đã dùng ở đề khác` : 'nguồn đang chọn không có câu nào';
+  if (s.stock < s.rows.length) return `nguồn đang chọn chỉ có ${s.stock} câu, cần ${s.rows.length}`;
+  return `cả ${s.stock} câu phù hợp đã nằm ở ô khác`;
+}
+
+const WIDER: readonly Policy[] = ['xac-minh', 'duyet', 'tat-ca'];
+/** Nguồn rộng hơn bù được nhiều câu thiếu nhất (hẹp nhất nếu bằng nhau); null khi mở rộng không giúp gì. Tính bằng chính bộ bốc câu nên không hứa sai. */
+export function widerSource(rows: readonly Row[], policy: Policy, now: Alloc, run: (p: Policy) => Alloc): { policy: Policy; gain: number } | null {
+  let best: { policy: Policy; gain: number } | null = null;
+  const lack = lackOf(rows, now);
+  if (lack > 0) for (const p of WIDER.slice(WIDER.indexOf(policy) + 1)) {
+    const gain = lack - lackOf(rows, run(p));
+    if (gain > (best?.gain ?? 0)) best = { policy: p, gain };
+  }
+  return best;
+}

@@ -1,6 +1,6 @@
 // Ma trận theo từng câu: tách dòng, đặt cấu trúc đề, sửa hàng loạt, lưới nhập nhanh, thống kê độ khó; đi đúng qua bộ phân bổ.
-import { allocate, type EffLike, type Row } from './examgen';
-import { applyForm, difficultyLabel, expandRows, formOf, FORM_THPT, gridCounts, levelStats, moveSlot, partSlots, patchSlots, setGridCell, setPartCount } from './examslots';
+import { allocate, type EffLike, type Policy, type Row } from './examgen';
+import { applyForm, difficultyLabel, expandRows, formOf, FORM_THPT, gridCounts, levelStats, moveSlot, partSlots, patchSlots, setGridCell, setPartCount, shortages, whyShort, widerSource } from './examslots';
 import { cellId } from './examgrid';
 import type { Level, QType, Question } from './types';
 
@@ -74,5 +74,34 @@ console.log('Ma trận theo từng câu');
   ok(s.difficulty === 4 && difficultyLabel(s.difficulty) === 'Vừa sức', 'độ khó thang 0–10');
   ok(levelStats([]).difficulty === 0 && levelStats(['VDC']).difficulty === 10 && levelStats(['NB']).difficulty === 0, 'biên độ khó');
 }
+console.log('Thiếu câu: đúng loại, đúng nguyên nhân');
+{
+  const rows = applyForm([], FORM_THPT, G, nid).rows;
+  const run = (bank: Question[], avoid?: Set<string>) => (policy: Policy) => allocate(bank, rows, { policy, eff, seed: 1, avoid });
+  const tn = (['NB', 'TH', 'VD'] as Level[]).flatMap((l) => Array.from({ length: 50 }, () => mk('f1', 'tn', l)));
+  const draft = (q: Question): Question => ({ ...q, review: undefined });
+  const a = run(tn)('duyet');
+  const s = shortages(rows, a);
+  ok(s.length === 2 && s[0].rows[0].type === 'ds' && s[0].lack === 4 && s[1].rows[0].type === 'tln' && s[1].lack === 6, 'kho 150 câu trắc nghiệm ⇒ báo thiếu 4 Đúng/Sai và 6 Trả lời ngắn, không báo trắc nghiệm');
+  ok(whyShort(s[0]) === 'nguồn đang chọn không có câu nào', 'nguyên nhân tính theo đúng loại, không theo cỡ kho');
+  ok(widerSource(rows, 'duyet', a, run(tn)) === null, 'mở rộng nguồn không thêm được câu ⇒ không mời');
+  ok(widerSource(rows, 'duyet', a, run([...tn, draft(mk('f1', 'tn', 'NB'))])) === null, 'câu chưa duyệt chỉ có ở loại đã đủ ⇒ không mời');
+  const mix = [...tn, mk('f1', 'ds', 'NB'), draft(mk('f1', 'ds', 'NB')), draft(mk('f1', 'ds', 'TH')), draft(mk('f1', 'tln', 'NB'))];
+  const b = run(mix)('duyet');
+  const w = widerSource(rows, 'duyet', b, run(mix));
+  ok(shortages(rows, b)[0].lack === 3 && whyShort(shortages(rows, b)[0]) === 'nguồn đang chọn chỉ có 1 câu, cần 4', 'có 1 câu Đúng/Sai đã duyệt ⇒ thiếu 3, nói rõ có 1 cần 4');
+  ok(w?.policy === 'tat-ca' && w.gain === 3, 'câu chưa duyệt bù được đúng 3 câu ⇒ mời với đúng số 3');
+  ok(widerSource(rows, 'xac-minh', run(tn)('xac-minh'), run(tn))?.policy === 'duyet', 'hai nguồn bù như nhau ⇒ chọn nguồn hẹp hơn');
+  ok(widerSource(rows, 'tat-ca', b, run(mix)) === null, 'đang lấy mọi câu ⇒ không còn nguồn rộng hơn');
+  const used = Array.from({ length: 4 }, () => mk('f1', 'ds', 'NB'));
+  const u = shortages(rows, run([...tn, ...used], new Set(used.map((q) => q.uid)))('duyet'))[0];
+  ok(u.avoided === 4 && whyShort(u) === 'cả 4 câu phù hợp đều đã dùng ở đề khác', 'thiếu do tránh câu đã dùng ⇒ nói đúng');
+  ok(whyShort(s[0], 2) === '2 câu phù hợp còn lại đều đã bị bạn đổi đi', 'thiếu vì giáo viên đã đổi hết câu ⇒ nói đúng');
+  const two: Row[] = [{ id: 'x', scope: G, type: 'tn', level: 'any', count: 1 }, { id: 'y', scope: { kind: 'form', id: 'f1' }, type: 'tn', level: 'NB', count: 1 }];
+  const t = shortages(two, allocate([tn[0]], two, { policy: 'duyet', eff, seed: 1 }));
+  ok(t.length === 1 && t[0].rows[0].id === 'x' && whyShort(t[0]) === 'cả 1 câu phù hợp đã nằm ở ô khác', 'hai ô tranh một câu ⇒ nói câu đã nằm ở ô khác');
+  ok(shortages([{ ...two[0], flag: 'mat' }], allocate([], [{ ...two[0], flag: 'mat' }], { policy: 'duyet', eff, seed: 1 })).length === 0, 'ô có phạm vi hỏng không lẫn vào thiếu câu');
+}
+
 if (fail) { console.log(`\n${fail} kiểm thử examslots lỗi`); process.exit(1); }
 console.log('examslots: đạt hết.');

@@ -1,19 +1,29 @@
 // Ma trận đề theo TỪNG CÂU (kiểu TIAD): mỗi phần là bảng Câu 1…N; mỗi câu chọn Dạng bài (lớp → chương → bài → dạng), mức độ,
 // xem số câu trong kho và câu đang được chọn. Hai cách lấy câu: Ngẫu nhiên (máy chọn, khóa được từng câu) hoặc Tự chọn (giáo viên chọn
-// từng câu). Số câu mỗi phần đặt ngay trên các ô (mặc định 12/4/6/0). Chọn nhiều câu để đặt Dạng bài/mức độ một lần.
+// từng câu). Số câu mỗi phần đặt ở thẻ tóm tắt phía trên (mặc định 12/4/6/0). Phạm vi chung của cả phần ghi một lần ở đầu phần;
+// hàng nào khác phạm vi chung mới ghi riêng. Chọn nhiều câu để đặt Dạng bài/mức độ một lần.
 // Mọi câu vẫn là dòng ma trận số câu = 1 nên đi qua đúng bộ phân bổ, khóa câu, mẫu ma trận và xuất đề (examslots.ts).
 import { memo, useEffect, useMemo, useState } from 'react';
 import { IcAlert, IcDice, IcLock, IcUnlock, IcX } from './Icons';
-import { chapters as chaptersOf, grades } from '../lib/curriculum';
+import { Stem } from './ExamSlots';
+import { chapters as chaptersOf, grades, place } from '../lib/curriculum';
 import { nodeKey } from '../lib/banktree';
-import { fmtScore, PART_NAME, PARTS, partOf, type PartKey, type Row, type Scoring } from '../lib/examgen';
+import { fmtScore, PART_NAME, PARTS, type PartKey, type Row, type Scoring } from '../lib/examgen';
 import { scopeParts } from '../lib/examdraft';
-import { difficultyLabel, formOf, FORM_THPT, MAX_PER_PART, partSlots, type LevelStats } from '../lib/examslots';
+import { FORM_THPT, partSlots } from '../lib/examslots';
+import { shortName } from '../lib/taxonomy';
 import { stemSnippet } from '../lib/snippet';
 import { LEVELS, LEVEL_LABEL, type Level, type Question, type Taxonomy } from '../lib/types';
 
 export type PickMode = 'random' | 'manual';
-const LV_SHORT: Record<Level | 'any', string> = { NB: 'NB', TH: 'TH', VD: 'VD', VDC: 'VDC', any: 'Mọi mức' };
+const scopeKey = (r: Row) => `${r.scope.kind}|${r.scope.id}`;
+/** Phạm vi được nhiều câu của phần dùng nhất (từ 2 câu trở lên). */
+const commonScope = (rs: readonly Row[]): string | null => {
+  const n = new Map<string, number>();
+  for (const r of rs) if (!r.flag) n.set(scopeKey(r), (n.get(scopeKey(r)) ?? 0) + 1);
+  const top = [...n].sort((a, b) => b[1] - a[1])[0];
+  return top && top[1] > 1 ? top[0] : null;
+};
 const snip = stemSnippet;
 const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').toLowerCase();
 
@@ -44,21 +54,6 @@ export function ScopePicker({ tax, stock, defaultGrade, initial, title, onPick, 
   );
 }
 
-/** Số câu một phần: −/+ hoặc gõ số rồi Enter/rời ô (không áp dụng giữa lúc gõ, tránh xóa nhầm ô). */
-function PartCount({ label, value, onSet }: { label: string; value: number; onSet(n: number): void }) {
-  const [txt, setTxt] = useState<string | null>(null);
-  const commit = () => { if (txt === null) return; const n = Math.max(0, Math.min(MAX_PER_PART, Math.round(Number(txt)) || 0)); setTxt(null); if (n !== value) onSet(n); };
-  return (
-    <span className="sm-n"><span>{label}</span>
-      <span className="stepper">
-        <button type="button" aria-label={`Bớt một câu ${label}`} disabled={value <= 0} onClick={() => onSet(value - 1)}>−</button>
-        <input className="sm-n-in" type="number" min={0} max={MAX_PER_PART} aria-label={`Số câu ${label}`} value={txt ?? String(value)} onChange={(e) => setTxt(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === 'Enter') commit(); if (e.key === 'Escape') setTxt(null); }} />
-        <button type="button" aria-label={`Thêm một câu ${label}`} disabled={value >= MAX_PER_PART} onClick={() => onSet(value + 1)}>+</button>
-      </span>
-    </span>
-  );
-}
-
 interface Props {
   rows: readonly Row[];
   tax: Taxonomy;
@@ -73,7 +68,6 @@ interface Props {
   candidatesOf(r: Row): Question[];
   /** số câu phù hợp theo từng mục (Lớp/Chương/Bài/Dạng), cho các ô đang đặt Dạng bài */
   treeStock(rows: readonly Row[]): { counts: ReadonlyMap<string, number>; total: number };
-  onMode(m: PickMode): void;
   /** sửa danh sách ô; `removed` = id ô bị bỏ/đổi yêu cầu (gỡ câu khóa) */
   onForm(f: Record<PartKey, number>): void;
   onPatch(ids: ReadonlySet<string>, patch: Partial<Pick<Row, 'scope' | 'level'>>): void;
@@ -88,11 +82,11 @@ interface Props {
 export const SlotMatrix = memo(function SlotMatrix(p: Props) {
   const { rows, tax, defaultGrade, scoring, mode, picks, locked, byUid } = p;
   const [sel, setSel] = useState<Set<string>>(() => new Set());
-  const [scopeFor, setScopeFor] = useState<string | 'bulk' | null>(null);
+  /** đang chọn phạm vi cho: id một ô, 'bulk' (các câu đã chọn) hoặc tên phần (p1…p4) */
+  const [scopeFor, setScopeFor] = useState<string | null>(null);
   const [chooseFor, setChooseFor] = useState<string | null>(null);
   const [needle, setNeedle] = useState('');
-  const form = formOf(rows);
-  // ma trận mới (đang trống): đặt sẵn cấu trúc THPT 2025 = 12 / 4 / 6 / 0; giáo viên chỉnh số câu từng phần ngay trên các ô +/−
+  // ma trận mới (đang trống): đặt sẵn cấu trúc THPT 2025 = 12 / 4 / 6 / 0; giáo viên chỉnh số câu từng phần ở thẻ tóm tắt
   useEffect(() => { if (rows.length === 0) p.onForm(FORM_THPT); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
   const ids = useMemo(() => new Set(rows.map((r) => r.id)), [rows]);
   const selN = [...sel].filter((x) => ids.has(x)).length;
@@ -112,69 +106,73 @@ export const SlotMatrix = memo(function SlotMatrix(p: Props) {
     return sp ? { main: sp.main, path: sp.path.join(' › ') } : { main: r.label ? `${r.label}` : 'Mục không còn trong cây', path: '' };
   };
 
-  const slotRow = (r: Row, i: number) => {
+  const slotRow = (r: Row, i: number, common: string | null) => {
     const uid = picks[r.id]?.[0];
     const q = uid ? byUid.get(uid) : undefined;
     const isLocked = !!locked[r.id]?.length;
     const stock = p.stockOf(r);
     const sn = scopeName(r);
     const on = sel.has(r.id);
+    const full = `${sn.path ? sn.path + ' › ' : ''}${sn.main}`;
+    const les = q && place(q.lessonId)?.lesson;
+    // cùng phạm vi chung của phần: ghi bài của câu đang chọn thay vì lặp lại tên phạm vi
+    const same = !r.flag && scopeKey(r) === common;
+    const choose = () => { setChooseFor(chooseFor === r.id ? null : r.id); setNeedle(''); };
     return (
-      <div key={r.id} className={`sm-row${on ? ' is-sel' : ''}${r.flag ? ' flagged' : ''}${!q ? ' is-empty' : ''}`} role="row">
-        <span className="sm-c sm-chk" role="cell"><input type="checkbox" checked={on} aria-label={`Chọn câu ${i + 1}`} onChange={() => toggle(r.id)} /></span>
-        <span className="sm-c sm-no" role="cell">Câu {i + 1}</span>
-        <span className="sm-c sm-scope" role="cell">
-          <button type="button" className="sm-scope-btn" title={`${sn.path ? sn.path + ' › ' : ''}${sn.main} — bấm để đổi Dạng bài`} onClick={() => setScopeFor(scopeFor === r.id ? null : r.id)}>
-            <b>{sn.main}</b>{sn.path && <small>{sn.path}</small>}
-          </button>
-          {r.flag && <span className="te-flag warn" title="Mục của câu này đã bị xóa hoặc đổi vị trí trong cây. Hãy chọn lại Dạng bài; chưa xuất được đề khi còn câu này.">{r.flag === 'mat' ? 'không còn trong cây' : 'đã đổi vị trí'}</span>}
-        </span>
-        <span className="sm-c sm-lv" role="cell">
-          <select className={`sel lv-${r.level}`} aria-label={`Mức độ câu ${i + 1}`} value={r.level} onChange={(e) => p.onPatch(new Set([r.id]), { level: e.target.value as Level | 'any' })}>
-            {LEVELS.map((l) => <option key={l} value={l}>{LEVEL_LABEL[l]}</option>)}<option value="any">Mọi mức</option>
-          </select>
-        </span>
-        <span className={`sm-c sm-stock${stock === 0 ? ' bad' : stock < 3 ? ' low' : ''}`} role="cell" title="Số câu trong kho khớp Dạng bài + loại + mức độ (theo mức lấy câu đang chọn)">{stock}</span>
-        <span className="sm-c sm-q" role="cell">
+      <div key={r.id} data-row={r.id} className={`sd-row lvm-${r.level}${on ? ' is-sel' : ''}${r.flag ? ' flagged' : ''}`} role="row">
+        <span role="cell"><input type="checkbox" checked={on} aria-label={`Chọn câu ${i + 1}`} onChange={() => toggle(r.id)} /></span>
+        <span className="sd-no" role="cell">{i + 1}</span>
+        <span className="sd-q" role="cell">
           {q ? (
-            <button type="button" className="sm-q-btn" title="Bấm để chọn câu khác" onClick={() => { setChooseFor(chooseFor === r.id ? null : r.id); setNeedle(''); }}>
-              {isLocked ? <span className="sm-auto is-lock" title="Câu đã khóa / do bạn chọn">khóa</span> : <span className="sm-auto" title="Máy chọn ngẫu nhiên">máy</span>}
-              <span className="sm-q-lv">{LV_SHORT[q.level]}</span>
-              <span className="sm-q-t">#{q.seq} · {snip(q.latex, 110)}</span>
+            <button type="button" className="sd-q-btn" aria-expanded={chooseFor === r.id} title="Bấm để chọn câu khác" onClick={choose}>
+              <Stem latex={q.latex} />
+              <small>#{q.seq}{r.level === 'any' && <> · {LEVEL_LABEL[q.level]}</>} · {isLocked ? <b>Đã khoá</b> : 'Máy chọn'}</small>
             </button>
           ) : (
-            <button type="button" className="sm-q-btn none" onClick={() => { setChooseFor(chooseFor === r.id ? null : r.id); setNeedle(''); }}>
-              {stock === 0 ? <><IcAlert size={14} />Kho không có câu phù hợp</> : mode === 'manual' ? 'Chưa chọn câu — bấm để chọn' : 'Chưa có câu (thiếu do trùng ô khác)'}
+            <button type="button" className="sd-q-btn none" aria-expanded={chooseFor === r.id} onClick={choose}>
+              <IcAlert size={15} />{stock === 0 ? 'Nguồn đang chọn không có câu phù hợp' : mode === 'manual' ? 'Chưa chọn câu, bấm để chọn' : 'Chưa có câu: các câu phù hợp đã nằm ở ô khác'}
             </button>
           )}
         </span>
-        <span className="sm-c sm-acts" role="cell">
-          {q && (isLocked
-            ? <button type="button" className="ico" title="Bỏ khóa (máy được chọn câu khác)" aria-label="Bỏ khóa" onClick={() => p.onUnlock(r.id)}><IcLock /></button>
-            : <button type="button" className="ico" title="Khóa câu này" aria-label="Khóa" onClick={() => p.onLock(r.id, q.uid)}><IcUnlock /></button>)}
-          {q && mode === 'random' && <button type="button" className="ico" title="Đổi ngẫu nhiên câu khác" aria-label="Đổi ngẫu nhiên" onClick={() => p.onReroll(q.uid)}><IcDice /></button>}
-          <button type="button" className="ico sm-more" title="Lên" aria-label="Lên" onClick={() => p.onMove(r.id, -1)}>↑</button>
-          <button type="button" className="ico sm-more" title="Xuống" aria-label="Xuống" onClick={() => p.onMove(r.id, 1)}>↓</button>
-          <button type="button" className="ico sm-more sm-del" title="Bỏ câu này khỏi ma trận" aria-label="Bỏ câu" onClick={() => p.onDelete(r.id)}><IcX /></button>
+        <span className="sd-scope" role="cell">
+          <button type="button" className={same ? 'same' : undefined} aria-expanded={scopeFor === r.id} aria-label={`Phạm vi câu ${i + 1}: ${full}. Bấm để đổi`} title={`Lấy từ: ${full}. Bấm để đổi`} onClick={() => setScopeFor(scopeFor === r.id ? null : r.id)}>
+            {same ? <span>{les ? shortName(les.name) : sn.main}</span> : <><b>{sn.main}</b>{sn.path && <small>{sn.path}</small>}</>}
+          </button>
+          {r.flag && <span className="te-flag warn" title="Mục của câu này đã bị xóa hoặc đổi vị trí trong cây. Hãy chọn lại Dạng bài; chưa xuất được đề khi còn câu này.">{r.flag === 'mat' ? 'không còn trong cây' : 'đã đổi vị trí'}</span>}
+        </span>
+        <span className="sd-lv" role="cell">
+          <select className="sel" aria-label={`Mức độ câu ${i + 1}`} value={r.level} onChange={(e) => p.onPatch(new Set([r.id]), { level: e.target.value as Level | 'any' })}>
+            {LEVELS.map((l) => <option key={l} value={l}>{LEVEL_LABEL[l]}</option>)}<option value="any">Mọi mức</option>
+          </select>
+        </span>
+        <span className={`sd-stock${stock === 0 ? ' bad' : stock < 3 ? ' low' : ''}`} role="cell" title="Số câu khớp phạm vi, loại và mức độ trong nguồn đang chọn">{stock.toLocaleString('vi-VN')}</span>
+        <span className="sd-acts" role="cell">
+          {q && <button type="button" className="mk-ico" aria-pressed={isLocked} title={isLocked ? 'Bỏ khoá (máy được chọn câu khác)' : 'Khoá câu này: giữ nguyên khi bốc lại'} aria-label={`Câu ${i + 1}: ${isLocked ? 'bỏ khoá' : 'khoá'}`} onClick={() => (isLocked ? p.onUnlock(r.id) : p.onLock(r.id, q.uid))}>{isLocked ? <IcLock size={16} /> : <IcUnlock size={16} />}</button>}
+          {q && mode === 'random' && <button type="button" className="mk-ico" title="Đổi ngẫu nhiên câu khác" aria-label={`Câu ${i + 1}: đổi ngẫu nhiên`} onClick={() => p.onReroll(q.uid)}><IcDice size={16} /></button>}
+          <span className="sd-more">
+            <button type="button" className="mk-ico" title="Lên" aria-label={`Câu ${i + 1}: đưa lên`} disabled={i === 0} onClick={() => p.onMove(r.id, -1)}>↑</button>
+            <button type="button" className="mk-ico" title="Xuống" aria-label={`Câu ${i + 1}: đưa xuống`} onClick={() => p.onMove(r.id, 1)}>↓</button>
+            <button type="button" className="mk-ico del" title="Bỏ câu này khỏi ma trận" aria-label={`Bỏ câu ${i + 1}`} onClick={() => p.onDelete(r.id)}><IcX size={16} /></button>
+          </span>
         </span>
         {scopeFor === r.id && (
-          <div className="sm-pop">
-            <ScopePicker tax={tax} stock={p.treeStock([r])} defaultGrade={defaultGrade} initial={r.scope} title={`Dạng bài cho Câu ${i + 1}`} onCancel={() => setScopeFor(null)} onPick={(sc) => { p.onPatch(new Set([r.id]), { scope: sc }); setScopeFor(null); }} />
+          <div className="sd-pop">
+            <ScopePicker tax={tax} stock={p.treeStock([r])} defaultGrade={defaultGrade} initial={r.scope} title={`Phạm vi lấy câu ${i + 1}`} onCancel={() => setScopeFor(null)} onPick={(sc) => { p.onPatch(new Set([r.id]), { scope: sc }); setScopeFor(null); }} />
           </div>
         )}
         {chooseFor === r.id && (
-          <div className="sm-pop te-swap" role="region" aria-label="Chọn câu cho ô">
+          <div className="sd-pop te-swap" role="region" aria-label="Chọn câu cho ô">
             <div className="te-swap-h">
-              <b>Chọn câu khác cho Câu {i + 1} · {cands.length} câu phù hợp</b>
-              <input className="inp sm-find" type="search" placeholder="Tìm theo số câu hoặc chữ…" value={needle} onChange={(e) => setNeedle(e.target.value)} autoFocus />
+              <b>Chọn câu khác cho câu {i + 1} · {cands.length} câu phù hợp</b>
+              <input className="inp sd-find" type="search" placeholder="Tìm theo số câu hoặc chữ…" value={needle} onChange={(e) => setNeedle(e.target.value)} autoFocus />
               <button type="button" className="btn btn-sm btn-ghost" onClick={() => setChooseFor(null)}>Đóng</button>
             </div>
-            {cands.length === 0 ? <p className="te-note">Không còn câu nào khác khớp Dạng bài và mức độ của ô này.</p> : (
+            {cands.length === 0 ? <p className="te-note">Không còn câu nào khác khớp phạm vi và mức độ của ô này.</p> : (
               <ul>
                 {cands.slice(0, 60).map((c) => (
-                  <li key={c.uid}><span className="sm-q-lv">{LV_SHORT[c.level]}</span><span className="te-snip">#{c.seq} · {snip(c.latex, 160)}</span><button type="button" className="btn btn-sm" onClick={() => { p.onChoose(r.id, c.uid); setChooseFor(null); }}>Chọn</button></li>
+                  <li key={c.uid}><span className="sd-cand"><Stem latex={c.latex} /><small>#{c.seq} · {LEVEL_LABEL[c.level]}</small></span><button type="button" className="btn btn-sm" onClick={() => { p.onChoose(r.id, c.uid); setChooseFor(null); }}>Chọn</button></li>
                 ))}
-                {cands.length > 60 && <li className="te-note">Còn {cands.length - 60} câu nữa — gõ chữ để tìm.</li>}
+                {cands.length > 60 && <li className="te-note">Còn {cands.length - 60} câu nữa, gõ chữ để tìm.</li>}
               </ul>
             )}
           </div>
@@ -183,38 +181,26 @@ export const SlotMatrix = memo(function SlotMatrix(p: Props) {
     );
   };
 
+  const selIds = () => new Set([...sel].filter((x) => ids.has(x)));
   return (
-    <div className="smx">
-      <div className="sm-bar">
-        <div className="sm-opt"><span>Lấy câu</span>
-          <div className="seg sm" role="group" aria-label="Cách lấy câu">
-            <button type="button" aria-pressed={mode === 'random'} title="Máy chọn ngẫu nhiên câu đúng Dạng bài + mức độ cho từng ô; khóa được câu ưng ý" onClick={() => p.onMode('random')}>Ngẫu nhiên</button>
-            <button type="button" aria-pressed={mode === 'manual'} title="Giáo viên tự chọn câu cho từng ô" onClick={() => p.onMode('manual')}>Tự chọn</button>
-          </div>
-        </div>
-        <div className="sm-form" role="group" aria-label="Số câu mỗi phần">
-            {PARTS.map((pk) => <PartCount key={pk} label={PART_NAME[pk].split(' · ')[1]} value={form[pk]} onSet={(n) => p.onForm({ ...form, [pk]: n })} />)}
-        </div>
-      </div>
-
+    <div className="sd-mx">
       {selN > 0 && (
-        <div className="sm-bulk" role="region" aria-label="Sửa nhiều câu">
+        <div className="sd-bulk" role="region" aria-label="Sửa nhiều câu">
           <b>Đã chọn {selN} câu</b>
-          <button type="button" className="btn btn-sm" onClick={() => setScopeFor(scopeFor === 'bulk' ? null : 'bulk')}>Đặt Dạng bài…</button>
-          <label className="sm-n">Mức độ
-            <select className="sel" value="" onChange={(e) => { if (e.target.value) p.onPatch(new Set([...sel].filter((x) => ids.has(x))), { level: e.target.value as Level | 'any' }); }}>
-              <option value="">— đổi thành —</option>{LEVELS.map((l) => <option key={l} value={l}>{LEVEL_LABEL[l]}</option>)}<option value="any">Mọi mức</option>
-            </select>
-          </label>
+          <button type="button" className="btn btn-sm" aria-expanded={scopeFor === 'bulk'} onClick={() => setScopeFor(scopeFor === 'bulk' ? null : 'bulk')}>Đổi phạm vi…</button>
+          <select className="sel" aria-label="Đổi mức độ các câu đã chọn" value="" onChange={(e) => { if (e.target.value) p.onPatch(selIds(), { level: e.target.value as Level | 'any' }); }}>
+            <option value="">Đổi mức độ…</option>{LEVELS.map((l) => <option key={l} value={l}>{LEVEL_LABEL[l]}</option>)}<option value="any">Mọi mức</option>
+          </select>
           <button type="button" className="btn btn-sm btn-ghost" onClick={() => setSel(new Set())}>Bỏ chọn</button>
-          {scopeFor === 'bulk' && <div className="sm-pop"><ScopePicker tax={tax} stock={p.treeStock(rows.filter((x) => sel.has(x.id)))} defaultGrade={defaultGrade} title={`Dạng bài cho ${selN} câu đã chọn`} onCancel={() => setScopeFor(null)} onPick={(sc) => { p.onPatch(new Set([...sel].filter((x) => ids.has(x))), { scope: sc }); setScopeFor(null); }} /></div>}
+          {scopeFor === 'bulk' && <div className="sd-pop"><ScopePicker tax={tax} stock={p.treeStock(rows.filter((x) => sel.has(x.id)))} defaultGrade={defaultGrade} title={`Phạm vi cho ${selN} câu đã chọn`} onCancel={() => setScopeFor(null)} onPick={(sc) => { p.onPatch(selIds(), { scope: sc }); setScopeFor(null); }} /></div>}
         </div>
       )}
 
       {rows.length === 0 && (
-        <div className="te-empty">
-          <b>Ma trận đang trống.</b>
-          <span>Đặt số câu mỗi phần ở các ô phía trên (mặc định 12 trắc nghiệm · 4 đúng/sai · 6 trả lời ngắn), rồi đặt Dạng bài cho từng câu.</span>
+        <div className="sd-empty">
+          <b>Ma trận đang trống</b>
+          <span>Đặt số câu từng phần ở thẻ phía trên, hoặc bắt đầu bằng cấu trúc đề tốt nghiệp.</span>
+          <button type="button" className="btn" onClick={() => p.onForm(FORM_THPT)}>Đặt 12 trắc nghiệm, 4 đúng/sai, 6 trả lời ngắn</button>
         </div>
       )}
 
@@ -223,57 +209,30 @@ export const SlotMatrix = memo(function SlotMatrix(p: Props) {
         if (!rs.length) return null;
         const allOn = rs.every((r) => sel.has(r.id));
         const got = rs.filter((r) => picks[r.id]?.length).length;
+        const common = commonScope(rs);
+        const shared = rs.filter((r) => !r.flag && scopeKey(r) === common);
         return (
-          <div key={pk} className="sm-part" role="table" aria-label={PART_NAME[pk]}>
-            <div className="sm-part-h">
-              <b>{PART_NAME[pk]}</b>
-              <span>{rs.length} câu · {fmtScore(rs.length * scoring[pk])} điểm</span>
-              <span className={got < rs.length ? 'te-lack' : 'okmark'}>{got}/{rs.length} câu đã có</span>
+          <div key={pk} role="table" aria-label={PART_NAME[pk]}>
+            <div className="sd-ph">
+              <h2>{PART_NAME[pk].replace(' · ', '. ')}</h2>
+              <span>{rs.length} câu, {fmtScore(rs.length * scoring[pk])} điểm{pk === 'p4' && ' (điểm mỗi câu đặt ở bước 3)'}</span>
+              {got < rs.length && <span className="sd-pill bad">Thiếu {rs.length - got}</span>}
+              {shared.length > 0 && <button type="button" className="sd-common" aria-expanded={scopeFor === pk} title={`Đổi phạm vi cho ${shared.length} câu đang lấy từ đây`} onClick={() => setScopeFor(scopeFor === pk ? null : pk)}>Lấy từ <b>{scopeName(shared[0]).main}</b> ▾</button>}
             </div>
-            <div className="sm-row sm-head" role="row">
-              <span className="sm-c sm-chk" role="columnheader"><input type="checkbox" checked={allOn} aria-label={`Chọn cả ${PART_NAME[pk]}`} onChange={(e) => togglePart(pk, e.target.checked)} /></span>
-              <span className="sm-c sm-no" role="columnheader">Câu</span>
-              <span className="sm-c sm-scope" role="columnheader">Dạng bài</span>
-              <span className="sm-c sm-lv" role="columnheader">Mức độ</span>
-              <span className="sm-c sm-stock" role="columnheader" title="Số câu trong kho">Kho</span>
-              <span className="sm-c sm-q" role="columnheader">Câu hỏi</span>
-              <span className="sm-c sm-acts" role="columnheader" />
+            {scopeFor === pk && shared.length > 0 && <div className="sd-pop"><ScopePicker tax={tax} stock={p.treeStock(shared)} defaultGrade={defaultGrade} initial={shared[0].scope} title={`Phạm vi cho ${shared.length} câu của ${PART_NAME[pk]}`} onCancel={() => setScopeFor(null)} onPick={(sc) => { p.onPatch(new Set(shared.map((r) => r.id)), { scope: sc }); setScopeFor(null); }} /></div>}
+            <div className="sd-row sd-th" role="row">
+              <span role="columnheader"><input type="checkbox" checked={allOn} aria-label={`Chọn cả ${PART_NAME[pk]}`} onChange={(e) => togglePart(pk, e.target.checked)} /></span>
+              <span role="columnheader">Câu</span>
+              <span role="columnheader">Nội dung</span>
+              <span role="columnheader">Bài / Dạng</span>
+              <span role="columnheader">Mức độ</span>
+              <span className="sd-stock" role="columnheader" title="Số câu phù hợp trong nguồn đang chọn">Có sẵn</span>
+              <span role="columnheader" aria-label="Thao tác" />
             </div>
-            {rs.map((r, i) => slotRow(r, i))}
+            {rs.map((r, i) => slotRow(r, i, common))}
           </div>
         );
       })}
-      {rows.some((r) => partOf(r.type) === 'p4') && <p className="te-note">Tự luận tính theo điểm tối đa mỗi câu (đặt ở bước Cấu hình &amp; Xuất).</p>}
     </div>
   );
 });
-
-/** Bảng "Thống kê và đánh giá đề": tỉ lệ Nhận biết–Thông hiểu / Vận dụng–Vận dụng cao (vòng tròn), số câu theo mức, độ khó. */
-export function SlotStats({ s, filled, total }: { s: LevelStats; filled: number; total: number }) {
-  const known = s.total - s.unknown;
-  return (
-    <div className="panel sm-stats" aria-label="Thống kê và đánh giá đề">
-      <h2>Thống kê và đánh giá đề</h2>
-      <div className="sm-donut-w">
-        <div className="sm-donut" style={{ background: known ? `conic-gradient(var(--sm-easy) 0 ${s.easyPct}%, var(--sm-hard) ${s.easyPct}% 100%)` : 'var(--line)' }} role="img" aria-label={`Nhận biết–Thông hiểu ${s.easyPct}%, Vận dụng–Vận dụng cao ${s.hardPct}%`}>
-          <span><b>{known ? `${s.easyPct}/${s.hardPct}` : '—'}</b><small>{total} câu</small></span>
-        </div>
-        <ul className="sm-legend">
-          <li><i style={{ background: 'var(--sm-easy)' }} />Nhận biết – Thông hiểu <b>{s.NB + s.TH}</b> ({s.easyPct}%)</li>
-          <li><i style={{ background: 'var(--sm-hard)' }} />Vận dụng – Vận dụng cao <b>{s.VD + s.VDC}</b> ({s.hardPct}%)</li>
-          {s.unknown > 0 && <li className="te-note">{s.unknown} câu chưa rõ mức (ô “Mọi mức” chưa có câu)</li>}
-          <li className="te-note">Tham khảo: đề kiểm tra thường 70/30.</li>
-        </ul>
-      </div>
-      <div className="sm-lvs">
-        {(['NB', 'TH', 'VD', 'VDC'] as const).map((l) => <span key={l} className={`sm-lvb lv-${l}`}><b>{s[l]}</b>{LEVEL_LABEL[l]}</span>)}
-      </div>
-      <div className="sm-diff" aria-label={`Độ khó ${s.difficulty}/10`}>
-        <div className="sm-diff-h"><span>Độ khó đề</span><b>{known ? `${s.difficulty.toLocaleString('vi-VN')}/10 · ${difficultyLabel(s.difficulty)}` : '—'}</b></div>
-        <div className="sm-diff-bar"><i style={{ left: `${s.difficulty * 10}%` }} /></div>
-        <div className="sm-diff-k"><span>Dễ</span><span>Vừa</span><span>Khó</span></div>
-      </div>
-      <p className={filled < total ? 'te-lack' : 'okmark'}>{filled}/{total} câu đã có câu hỏi</p>
-    </div>
-  );
-}

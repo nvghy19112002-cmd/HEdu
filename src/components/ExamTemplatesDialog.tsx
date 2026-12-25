@@ -21,7 +21,6 @@ export function ExamTemplatesDialog({ draft, onApply, onClose, onToast }: {
   const [name, setName] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [pick, setPick] = useState<string | null>(null);
   const [edit, setEdit] = useState<{ id: string; text: string } | null>(null);
   const first = useRef<HTMLInputElement>(null);
   const list = useMemo(() => listTemplates(), [ver]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -47,7 +46,7 @@ export function ExamTemplatesDialog({ draft, onApply, onClose, onToast }: {
   const apply = async (t: Template, mode: ApplyMode) => {
     const has = draft.rows.length > 0;
     const locks = Object.values(draft.locked).flat().length;
-    if (mode === 'replace' && has && !(await ask({ title: `Thay ma trận hiện tại bằng mẫu “${t.name}”?`, ok: 'Thay ma trận', text: `Ma trận hiện tại (${draft.rows.length} dòng${locks ? `, ${locks} câu đã khóa sẽ được bỏ khóa` : ''}) sẽ được thay. Thông tin trường, kì thi được giữ. Sau khi áp dụng bạn có thể bấm “Hoàn tác áp dụng mẫu”.` }))) return;
+    if (mode === 'replace' && has && !(await ask({ title: `Thay ma trận hiện tại bằng mẫu “${t.name}”?`, ok: 'Thay ma trận', text: `Ma trận hiện tại (${draft.rows.length} câu${locks ? `, ${locks} câu đã khóa sẽ được bỏ khóa` : ''}) sẽ được thay. Thông tin trường, kì thi được giữ. Sau khi áp dụng bạn có thể bấm “Hoàn tác áp dụng mẫu”.` }))) return;
     const r = applyTemplate(t, draft, tax, mode, newRowId);
     onApply(r.draft, draft, `Đã ${mode === 'replace' ? 'thay ma trận bằng' : 'thêm vào ma trận'} mẫu “${t.name}” (${r.added} dòng${r.bad ? `, ${r.bad} dòng không còn hợp lệ với cây hiện tại — được giữ để bạn xem lại` : ''}).`);
     onClose();
@@ -60,56 +59,46 @@ export function ExamTemplatesDialog({ draft, onApply, onClose, onToast }: {
   return (
     <>
       <div className="cfm-scrim" onClick={() => { if (!busy) onClose(); }} />
-      <div className="cfm" role="dialog" aria-modal="true" aria-label="Mẫu ma trận đề" style={{ maxWidth: 680 }}>
-        <h3>Mẫu ma trận đề</h3>
+      <div className="cfm sd-tpl" role="dialog" aria-modal="true" aria-label="Kho ma trận">
+        <h3>Kho ma trận</h3>
         <div className="cfm-body">
           {!writable && <p className="te-bad" role="alert">Tệp mẫu hiện không ghi được (không đọc được tệp mẫu hoặc đang khôi phục dữ liệu). HEdu không ghi đè tệp đó. Bạn vẫn xem được các mẫu đã có (nếu đọc được) nhưng chưa tạo/sửa được.</p>}
-          <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flexWrap: 'wrap' }}>
-            <label className="lbl" style={{ flex: '1 1 260px' }}>Lưu ma trận hiện tại thành mẫu ({draft.rows.length} dòng)
+          <div className="sd-tpl-new">
+            <label className="lbl">Lưu ma trận đang soạn ({draft.rows.length} câu) thành mẫu
               <input ref={first} className="inp" type="text" maxLength={80} placeholder="Tên mẫu, vd Giữa kỳ I lớp 12" value={name} disabled={busy} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && name.trim() && draft.rows.length) void save(); }} />
             </label>
-            <button type="button" className="btn btn-dark" disabled={busy || !writable || !name.trim() || draft.rows.length === 0} onClick={() => { void save(); }}>Lưu mẫu</button>
+            <button type="button" className="btn btn-accent" disabled={busy || !writable || !name.trim() || draft.rows.length === 0} onClick={() => { void save(); }}>Lưu mẫu</button>
           </div>
-          <p className="te-note" style={{ marginTop: 6 }}>Mẫu chỉ lưu các dòng ma trận, chính sách lấy câu, điểm, số mã và lựa chọn trộn. Không lưu câu khóa, ngoại lệ, UID câu, thông tin trường hay kỳ thi.</p>
-          {msg && <p className="te-bad" role="alert" style={{ marginTop: 8 }}>{msg}</p>}
+          <p className="te-note">Mẫu giữ ma trận, nguồn câu, thang điểm, số mã và cách trộn. Không giữ câu đã khoá hay thông tin trường, kỳ thi.</p>
+          {msg && <p className="te-bad" role="alert">{msg}</p>}
 
-          <div style={{ marginTop: 14 }}><b>Mẫu đã lưu ({list.length})</b></div>
+          <h4>Mẫu đã lưu ({list.length})</h4>
           {list.length === 0 && <p className="te-note">Chưa có mẫu nào.</p>}
-          <ul style={{ listStyle: 'none', margin: '6px 0 0', padding: 0, display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 340, overflow: 'auto' }}>
+          <ul>
             {list.map((t) => {
               const c = checkCompat(t, tax);
               return (
-                <li key={t.id} className="panel" style={{ padding: 12, gap: 8 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
-                    {edit?.id === t.id ? (
-                      <span style={{ display: 'flex', gap: 6, flex: '1 1 240px' }}>
-                        <input className="inp" type="text" aria-label="Tên mới của mẫu" maxLength={80} value={edit.text} onChange={(e) => setEdit({ id: t.id, text: e.target.value })} />
-                        <button type="button" className="btn btn-sm btn-dark" disabled={busy} onClick={() => { void run(() => renameTemplate(t.id, edit.text), 'Đã đổi tên mẫu.').then((ok) => { if (ok) setEdit(null); }); }}>Lưu tên</button>
-                        <button type="button" className="btn btn-sm btn-ghost" onClick={() => setEdit(null)}>Hủy</button>
-                      </span>
-                    ) : <b style={{ overflowWrap: 'anywhere' }}>{t.name}</b>}
-                    <span className="te-note">{t.rows.length} dòng · {t.codes} mã · cập nhật {dateText(t.updatedAt)}</span>
-                  </div>
-                  <div className="te-note">{POLICY_LABEL[t.policy]}{c.bad > 0 && <span className="te-bad"> · {c.bad} dòng không còn hợp lệ với cây hiện tại ({c.rows.filter((r) => r.state === 'mat').length} đã xóa, {c.rows.filter((r) => r.state === 'doi-vi-tri').length} đổi vị trí)</span>}{c.bad === 0 && c.taxChanged && ' · cây chương trình đã đổi nhưng mọi dòng vẫn hợp lệ'}</div>
-                  {pick === t.id ? (
-                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }} role="group" aria-label="Cách áp dụng mẫu">
-                      <button type="button" className="btn btn-sm btn-dark" disabled={busy} onClick={() => apply(t, 'replace')}>Thay ma trận hiện tại</button>
-                      <button type="button" className="btn btn-sm" disabled={busy} onClick={() => apply(t, 'add')}>Thêm vào ma trận hiện tại</button>
-                      <button type="button" className="btn btn-sm btn-ghost" onClick={() => setPick(null)}>Hủy</button>
-                    </div>
-                  ) : (
-                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                      <button type="button" className="btn btn-sm btn-dark" disabled={busy} onClick={() => setPick(t.id)}>Áp dụng…</button>
-                      <button type="button" className="btn btn-sm" disabled={busy || !writable} onClick={() => setEdit({ id: t.id, text: t.name })}>Đổi tên</button>
-                      <button type="button" className="btn btn-sm" disabled={busy || !writable} onClick={() => { void run(() => duplicateTemplate(t.id), 'Đã nhân bản mẫu.'); }}>Nhân bản</button>
-                      <button type="button" className="btn btn-sm btn-ghost" disabled={busy || !writable} onClick={() => { void remove(t); }}>Xóa…</button>
-                    </div>
-                  )}
+                <li key={t.id}>
+                  {edit?.id === t.id ? <>
+                    <span className="sd-tpl-t"><input className="inp" type="text" aria-label="Tên mới của mẫu" maxLength={80} value={edit.text} autoFocus onChange={(e) => setEdit({ id: t.id, text: e.target.value })} /></span>
+                    <button type="button" className="btn" disabled={busy} onClick={() => { void run(() => renameTemplate(t.id, edit.text), 'Đã đổi tên mẫu.').then((ok) => { if (ok) setEdit(null); }); }}>Lưu tên</button>
+                    <button type="button" className="btn btn-ghost" onClick={() => setEdit(null)}>Hủy</button>
+                  </> : <>
+                    <span className="sd-tpl-t"><b>{t.name}</b><span className="te-note">{t.rows.reduce((a, r) => a + r.count, 0)} câu · {t.codes} mã · {POLICY_LABEL[t.policy]} · {dateText(t.updatedAt)}</span></span>
+                    <button type="button" className="btn" disabled={busy} title="Thay ma trận đang soạn bằng mẫu này" onClick={() => { void apply(t, 'replace'); }}>Dùng mẫu này</button>
+                    <button type="button" className="btn btn-ghost" disabled={busy} title="Giữ ma trận đang soạn, thêm các câu của mẫu vào" onClick={() => { void apply(t, 'add'); }}>Thêm vào</button>
+                    {(c.bad > 0 || c.taxChanged) && <span className={c.bad > 0 ? 'te-bad' : 'te-note'}>{c.bad > 0 ? `${c.bad} dòng không còn hợp lệ với cây hiện tại (${c.rows.filter((r) => r.state === 'mat').length} đã xóa, ${c.rows.filter((r) => r.state === 'doi-vi-tri').length} đổi vị trí)` : 'Cây chương trình đã đổi nhưng mọi dòng vẫn hợp lệ'}</span>}
+                    <span className="sd-tpl-x">
+                      <button type="button" className="linkbtn" disabled={busy || !writable} onClick={() => setEdit({ id: t.id, text: t.name })}>Đổi tên</button>
+                      <button type="button" className="linkbtn" disabled={busy || !writable} onClick={() => { void run(() => duplicateTemplate(t.id), 'Đã nhân bản mẫu.'); }}>Nhân bản</button>
+                      <button type="button" className="linkbtn del" disabled={busy || !writable} onClick={() => { void remove(t); }}>Xoá…</button>
+                    </span>
+                  </>}
                 </li>
               );
             })}
           </ul>
-          {hidden > 0 && <p className="te-note" style={{ marginTop: 8 }}>{hidden} mẫu thuộc định dạng mới hơn bản HEdu này nên chưa dùng được; HEdu giữ nguyên chúng.</p>}
+          {hidden > 0 && <p className="te-note">{hidden} mẫu thuộc định dạng mới hơn bản HEdu này nên chưa dùng được; HEdu giữ nguyên chúng.</p>}
         </div>
         <div className="cfm-acts"><button type="button" className="btn btn-outline" disabled={busy} onClick={onClose}>Đóng</button></div>
       </div>

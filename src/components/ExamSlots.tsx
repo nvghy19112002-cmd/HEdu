@@ -1,35 +1,67 @@
-// Màn Soạn đề: dải ô (mỗi ô một câu của ma trận) và hàng câu trong danh sách "Chọn câu".
-import { memo, useMemo, type ReactNode } from 'react';
+// Màn Soạn đề: thẻ tóm tắt (mỗi ô một câu của ma trận, số câu từng phần, độ khó) và hàng câu ở bước "Chọn câu".
+import { memo, useMemo, useState, type ReactNode } from 'react';
 import { place } from '../lib/curriculum';
-import type { Slot } from '../lib/examgen';
+import { PART_NAME, PARTS, type PartKey, type Slot } from '../lib/examgen';
+import { difficultyLabel, MAX_PER_PART, type LevelStats } from '../lib/examslots';
 import { shortName } from '../lib/taxonomy';
 import { stemHtml } from '../lib/snippet';
 import { LEVELS, LEVEL_LABEL, type Level } from '../lib/types';
-import { IcLock, IcRefresh, IcSwap, IcUnlock } from './Icons';
+import { IcCheck, IcLock, IcRefresh, IcSwap, IcUnlock } from './Icons';
 import { LevelMark } from './QSheet';
 
-export interface StripCell { key: string; part: string; level: Level | 'any'; uid?: string }
+export interface StripCell { key: string; part: PartKey; level: Level | 'any'; uid?: string }
 
-export function ExamStrip({ cells, score, active, onPick }: { cells: StripCell[]; score: string; active: string | null; onPick(uid: string): void }) {
-  const got = cells.filter((c) => c.uid).length;
-  const parts = [...new Set(cells.map((c) => c.part))];
+/** Số câu một phần: −/+ hoặc gõ số rồi Enter/rời ô (không áp dụng giữa lúc gõ, tránh xóa nhầm ô). */
+function PartCount({ label, value, onSet }: { label: string; value: number; onSet(n: number): void }) {
+  const [txt, setTxt] = useState<string | null>(null);
+  const commit = () => { if (txt === null) return; const n = Math.max(0, Math.min(MAX_PER_PART, Math.round(Number(txt)) || 0)); setTxt(null); if (n !== value) onSet(n); };
   return (
-    <section className="mk-strip" aria-label="Các câu của đề">
-      <div className="mk-strip-h" aria-live="polite">
-        <b>{got}</b><span>trên {cells.length} câu · {score} điểm</span>
-        <span className="mk-leg">{LEVELS.map((l) => <span key={l} className={`lvm-${l}`}><i aria-hidden="true" />{LEVEL_LABEL[l]} <b>{cells.filter((c) => c.level === l).length}</b></span>)}</span>
+    <span className="sd-count">
+      <button type="button" aria-label={`Bớt một câu ${label}`} disabled={value <= 0} onClick={() => onSet(value - 1)}>−</button>
+      <input type="number" min={0} max={MAX_PER_PART} aria-label={`Số câu ${label}`} value={txt ?? String(value)} onChange={(e) => setTxt(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === 'Enter') commit(); if (e.key === 'Escape') setTxt(null); }} />
+      <button type="button" aria-label={`Thêm một câu ${label}`} disabled={value >= MAX_PER_PART} onClick={() => onSet(value + 1)}>+</button>
+    </span>
+  );
+}
+
+/** Tóm tắt đề: mỗi phần có bao nhiêu câu, ô nào còn trống, mức độ và độ khó. Có `onCount` thì chỉnh được số câu từng phần. */
+export function ExamSummary({ cells, score, stats, active, onPick, onEmpty, onCount }: { cells: StripCell[]; score: string; stats: LevelStats; active: string | null; onPick(uid: string): void; onEmpty(rowId: string): void; onCount?(p: PartKey, n: number): void }) {
+  const got = cells.filter((c) => c.uid).length;
+  const known = stats.total - stats.unknown;
+  return (
+    <section className="sd-card sd-sum" aria-label="Các câu của đề">
+      <div className="sd-sum-h" aria-live="polite">
+        <b>{got}/{cells.length}</b><span>câu</span><b>{score}</b><span>điểm</span>
+        {cells.length > 0 && (got < cells.length ? <span className="sd-pill bad">Thiếu {cells.length - got} câu</span> : <span className="sd-pill ok"><IcCheck size={13} />Đủ câu</span>)}
+        {known > 0 && <span className="sd-diff" title="Độ khó tính từ mức độ của các câu, thang 0 đến 10">Độ khó <b>{stats.difficulty.toLocaleString('vi-VN')}/10</b> {difficultyLabel(stats.difficulty)}</span>}
       </div>
-      <div className="mk-cells">
-        {parts.map((p) => (
-          <div key={p} role="group" aria-label={p}>
-            <div>{cells.filter((c) => c.part === p).map((c, i) => {
-              const t = `${p}, ô ${i + 1}: ${c.level === 'any' ? 'mọi mức' : LEVEL_LABEL[c.level]}${c.uid ? '' : ' · chưa có câu'}`;
-              return <button key={c.key} type="button" className={`lvm-${c.level}${c.uid ? ' on' : ''}`} aria-pressed={!!c.uid && c.uid === active} disabled={!c.uid} title={t} aria-label={t} onClick={() => { if (c.uid) onPick(c.uid); }} />;
-            })}</div>
-            <small>{p}</small>
-          </div>
-        ))}
+      <div className="sd-parts">
+        {PARTS.map((p) => {
+          const mine = cells.filter((c) => c.part === p);
+          if (!mine.length && !onCount) return null;
+          const [no, name] = PART_NAME[p].split(' · ');
+          const have = mine.filter((c) => c.uid).length;
+          return (
+            <div key={p} className="sd-part" role="group" aria-label={PART_NAME[p]}>
+              <div className="sd-part-h">
+                <span><small>{no}</small><b>{name}</b></span>
+                {onCount ? <PartCount label={name} value={mine.length} onSet={(n) => onCount(p, n)} /> : <em className={have < mine.length ? 'bad' : undefined}>{have}/{mine.length}</em>}
+              </div>
+              <div className="sd-cells">{mine.map((c, i) => {
+                const t = `Câu ${i + 1}: ${c.level === 'any' ? 'mọi mức' : LEVEL_LABEL[c.level]}${c.uid ? '' : ', chưa có câu'}`;
+                return <button key={c.key} type="button" className={`lvm-${c.level}${c.uid ? ' on' : ''}`} aria-pressed={!!c.uid && c.uid === active} title={t} aria-label={`${name}, ${t}`} onClick={() => (c.uid ? onPick(c.uid) : onEmpty(c.key))} />;
+              })}</div>
+            </div>
+          );
+        })}
       </div>
+      {cells.length > 0 && (
+        <div className="sd-leg">
+          {LEVELS.map((l) => <span key={l} className={`lvm-${l}`}><i aria-hidden="true" />{LEVEL_LABEL[l]} <b>{stats[l]}</b></span>)}
+          {stats.unknown > 0 && <span><i aria-hidden="true" />Chưa rõ mức <b>{stats.unknown}</b></span>}
+          {known > 0 && <span className="sd-ratio" title="Tỉ lệ câu Nhận biết, Thông hiểu so với Vận dụng, Vận dụng cao. Tham khảo: đề kiểm tra thường 70/30">Cơ bản/nâng cao (%) <b>{stats.easyPct}/{stats.hardPct}</b></span>}
+        </div>
+      )}
     </section>
   );
 }
