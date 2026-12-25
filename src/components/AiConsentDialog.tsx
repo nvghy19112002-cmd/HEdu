@@ -11,13 +11,16 @@ export interface AiSendPlan {
   questions: number;
   /** số lượt gọi (mỗi lượt tối đa vài câu) */
   calls: number;
+  /** thay tiêu đề và nhãn nút khi thứ gửi đi không phải câu hỏi trong ngân hàng (vd ảnh trang đề) */
+  hoi?: string;
+  nut?: string;
   /** liệt kê đúng những gì sẽ rời khỏi máy */
   sends: string[];
 }
 
 export function AiConsentDialog({ plan, onSend, onCancel }: { plan: AiSendPlan; onSend(): void; onCancel(): void }) {
   return (
-    <ConfirmDialog title={plan.questions ? `Gửi ${plan.questions} câu hỏi tới AI?` : 'Gửi lượt thử tới AI?'} confirmLabel={plan.questions ? `Gửi ${plan.questions} câu` : 'Gửi lượt thử'} onConfirm={onSend} onCancel={onCancel}>
+    <ConfirmDialog title={plan.hoi ?? (plan.questions ? `Gửi ${plan.questions} câu hỏi tới AI?` : 'Gửi lượt thử tới AI?')} confirmLabel={plan.nut ?? (plan.questions ? `Gửi ${plan.questions} câu` : 'Gửi lượt thử')} onConfirm={onSend} onCancel={onCancel}>
       <p><b>Nhiệm vụ:</b> {plan.task} · <b>Model:</b> <span className="mono">{plan.model}</span> · {plan.calls} lượt gọi</p>
       {plan.target && <p><b>Cấu hình / project nhận:</b> {plan.target}</p>}
       <p><b>Sẽ gửi tới Google (Gemini):</b></p>

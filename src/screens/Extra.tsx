@@ -45,7 +45,7 @@ import { Stem } from '../components/ExamSlots';
 import { IcImport } from '../components/Icons';
 import { appendLog, buildReport, loadLog, autoName, whenText, type IdPlace, type ImportReport, type ReportRow } from '../lib/importreport';
 import { addMany, flushSave, getState, isLastSaveOk, useBank, type Draft } from '../lib/store';
-import { clearImportHandoff, peekImportHandoff, peekImportHandoffFrom } from '../lib/importhandoff';
+import { clearImportHandoff, peekImportHandoff, peekImportHandoffDir, peekImportHandoffFrom } from '../lib/importhandoff';
 import { TRUST_BLOCK_LABEL, trustBlock, trustTag, type TrustBlock } from '../lib/importtrust';
 import { LEVEL_LABEL, LEVELS, TYPE_LABEL, type Level, type Location } from '../lib/types';
 
@@ -66,6 +66,7 @@ export function ImportScreen() {
   // Nội dung chuyển từ bàn nháp Soạn TeX (nếu có): vào ô dán như dán tay, rồi đi đủ các bước nhập như mọi lần.
   const [fromTex] = useState(() => peekImportHandoff());
   const [handoffFrom] = useState(() => peekImportHandoffFrom());
+  const [handoffDir] = useState(() => peekImportHandoffDir());
   const [src, setSrc] = useState(fromTex ?? '');
   const [wordRep, setWordRep] = useState<{ name: string; summary: string; notes: string[] } | null>(null);
   const [wordBusy, setWordBusy] = useState(false);
@@ -543,7 +544,7 @@ export function ImportScreen() {
     if ('error' in built) { toast(`Chưa ghi gì. ${built.error}`); return; }
     // Ảnh tệp (PNG/JPG) cạnh tệp .tex: chép vào kho ảnh và gắn vào từng câu; không tìm thấy thì vẫn nhập câu và báo
     const impIdx = rows.map((_, i) => i).filter((i) => decOf(i) === 'import');
-    const imgRes = await collectImages(impIdx.map((i) => ({ latex: latexOf(i), dir: dirOf(allSources[rows[i].srcIdx]?.path) }))).catch(() => null);
+    const imgRes = await collectImages(impIdx.map((i) => ({ latex: latexOf(i), dir: dirOf(allSources[rows[i].srcIdx]?.path) ?? (src === fromTex ? handoffDir : null) }))).catch(() => null);
     if (imgRes) built.drafts.forEach((d, k) => { const im = imgRes.images[k]; if (im) built.drafts[k] = { ...d, images: im }; });
     if (imgRes?.missing.length) toast(`Có ${imgRes.missing.length} ảnh câu nhắc tới mà không thấy cạnh tệp .tex (${imgRes.missing.slice(0, 3).map((m) => m.name).join(', ')}${imgRes.missing.length > 3 ? '…' : ''}). Câu vẫn được nhập; chép ảnh vào cạnh tệp rồi nhập lại nếu cần.`);
     // Duyệt theo lô: thứ tự bản ghi = thứ tự các câu được nhập; kiểm lại điều kiện ngay lúc ghi
@@ -660,7 +661,7 @@ export function ImportScreen() {
           {handoffFrom === 'ocr'
             ? <span>Các câu dưới đây vừa <b>đọc từ PDF/ảnh</b> bằng Gemini. Nhập đủ các bước như mọi lần: rà trùng, kiểm ID, xem lại rồi mới ghi vào ngân hàng; câu còn <b>Cần xác minh</b> sẽ mang nhãn Chưa duyệt.</span>
             : <span>Các câu dưới đây lấy từ bàn nháp <b>Soạn TeX</b> (bàn nháp vẫn còn nguyên, nhập xong không bị xoá). Nhập đủ các bước như mọi lần: rà trùng, kiểm ID, xem lại rồi mới ghi vào ngân hàng.</span>}
-          <button type="button" className="btn btn-sm" onClick={() => go({ screen: handoffFrom === 'ocr' ? 'ocr' : 'tex' })}>{handoffFrom === 'ocr' ? 'Về Đọc đề PDF/ảnh' : 'Về Soạn TeX'}</button>
+          <button type="button" className="btn btn-sm" onClick={() => go({ screen: handoffFrom === 'ocr' ? 'docde' : 'tex' })}>{handoffFrom === 'ocr' ? 'Về Đọc đề' : 'Về Soạn TeX'}</button>
         </div></div>
       )}
             {saveErr && (

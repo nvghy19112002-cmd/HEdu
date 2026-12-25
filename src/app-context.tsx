@@ -1,7 +1,7 @@
 // Điều hướng giữa các màn hình và thông báo nhỏ dùng chung.
 import { createContext, useContext } from 'react';
 
-export type Screen = 'home' | 'editor' | 'bank' | 'exam' | 'import' | 'tex' | 'examlib' | 'curriculum' | 'khohinh' | 'trash' | 'system' | 'health' | 'slides' | 'ocr' | 'vehinh';
+export type Screen = 'home' | 'editor' | 'bank' | 'exam' | 'import' | 'tex' | 'examlib' | 'curriculum' | 'khohinh' | 'trash' | 'system' | 'health' | 'slides' | 'docde' | 'vehinh';
 
 export interface Nav {
   screen: Screen;

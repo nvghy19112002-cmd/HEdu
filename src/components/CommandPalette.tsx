@@ -13,6 +13,7 @@ const SCREENS: { s: Screen; name: string }[] = [
   { s: 'bank', name: 'Mở ngân hàng câu hỏi' },
   { s: 'examlib', name: 'Mở Thư viện đề thi' },
   { s: 'exam', name: 'Tạo đề theo ma trận' },
+  { s: 'docde', name: 'Đọc đề: đọc đề từ PDF hoặc ảnh thành câu hỏi' },
   { s: 'import', name: 'Nhập câu từ LaTeX' },
   { s: 'tex', name: 'Soạn TeX: soạn và kiểm các khối câu hỏi' },
   { s: 'curriculum', name: 'Xem khung chương trình' },
