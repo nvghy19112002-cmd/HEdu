@@ -1,3 +1,36 @@
+## Có gì mới trong beta.69 (kênh beta): giao diện mới mọi màn, màn Vẽ hình, Đọc đề, chia sẻ kho, sao lưu trọn bộ
+Gồm PR #317–#337 (so với beta.68). Không đổi cấu trúc ngân hàng câu hỏi, đề, ID hay mã LaTeX đã có. Đã thử từng màn trên app Windows với bản sao của một kho thật gần 5.000 câu. CHƯA thử: khoá Gemini thật (màn Đọc đề mới thử bằng trả lời giả), màn cảm ứng, chia sẻ kho giữa hai máy thật. Nên sao lưu trước khi cập nhật (Cài đặt › Dữ liệu & sao lưu).
+
+**Nên cập nhật sớm vì lỗi này**
+- Từ beta.68 trở về trước, đáp số trả lời ngắn có số thập phân có thể sang Excel đáp án, TNMaker, Azota và mã QR kèm mã LaTeX, nên có thể chấm sai. Nay chỉ còn số. Đề đã xuất trước đây nên xuất lại tệp chấm.
+- Hình TikZ trong tệp Word không còn bị méo.
+
+**Đổi cách dùng**
+- Bỏ màn **Cần xử lí**. Phần kiểm và "Duyệt mọi câu đã có ID" nay ở nút **Cần xử lí** trong màn Câu hỏi.
+- Hình TikZ: bấm một lần là xem, bấm đúp hoặc Enter mới sửa.
+- Khi chiếu: Shift + mũi tên lên/xuống để cuộn câu dài.
+
+**Màn mới**
+- **Vẽ hình**: vẽ bên trái, có ngay mã TikZ bên phải, sửa hai chiều. Đủ hình phẳng, Oxy, hình không gian, Oxyz, bảng biến thiên, biểu đồ, cây xác suất. Mở được ngay từ ô soạn câu, Soạn TeX và Kho hình.
+- **Đọc đề**: từ PDF hoặc ảnh ra câu ex_test qua bảy bước, xuất sang Ngân hàng, Soạn TeX hoặc Thư viện đề. Cần khoá Gemini; lần nào gửi AI cũng hỏi trước. Kết quả cần được soát kĩ.
+
+**Giao diện**
+- Làm lại Trang chính, Câu hỏi, Hình TikZ, Soạn đề, Soạn TeX, Nhập đề, Chương trình, Trình chiếu, Cài đặt theo một kiểu chung.
+- Câu hỏi và Hình TikZ chọn Lớp, Chương, Bài bằng nút đổ xuống.
+- Soạn đề báo rõ thiếu câu loại nào, mức nào, và cách bù. Trình chiếu tự lấy cỡ chữ to nhất còn vừa màn hình.
+
+**Đề thi**
+- Ma trận và bản đặc tả theo Công văn 7991, xuất ra Excel.
+- Thêm hai mẫu in: Đề chuẩn CK1 và mẫu tối giản (Cài đặt › Đề thi). Mẫu cũ vẫn là mặc định.
+
+**Dữ liệu**
+- **Sao lưu trọn bộ ra ổ khác**: gồm cả kho hình, ảnh, bàn nháp và dự án Đọc đề; giữ 3 bản gần nhất.
+- **Chia sẻ với đồng nghiệp**: xuất gói câu theo khối; khi nhận được xem trước và có điểm khôi phục.
+
+**Sửa lỗi**
+- Ô lớn ở Nhập đề nhận tệp Word khi bấm chọn, không chỉ khi kéo thả.
+- Ctrl+K mở được câu khi đang ở màn Câu hỏi.
+
 ## Có gì mới trong beta.68 (kênh beta): sửa lỗi ra đề PDF và Word, thử với kho thật
 Gồm PR #315 (so với beta.67). Không đổi cấu trúc ngân hàng câu hỏi, đề, ID hay mã LaTeX đã có. Đã thử trọn luồng trên bản sao của một kho thật gần 5.000 câu. CHƯA thử khoá Gemini thật; zoom Windows 125/150% mới thử bằng cách giả lập cỡ khung. Nên sao lưu trước khi cập nhật (Cài đặt › Dữ liệu & sao lưu).
 
