@@ -1,11 +1,12 @@
 // Phần chạy thật của Chia sẻ ngân hàng: xuất gói (kèm ảnh) và nhận gói theo đúng thứ tự an toàn. Luật ghép nằm ở bankshare.ts.
 import { buildPack, MAX_PACK_BYTES, merge, nextBase, type Choices, type PlanRow, type SharePack } from './bankshare';
 import { ensureRestorePoint, isSqlite } from './dbbackup';
-import { commitRecs, getRec, idReviewLoaded, loadIdReview, makeRec } from './idreview';
+import { commitRecs, contentKeys, effectiveOf, getRec, idReviewLoaded, loadIdReview, makeRec, type ReviewRec } from './idreview';
 import { invoke, isDesktop } from './platform';
 import { flushQHistory, recordVersion } from './qhistory';
 import { loadShareBase, saveShareBase } from './sharebase';
 import { applyMerge, getState } from './store';
+import { indexOf } from './taxonomy';
 import { taxRevision } from './taxpath';
 import type { Question, Taxonomy } from './types';
 
@@ -51,7 +52,13 @@ export async function receivePack(pack: SharePack, rows: readonly PlanRow[], cho
   for (const u of m.updates) recordVersion(u.old.uid, u.old.latex);
   if (m.updates.length && !(await flushQHistory())) warn.push('chưa ghi được bản cũ vào Lịch sử (vẫn còn trong điểm khôi phục)');
   const rev = taxRevision(tax), no = new Map(m.noId.map((n) => [n.uid, n]));
-  const recs = m.adds.flatMap((q) => { const n = no.get(q.uid); return n ? [[q.uid, makeRec(q, { form: 'chua', src: 'tep', taxRev: rev, unclassified: true, ...(n.lop != null ? { lop: n.lop } : {}) })] as const] : []; });
+  const recs: (readonly [string, ReviewRec])[] = m.adds.flatMap((q) => { const n = no.get(q.uid); return n ? [[q.uid, makeRec(q, { form: 'chua', src: 'tep', taxRev: rev, unclassified: true, ...(n.lop != null ? { lop: n.lop } : {}) })] as const] : []; });
+  // Bản ghi gắn với nội dung cũ: không ghi lại thì câu Chưa có ID bị hiểu là đã nằm đúng chỗ giữ tạm. Như Sửa câu: giữ dấu, mức độ phải xác minh lại.
+  const ctx = { ix: indexOf(tax), taxRev: rev };
+  for (const { old, now } of m.updates) {
+    const r = getRec(old.uid);
+    if (r && effectiveOf(old, r, ctx).unclassified) recs.push([now.uid, { ...r, ...contentKeys(now.latex), level: 'chua', at: Date.now() }]);
+  }
   if (recs.length && !(await commitRecs(recs))) warn.push(`chưa đánh dấu được ${recs.length} câu chưa có ID`);
   try { await saveShareBase(nextBase(base, rows, chosen)); } catch { warn.push('chưa nhớ được bản gốc nên lần sau có thể bị hỏi lại'); }
   return { ok: true, added: m.adds.length, updated: m.updates.length, warn: warn.join('; ') };
