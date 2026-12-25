@@ -6,7 +6,7 @@ import { formatBytes } from '../lib/examlib';
 import { chooseFolder } from '../lib/exampdf';
 import { fillFromFull, findFull, fullBackup, loadFullDir, saveFullDir, type FullCopy } from '../lib/fullbackup';
 import { ConfirmDialog } from './ConfirmDialog';
-import { SetRow } from './SetRow';
+import { PathText, SetGroup, SetRow } from './SetRow';
 
 const nf = (n: number) => n.toLocaleString('vi-VN');
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -52,12 +52,9 @@ export function FullBackupPanel({ stamp }: { /** đổi khi vừa sao lưu xong 
   });
 
   return (
-    <section className="panel" aria-label="Sao lưu trọn bộ">
-      <h2>Sao lưu trọn bộ ra ổ khác</h2>
-      <span className="sys-hint">Chép ngân hàng câu, đề, Kho hình, ảnh câu, đề đang đọc và bản nháp vào một thư mục. Nên chọn ổ khác hoặc USB, để hỏng ổ đĩa vẫn còn dữ liệu. HEdu giữ 3 bản gần nhất và tự chép theo lịch ở trên.</span>
-      <div className="ht2-set">
-        <SetRow t="Thư mục sao lưu" d={dir ? <span className="mono">{dir}</span> : 'Chưa chọn. Khi chưa chọn, mọi bản sao lưu đều nằm cùng ổ với dữ liệu gốc.'}>
-          <button type="button" className={`btn btn-sm${dir ? '' : ' btn-accent'}`} disabled={!!busy} onClick={() => void choose()}>{busy === 'chep' && !dir ? 'Đang sao lưu…' : dir ? 'Đổi thư mục…' : 'Chọn thư mục…'}</button>
+    <SetGroup label="Sao lưu trọn bộ" title="Sao lưu trọn bộ ra ổ khác" hint="Chép câu hỏi, đề, Kho hình, ảnh câu, đề đang đọc và bản nháp sang ổ khác hoặc USB, để hỏng ổ đĩa vẫn còn dữ liệu. HEdu giữ 3 bản gần nhất và tự chép theo lịch sao lưu tự động.">
+        <SetRow t="Thư mục sao lưu" d={dir ? <PathText path={dir} /> : 'Chưa chọn, nên mọi bản sao lưu đang nằm cùng ổ với dữ liệu gốc.'}>
+          <button type="button" className="btn btn-sm" disabled={!!busy} onClick={() => void choose()}>{busy === 'chep' && !dir ? 'Đang sao lưu…' : dir ? 'Đổi thư mục…' : 'Chọn thư mục…'}</button>
         </SetRow>
         {dir && <SetRow t={last ? `Bản gần nhất: ${when(last)}` : 'Chưa thấy bản nào'} d={last ? what(last) : 'Thư mục chưa có bản sao lưu, hoặc USB chưa cắm.'}>
           <button type="button" className="btn btn-sm" disabled={!!busy} onClick={() => void copy()}>{busy === 'chep' ? 'Đang sao lưu…' : 'Sao lưu trọn bộ ngay'}</button>
@@ -65,7 +62,6 @@ export function FullBackupPanel({ stamp }: { /** đổi khi vừa sao lưu xong 
         <SetRow t="Lấy lại từ bản trọn bộ" d="Thêm những thứ máy này đang thiếu, không ghi đè thứ đang có.">
           <button type="button" className="btn btn-sm" disabled={!!busy} onClick={() => void find()}>{busy === 'tim' ? 'Đang tìm…' : 'Chọn bản sao lưu…'}</button>
         </SetRow>
-      </div>
       {err && !pick && <span className="sys-hint aid-bad" role="alert">{err}</span>}
       {pick && (
         <ConfirmDialog title="Lấy lại từ bản sao lưu trọn bộ" confirmLabel={bank ? 'Lấy lại và thay ngân hàng câu' : 'Lấy lại phần thiếu'} busy={busy === 'lay'} onCancel={() => { setPick(null); setErr(''); }} onConfirm={() => void restore(pick)}>
@@ -75,6 +71,6 @@ export function FullBackupPanel({ stamp }: { /** đổi khi vừa sao lưu xong 
           {err && <p className="aid-bad" role="alert">{err}</p>}
         </ConfirmDialog>
       )}
-    </section>
+    </SetGroup>
   );
 }

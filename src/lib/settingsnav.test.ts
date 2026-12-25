@@ -1,4 +1,4 @@
-import { ENTRIES, PANES, paneLabel, searchSettings } from './settingsnav';
+import { backupState, ENTRIES, PANES, paneLabel, searchSettings } from './settingsnav';
 let fail = 0;
 const ok = (c: boolean, m: string) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) fail++; };
 
@@ -12,6 +12,10 @@ ok(hit('zoom').includes('display') && hit('cập nhật').includes('updates'), '
 ok(hit('abcxyz không có').length === 0, 'không khớp ⇒ rỗng');
 ok(hit('mathhub').length === 0 && hit('sqlite').every((p) => p === 'backup'), 'không có mục giả cho MathHub; "SQLite" chỉ dẫn tới mục sao lưu thật (không hứa nhiều nguồn)');
 ok(ENTRIES.every((e) => PANES.some((p) => p.id === e.pane)) && PANES.length === 9 && paneLabel('ai') === 'AI Gemini', 'mọi mục thuộc một pane có thật; đủ 9 pane');
+
+const N = 1_800_000_000_000, NG = 86_400_000;
+ok(backupState({ freq: 'daily', last: N - NG }, N) === 'on' && backupState({ freq: 'weekly', last: N - 8 * NG }, N) === 'on', 'mới sao lưu ⇒ ổn');
+ok(backupState({ freq: 'off', last: N }, N) === 'can' && backupState({ freq: 'daily', last: 0 }, N) === 'can' && backupState({ freq: 'daily', last: N - 20 * NG }, N) === 'can', 'tắt, chưa lần nào, hay quá hai tuần ⇒ cần làm');
 
 if (fail) { console.error(`\n${fail} lỗi`); process.exit(1); }
 console.log('\nsettingsnav: đạt hết.');

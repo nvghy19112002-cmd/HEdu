@@ -29,7 +29,10 @@ export const ENTRIES: SettingEntry[] = [
   { pane: 'exam', label: 'Mẫu in đề thi', target: 'Mẫu in đề thi', words: 'mẫu in theme giao diện đề thi trình bày pdf khổ giấy' },
   { pane: 'exam', label: 'Thông tin mặc định của đề', target: 'Thông tin mặc định', words: 'sở phòng giáo dục trường tổ bộ môn đầu đề mặc định' },
   { pane: 'ai', label: 'AI Gemini', target: 'AI (Gemini)', words: 'ai gemini khoá khóa api key mô hình model đồng ý gửi google' },
-  { pane: 'backup', label: 'Lưu trữ SQLite: bản chụp, điểm khôi phục, xuất JSON, kiểm tra toàn vẹn', target: 'Lưu trữ SQLite', words: 'sqlite chụp điểm khôi phục toàn vẹn xuất json khôi phục .db' },
+  { pane: 'backup', label: 'Bản chụp .db, xuất JSON, kiểm tra toàn vẹn', target: 'Lưu trữ SQLite', words: 'sqlite chụp toàn vẹn xuất json khôi phục .db' },
+  { pane: 'backup', label: 'Điểm khôi phục', target: 'Điểm khôi phục', words: 'quay lại hoàn tác khôi phục sqlite trước khi nhập' },
+  { pane: 'backup', label: 'Sao lưu trọn bộ ra ổ khác', target: 'Sao lưu trọn bộ', words: 'usb ổ khác thư mục sao lưu trọn bộ khôi phục' },
+  { pane: 'backup', label: 'Kho hình TikZ', target: 'Kho hình TikZ', words: 'nạp kho hình tikz' },
   { pane: 'backup', label: 'Sao lưu tự động', target: 'Sao lưu tự động', words: 'sao lưu tự động lịch hằng ngày tuần sao lưu ngay' },
   { pane: 'backup', label: 'Sao lưu trước cập nhật', target: 'Sao lưu trước cập nhật', words: 'sao lưu backup trước cập nhật khôi phục bản trước' },
   { pane: 'backup', label: 'Sao lưu thủ công / khôi phục từ file', target: 'Sao lưu thủ công', words: 'sao lưu file tải về khôi phục từ file json nhập xuất' },
@@ -49,6 +52,12 @@ export function searchSettings(query: string): SettingEntry[] {
 }
 
 export const paneLabel = (id: PaneId): string => PANES.find((p) => p.id === id)?.label ?? id;
+
+/** Tình trạng một mục ở Tổng quan: cần làm, đang ổn, hay chỉ để biết. */
+export type SetState = 'can' | 'on' | 'tin';
+const HAI_TUAN = 14 * 86_400_000;
+/** Sao lưu tự động: tắt, chưa chạy lần nào hoặc quá hai tuần không chạy thì cần làm. */
+export const backupState = (p: { freq: string; last: number }, now: number): SetState => (p.freq === 'off' || !p.last || now - p.last > HAI_TUAN ? 'can' : 'on');
 
 /** Mở Cài đặt ở đúng một ngăn (vd Nhật ký nhập từ màn Nhập liệu): màn khác đặt, màn Cài đặt lấy một lần khi mở. */
 let nextPane: PaneId | null = null;

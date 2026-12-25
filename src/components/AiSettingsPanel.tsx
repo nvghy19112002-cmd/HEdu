@@ -8,6 +8,7 @@ import { isDesktop } from '../lib/platform';
 import { AiConsentDialog } from './AiConsentDialog';
 import { BenchPanel } from './BenchPanel';
 import { ConfirmDialog } from './ConfirmDialog';
+import { SetGroup, SetRow, SetSwitch } from './SetRow';
 
 /** Lượt thử kết nối: câu hỏi giả, không có dữ liệu ngân hàng; kiểm cả khoá lẫn khuôn JSON. */
 const PROBE = {
@@ -100,79 +101,66 @@ export function AiSettingsPanel({ toast }: { toast(m: string): void }) {
     setBusy(false);
   };
 
-  if (!desktop) return <section className="panel" aria-label="AI (Gemini)"><h2>AI (Gemini)</h2><span className="sys-hint">Chỉ dùng được trong bản cài trên Windows.</span></section>;
+  if (!desktop) return <SetGroup label="AI (Gemini)" title="AI Gemini"><SetRow t="Chưa dùng được ở đây" d="AI Gemini chỉ có trong bản cài trên Windows." /></SetGroup>;
   const known = AI_MODELS.some((m) => m.id === prefs.model);
   const list = st?.profiles ?? [];
   return (
-    <section className="panel" aria-label="AI (Gemini)">
-      <h2>AI (Gemini)</h2>
-      <span className="sys-hint">Dùng cho các tính năng có nút “Hỏi AI” (trước tiên là Gán ID tự động). Không bật thì HEdu chỉ đối chiếu với ngân hàng trên máy, không gửi gì ra ngoài.</span>
+    <>
+      <SetGroup label="AI (Gemini)" title="AI Gemini" hint="Dùng cho các nút “Hỏi AI”. Không bật thì HEdu chỉ đối chiếu với ngân hàng trên máy, không gửi gì ra ngoài.">
+        <SetRow t="Cho phép gửi câu hỏi tới Google" d="Chỉ gửi khi bạn bấm “Hỏi AI”, mỗi lượt vẫn hỏi lại số câu, nội dung và cấu hình đích. Gói miễn phí: Google có thể dùng nội dung để cải thiện sản phẩm và người duyệt có thể đọc.">
+          <SetSwitch label="Cho phép gửi nội dung câu hỏi tới Google (Gemini) khi tôi bấm Hỏi AI" on={prefs.consent} set={(consent) => update({ consent })} />
+        </SetRow>
+        <SetRow t="Model mặc định" d={AI_MODELS.find((m) => m.id === prefs.model)?.note ?? 'Model bạn tự nhập mã.'}>
+          <select className="sel" aria-label="Model mặc định" value={known && !custom ? prefs.model : 'khac'} onChange={(e) => { if (e.target.value === 'khac') setCustom(prefs.model); else { setCustom(''); update({ model: e.target.value }); } }}>
+            {AI_MODELS.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
+            <option value="khac">Khác (nhập mã model)…</option>
+          </select>
+        </SetRow>
+        {(!known || custom) && (
+          <SetRow t="Mã model" d={custom && !validModelId(custom) ? <span className="bd-bad" role="alert">Mã model chỉ gồm chữ thường, số, dấu chấm và gạch ngang.</span> : 'Chép đúng mã trong tài liệu của Google.'}>
+            <input className="inp" value={custom || prefs.model} onChange={(e) => { const v = e.target.value.trim(); setCustom(v); if (validModelId(v)) update({ model: v }); }} aria-label="Mã model" placeholder="vd gemini-3.8-flash" />
+          </SetRow>
+        )}
+      </SetGroup>
 
-      <div className="ai-row"><b>Cấu hình khoá API ({list.length}/{MAX_PROFILES})</b></div>
-      <span className="sys-hint">Mỗi cấu hình là một khoá, lưu trong kho mật khẩu Windows (không hiện lại, không nằm trong dữ liệu hay file sao lưu). Bạn tự chọn cấu hình đang dùng; HEdu không tự chuyển sang cấu hình khác khi gặp lỗi hay hết lượt. Giới hạn của Google tính theo project, nên thêm khoá cùng project không tăng hạn mức.</span>
-      {st === null && <span className="chk-pill" role="status">Đang đọc cấu hình…</span>}
-      {st && list.length === 0 && <span className="chk-pill warn" role="status">Chưa có cấu hình nào — thêm khoá bên dưới.</span>}
-      <ul className="ai-prof" aria-label="Các cấu hình khoá API">
+      <SetGroup label="Cấu hình khoá API" title={`Khoá API (${list.length}/${MAX_PROFILES})`} hint="Khoá lưu trong kho mật khẩu Windows: không hiện lại, không nằm trong dữ liệu hay file sao lưu. HEdu không tự đổi sang khoá khác khi lỗi hay hết lượt. Google tính giới hạn theo project, nên thêm khoá cùng project không tăng hạn mức.">
+        {st === null && <SetRow t="Đang đọc cấu hình…" />}
+        {st && list.length === 0 && <SetRow s="can" t="Chưa có khoá nào" d="Thêm khoá ở khối ngay dưới." />}
+        {st && list.length > 0 && !st.active && <SetRow s="can" t="Chưa chọn khoá đang dùng" d="Các nút “Hỏi AI” chưa hoạt động cho tới khi bạn chọn." />}
+        <div role="radiogroup" aria-label="Các cấu hình khoá API">
         {list.map((p) => {
           const k = has[p.id];
           const act = st?.active === p.id;
           return (
-            <li key={p.id} className={act ? 'is-active' : undefined}>
-              <label className="ai-prof-pick">
+            <SetRow key={p.id} t={p.name}
+              d={<>{[p.project, k === undefined ? 'Đang kiểm tra khoá…' : k ? 'Đã có khoá' : 'Chưa có khoá', !p.enabled && 'Đang tắt'].filter(Boolean).join(' · ')}{probe?.id === p.id && <span className={probe.ok ? 'ht2-good' : 'aid-bad'} role="status">{probe.msg}</span>}</>}
+              more={<>
+                <button type="button" className="ht2-lk" disabled={busy || !k || !p.enabled} onClick={() => setAskProbe(p)}>Thử kết nối</button>
+                <button type="button" className="ht2-lk" disabled={busy} onClick={() => setRename({ id: p.id, name: p.name })}>Sửa tên</button>
+                <button type="button" className="ht2-lk" disabled={busy} onClick={() => setReplace({ id: p.id, key: '' })}>Thay khoá</button>
+                <button type="button" className="ht2-lk" disabled={busy || !st} onClick={() => { if (st) void commit(setEnabled(st, p.id, !p.enabled)); }}>{p.enabled ? 'Tắt' : 'Bật'}</button>
+                <button type="button" className="ht2-lk is-bad" disabled={busy} onClick={() => setAskDel(p)}>Xoá…</button>
+              </>}>
+              <label className="ht2-pick">
                 <input type="radio" name="ai-active" checked={act} disabled={busy || !p.enabled || k !== true} onChange={() => { void choose(p); }} aria-label={`Dùng cấu hình ${p.name}`} />
-                <span><b>{p.name}</b>{p.project ? <small> · {p.project}</small> : null}</span>
+                <span aria-hidden="true">{act ? 'Đang dùng' : 'Dùng khoá này'}</span>
               </label>
-              <span className={`chk-pill ${k ? 'ok' : 'warn'}`}>{k === undefined ? 'Đang kiểm tra…' : k ? 'Đã có khoá' : 'Chưa có khoá'}</span>
-              {act && <span className="chk-pill ok">Đang dùng</span>}
-              {!p.enabled && <span className="chk-pill warn">Đang tắt</span>}
-              <span className="ai-prof-acts">
-                <button type="button" className="btn btn-sm" disabled={busy || !k || !p.enabled} onClick={() => setAskProbe(p)}>Thử kết nối</button>
-                <button type="button" className="btn btn-sm" disabled={busy} onClick={() => setRename({ id: p.id, name: p.name })}>Sửa tên</button>
-                <button type="button" className="btn btn-sm" disabled={busy} onClick={() => setReplace({ id: p.id, key: '' })}>Thay khoá</button>
-                <button type="button" className="btn btn-sm" disabled={busy || !st} onClick={() => { if (st) void commit(setEnabled(st, p.id, !p.enabled)); }}>{p.enabled ? 'Tắt' : 'Bật'}</button>
-                <button type="button" className="btn btn-sm btn-outline tr-danger" disabled={busy} onClick={() => setAskDel(p)}>Xoá…</button>
-              </span>
-              {probe?.id === p.id && <span className={`chk-pill ${probe.ok ? 'ok' : 'bad'}`} role="status">{probe.msg}</span>}
-            </li>
+            </SetRow>
           );
         })}
-      </ul>
-      {st && list.length > 0 && !st.active && <span className="chk-pill warn" role="status">Chưa chọn cấu hình đang dùng — các nút “Hỏi AI” chưa hoạt động.</span>}
+        </div>
+      </SetGroup>
 
       {st && list.length < MAX_PROFILES && (
-        <div className="ai-add">
-          <b>Thêm cấu hình</b>
-          <div className="head-actions">
-            <input className="bd-in" value={newName} maxLength={40} onChange={(e) => setNewName(e.target.value)} placeholder="Tên gợi nhớ (vd Project A)" aria-label="Tên cấu hình" />
-            <input className="bd-in" value={newProject} maxLength={60} onChange={(e) => setNewProject(e.target.value)} placeholder="Tên project Google (tuỳ chọn, chỉ để nhớ)" aria-label="Tên project Google (tuỳ chọn)" />
-          </div>
-          <div className="head-actions">
-            <input className="bd-in ai-key" type="password" autoComplete="off" spellCheck={false} value={newKey} onChange={(e) => setNewKey(e.target.value)} placeholder="Dán khoá API Gemini" aria-label="Khoá API Gemini của cấu hình mới" />
-            <button type="button" className="btn btn-sm btn-accent" disabled={busy || !newName.trim() || !newKey.trim()} onClick={() => { void add(); }}>Lưu cấu hình</button>
-          </div>
-          <span className="sys-hint">Tạo khoá miễn phí tại <span className="mono">aistudio.google.com</span> → Get API key. HEdu chưa gọi Google khi bạn chỉ lưu khoá; chỉ gọi khi bạn bấm Thử kết nối hoặc Hỏi AI và đồng ý.</span>
-        </div>
+        <SetGroup label="Thêm khoá API" title="Thêm khoá API" hint={<>Tạo khoá miễn phí tại <b>aistudio.google.com</b>, mục Get API key. Chỉ lưu khoá thì HEdu chưa gọi Google.</>}>
+          <SetRow t="Tên gợi nhớ"><input className="inp" value={newName} maxLength={40} onChange={(e) => setNewName(e.target.value)} placeholder="Project A" aria-label="Tên cấu hình" /></SetRow>
+          <SetRow t="Project Google" d="Không bắt buộc, chỉ để nhớ."><input className="inp" value={newProject} maxLength={60} onChange={(e) => setNewProject(e.target.value)} aria-label="Tên project Google (tuỳ chọn)" /></SetRow>
+          <SetRow t="Khoá API"><input className="inp" type="password" autoComplete="off" spellCheck={false} value={newKey} onChange={(e) => setNewKey(e.target.value)} placeholder="Dán khoá API Gemini" aria-label="Khoá API Gemini của cấu hình mới" /></SetRow>
+          <SetRow t="Lưu khoá" d="Cần có tên gợi nhớ và khoá."><button type="button" className="btn btn-sm btn-accent" disabled={busy || !newName.trim() || !newKey.trim()} onClick={() => { void add(); }}>Lưu khoá</button></SetRow>
+        </SetGroup>
       )}
 
-      <div className="ai-row">
-        <label className="qsel"><b>Model mặc định</b>
-          <select value={known ? prefs.model : 'khac'} onChange={(e) => { if (e.target.value === 'khac') setCustom(prefs.model); else { setCustom(''); update({ model: e.target.value }); } }}>
-            {AI_MODELS.map((m) => <option key={m.id} value={m.id}>{m.label} — {m.note}</option>)}
-            <option value="khac">Khác (nhập mã model)…</option>
-          </select>
-        </label>
-        {(!known || custom) && (
-          <input className="bd-in ai-model" value={custom || prefs.model} onChange={(e) => { const v = e.target.value.trim(); setCustom(v); if (validModelId(v)) update({ model: v }); }} aria-label="Mã model" placeholder="vd gemini-3.8-flash" />
-        )}
-      </div>
-      {custom && !validModelId(custom) && <span className="bd-bad">Mã model chỉ gồm chữ thường, số, dấu chấm và gạch ngang.</span>}
-
-      <label className="bd-sure ai-consent">
-        <input type="checkbox" checked={prefs.consent} onChange={(e) => update({ consent: e.target.checked })} />
-        <span>Cho phép gửi nội dung câu hỏi tới Google (Gemini) khi tôi bấm “Hỏi AI”. Gói miễn phí: Google có thể dùng nội dung để cải thiện sản phẩm và người duyệt có thể đọc. Mỗi lượt gửi HEdu vẫn hỏi lại số câu, nội dung và cấu hình đích.</span>
-      </label>
-
-      <BenchPanel />
+      <SetGroup label="Đo độ chính xác AI" title="Đo độ chính xác" hint="Phần nâng cao, không bắt buộc."><BenchPanel /></SetGroup>
 
       {replace && (
         <ConfirmDialog title="Thay khoá API của cấu hình này?" confirmLabel="Lưu khoá mới" busy={busy} disabled={!replace.key.trim()} onConfirm={() => { void replaceKey(); }} onCancel={() => setReplace(null)}>
@@ -186,6 +174,6 @@ export function AiSettingsPanel({ toast }: { toast(m: string): void }) {
       )}
       {askDel && <ConfirmDialog danger title={`Xoá cấu hình “${askDel.name}”?`} confirmLabel="Xoá cấu hình và khoá" cancelLabel="Giữ lại" onConfirm={() => { void del(askDel); }} onCancel={() => setAskDel(null)}><p>Khoá của cấu hình này bị xoá khỏi kho mật khẩu của máy. Khoá trên tài khoản Google không bị thu hồi.{st?.active === askDel.id ? ' Đây là cấu hình đang dùng — xoá xong, HEdu sẽ KHÔNG tự chọn cấu hình khác; các nút “Hỏi AI” dừng cho tới khi bạn chọn lại.' : ''}</p></ConfirmDialog>}
       {askProbe && <AiConsentDialog plan={{ task: 'Thử kết nối', model: prefs.model, questions: 0, calls: 1, target: askProbe.name, sends: ['Một câu hỏi thử “1 + 1 bằng mấy?” — KHÔNG có câu hỏi nào trong ngân hàng.'] }} onSend={() => { void runProbe(askProbe); }} onCancel={() => setAskProbe(null)} />}
-    </section>
+    </>
   );
 }
