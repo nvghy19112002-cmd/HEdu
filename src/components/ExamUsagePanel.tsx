@@ -1,6 +1,6 @@
-// PR 4B: ô "Tránh câu đã dùng trong…" ở màn Tạo đề. Mặc định tắt. Dữ liệu là bản quét các đề đang hoạt động trong Thư viện (không có kho riêng).
+// PR 4B: bảng "Tránh câu đã dùng" ở màn Soạn đề (mở bằng nút trên thanh ma trận). Mặc định tắt. Dữ liệu là bản quét các đề đang hoạt động trong Thư viện (không có kho riêng).
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { buildIndex, describeScope, scanUsage, type UsageIndex, type UsageProject, type UsageScope } from '../lib/examusage';
+import { describeScope, scanUsage, type UsageIndex, type UsageProject, type UsageScope } from '../lib/examusage';
 
 export interface UsageState { projects: UsageProject[]; loading: boolean; error: string | null; scannedAt: number | null }
 
@@ -39,7 +39,7 @@ export function ExamUsagePanel({ scope, onScope, usage, idx }: { scope: UsageSco
   );
   return (
     <section className="us-panel" aria-label="Tránh câu đã dùng">
-      <label className="us-on"><input type="checkbox" checked={scope.on} onChange={(e) => set({ on: e.target.checked })} /> <b>Tránh câu đã dùng trong…</b> <span className="te-note">(mặc định tắt; chỉ tính các đề đang có trong Thư viện, không tính Thùng rác)</span></label>
+      <label className="us-on"><input type="checkbox" checked={scope.on} onChange={(e) => set({ on: e.target.checked })} /> <b>Không lấy câu đã dùng ở các đề khác</b> <span className="te-note">Chỉ tính đề đang có trong Thư viện đề, không tính Thùng rác.</span></label>
       {scope.on && (
         <div className="us-body">
           {usage.loading && <p className="te-note" role="status">Đang quét Thư viện đề…</p>}

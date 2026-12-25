@@ -1,4 +1,4 @@
-// Lưới chọn câu theo Dạng: mỗi hàng là một (Dạng, loại câu), mỗi cột một mức độ N/H/V/C; ô nhập số câu, bên cạnh là số câu
+// Lưới chọn câu theo Dạng: mỗi hàng là một (Dạng, loại câu), mỗi cột một mức độ; ô nhập số câu, bên cạnh là số câu
 // đang có trong kho (đã tính chính sách lấy câu, câu bị loại và câu đã dùng). Giáo viên gõ số là xong, không phải dựng từng dòng.
 // Mỗi số trong ô = bấy nhiêu câu (ô câu) có phạm vi Dạng + loại + mức đó trong ma trận theo từng câu (examslots.ts).
 import { memo, useMemo, useState } from 'react';
@@ -6,11 +6,10 @@ import type { Row } from '../lib/examgen';
 import { cellId } from '../lib/examgrid';
 import { gridCounts, setGridCell } from '../lib/examslots';
 import { newRowId } from '../lib/examdraft';
-import { LEVELS, TYPES, type Level, type QType, type Taxonomy } from '../lib/types';
+import { LEVELS, LEVEL_LABEL, TYPES, type Level, type QType, type Taxonomy } from '../lib/types';
 
-export const TYPE_SHORT: Record<QType, string> = { tn: 'TN', ds: 'Đ/S', tln: 'Ngắn', tl: 'TL' };
-const LEVEL_COL: Record<Level, string> = { NB: 'N', TH: 'H', VD: 'V', VDC: 'C' };
-const LEVEL_TIP: Record<Level, string> = { NB: 'Nhận biết', TH: 'Thông hiểu', VD: 'Vận dụng', VDC: 'Vận dụng cao' };
+const TYPE_SHORT: Record<QType, string> = { tn: 'Trắc nghiệm', ds: 'Đúng/Sai', tln: 'Trả lời ngắn', tl: 'Tự luận' };
+const LEVEL_COL: Record<Level, string> = { ...LEVEL_LABEL, VDC: 'VD cao' };
 
 interface GridRow { key: string; formId: string; code: string; name: string; type: QType }
 interface GridChapter { id: string; title: string; rows: GridRow[] }
@@ -68,14 +67,14 @@ export const ExamMatrixGrid = memo(function ExamMatrixGrid({ tax, stock, rows, d
         <label className="lbl">Lớp<select className="sel" value={grade} onChange={(e) => setGrade(e.target.value === 'all' ? 'all' : Number(e.target.value))}><option value="all">Tất cả</option>{[...tax.grades].reverse().map((g) => <option key={g.grade} value={g.grade}>Lớp {g.grade}</option>)}</select></label>
         <label className="lbl">Loại câu<select className="sel" value={type} onChange={(e) => setType(e.target.value as QType | 'all')}><option value="all">Tất cả</option>{TYPES.map((t) => <option key={t} value={t}>{TYPE_SHORT[t]}</option>)}</select></label>
         <label className="lbl mg-search">Tìm Dạng<input className="inp" type="search" placeholder="Tên bài, tên dạng hoặc mã…" value={q} onChange={(e) => setQ(e.target.value)} /></label>
-        <span className="mg-picked">Đã chọn: <b>{pickedTotal}</b> câu</span>
-        <label className="mg-only"><input type="checkbox" checked={onlyPicked} onChange={(e) => setOnlyPicked(e.target.checked)} /> Chỉ hiện đã chọn</label>
+        <label className="mg-only"><input type="checkbox" checked={onlyPicked} onChange={(e) => setOnlyPicked(e.target.checked)} /> Chỉ hiện Dạng đã chọn</label>
       </div>
+      <p className="mg-tip">Gõ số câu cần lấy; số sau dấu / là số câu đang có. Mỗi số cộng thêm bấy nhiêu ô vào ma trận. Đã chọn theo bảng: <b>{pickedTotal}</b> câu.</p>
       {chapters.length === 0 ? (
         <p className="te-note mg-empty">{onlyPicked ? 'Chưa chọn câu nào trong lưới.' : 'Không có Dạng nào có câu đủ điều kiện ở bộ lọc này (đổi lớp, loại câu hoặc mức lấy câu).'}</p>
       ) : (
         <div className="mg-tbl" role="table">
-          <div className="mg-row mg-h" role="row"><span role="columnheader">Bài · Dạng</span><span role="columnheader">Loại</span>{LEVELS.map((lv) => <span key={lv} role="columnheader" title={LEVEL_TIP[lv]}>{LEVEL_COL[lv]}</span>)}</div>
+          <div className="mg-row mg-h" role="row"><span role="columnheader">Bài · Dạng</span><span role="columnheader">Loại</span>{LEVELS.map((lv) => <span key={lv} role="columnheader" title={LEVEL_LABEL[lv]}>{LEVEL_COL[lv]}</span>)}</div>
           {chapters.map((c) => {
             const sel = c.rows.reduce((a, r) => a + LEVELS.reduce((x, lv) => x + (picked.get(cellId(r.formId, r.type, lv)) ?? 0), 0), 0);
             const isOpen = expanded(c.id);
@@ -96,7 +95,7 @@ export const ExamMatrixGrid = memo(function ExamMatrixGrid({ tax, stock, rows, d
                         if (!have && !v) return <span key={lv} className="mg-none" aria-label="Không có câu">—</span>;
                         return (
                           <span key={lv} className={`mg-cell${v > have ? ' over' : ''}`}>
-                            <input type="number" inputMode="numeric" min={0} max={200} aria-label={`${r.name}, ${TYPE_SHORT[r.type]}, ${LEVEL_TIP[lv]}: số câu (kho ${have})`} value={v || ''} placeholder="0"
+                            <input type="number" inputMode="numeric" min={0} max={200} aria-label={`${r.name}, ${TYPE_SHORT[r.type]}, ${LEVEL_LABEL[lv]}: số câu (kho ${have})`} value={v || ''} placeholder="0"
                               onChange={(e) => set(r.formId, r.type, lv, Number(e.target.value))} />
                             <small>/{have}</small>
                           </span>
