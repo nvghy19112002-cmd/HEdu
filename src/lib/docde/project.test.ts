@@ -1,4 +1,4 @@
-import { keoKhung, chiaLo, chiaLoNoi, danhSoHinh, demTheoPhan, gop, loiNhanLo, newProject, nhomTrang, nudge, parseProject, tach, tenDe, type Khung, type Trang } from './project';
+import { keoKhung, chiaLo, chiaLoNoi, danhSoHinh, demTheoPhan, gop, loiNhanLo, newProject, noiPhan, nhomTrang, nudge, parseProject, tach, tenDe, type Khung, type Trang } from './project';
 let fail = 0;
 const ok = (c: boolean, m: string) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) fail++; };
 console.log('Dự án Đọc đề');
@@ -44,6 +44,10 @@ const so1 = danhSoHinh([k('h2', 2, 'hinh', 'I', '3'), k('h1', 1, 'bbt', 'I', '1'
 const so2 = danhSoHinh([k('h0', 1, 'hinh', 'I', '1'), ...so1.filter((x) => x.id !== 'h1')]);
 ok(so1[1].so === 1 && so1[0].so === 2 && so1[2].so === undefined && so2.find((x) => x.id === 'h2')?.so === 2 && so2[0].so === 3, 'số hình theo thứ tự đọc; đã cấp thì không đổi khi sửa khung');
 ok(parseProject(JSON.stringify({ v: 1, id: 'p1234567', pages: [], boCuc: { khung: [] }, chep: { lo: [], cau: [] } }))?.khoa.muc.length === 0, 'dự án lưu từ bản trước mở được');
+
+const np = noiPhan({ ...pn, pages: [pg(1, 'de'), pg(2, 'de'), T(3, 'b.pdf', 'de')], boCuc: { chot: false, khung: [k('a', 1, 'cau', 'I', '6'), k('b', 2, 'cau', '', '7'), k('bh', 2, 'hinh', '', '7'), k('c', 2, 'cau', 'II', '1', [500, 0, 600, 100]), k('d', 3, 'cau', '', '2')] } });
+ok(np.map((x) => x.phan).join() === 'I,I,I,II,', 'trang không in lại tiêu đề phần ⇒ theo phần trang trước; sang đề khác thì để trống');
+ok(noiPhan({ ...pn, pages: [pg(1, 'de')], boCuc: { chot: false, khung: [k('a', 1, 'cau', 'I', '6'), k('b', 1, 'cau', '', '1', [500, 0, 600, 100])] } })[1].phan === '', 'số câu lùi về 1 mà không có tiêu đề ⇒ không đoán phần');
 
 if (fail) process.exit(1);
 console.log('docde/project: đạt hết.');
