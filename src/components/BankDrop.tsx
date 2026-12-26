@@ -111,7 +111,9 @@ export function Drop({ label, rows, value, onPick, className, title, align, fit,
   );
 }
 
-/** Nút mở menu lệnh. Mục con là <button role="menuitem">; bấm xong menu tự đóng. */
+/** Nút mở menu lệnh. Mục con là <button role="menuitem">; bấm xong menu tự đóng.
+ *  Đóng ở onClick, KHÔNG ở onClickCapture: với cú bấm chuột thật, React vẽ lại ngay sau pha capture nên mục bị gỡ trước khi lệnh của nó kịp chạy
+ *  (element.click() trong kịch bản thử thì không lộ lỗi này). */
 export function Menu({ label, className = 'ch-btn', title, name, align = 'right', children }: { label: ReactNode; className?: string; title?: string; name?: string; align?: 'left' | 'right'; children: ReactNode }) {
   const btn = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
@@ -122,7 +124,7 @@ export function Menu({ label, className = 'ch-btn', title, name, align = 'right'
         onKeyDown={(e) => { if (!open && e.key === 'ArrowDown') { e.preventDefault(); setOpen(true); } }}>{label}</button>
       {open && btn.current && (
         <DropPanel anchor={btn.current} align={align} className="is-menu" onClose={close}>
-          <div className="ch-menu" role="menu" aria-label={name} onClickCapture={(e) => { if ((e.target as HTMLElement).closest('[role^="menuitem"]:not(:disabled)')) close(true); }}>{children}</div>
+          <div className="ch-menu" role="menu" aria-label={name} onClick={(e) => { if ((e.target as HTMLElement).closest('[role^="menuitem"]:not(:disabled)')) close(true); }}>{children}</div>
         </DropPanel>
       )}
     </>
